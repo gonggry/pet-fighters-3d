@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>萌宠格斗场 · PET FIGHTERS</title>
+<style>/*STYLE*/</style></head>
+<body>
+<canvas id="view"></canvas>
+<div id="loading">正在准备擂台…</div>
+<main id="home" hidden>
+<div class="brand"><div class="title"><span>萌宠</span><em>格斗场</em></div><div class="ribbon">★ &nbsp; PET FIGHTERS &nbsp; ★</div></div>
+<nav>
+<button data-mode="ai" class="primary"><i data-icon="bot"></i>人机对战<b>›</b></button>
+<button data-mode="friend"><i data-icon="users"></i>好友房间<b>›</b></button>
+<button data-mode="random"><i data-icon="world"></i>随机匹配<b>›</b></button>
+</nav>
+<button id="switch" class="dark"><i data-icon="shuffle"></i>换一组</button>
+<small id="version"></small>
+</main>
+<div id="tools"><button id="guide" aria-label="操作说明" data-icon="book"></button><button id="audio" aria-label="声音" data-icon="sound"></button><button id="full" aria-label="全屏" data-icon="full"></button></div>
+<section id="fight" hidden>
+<div id="hud"></div>
+<div id="timer"><strong></strong><small></small></div>
+<div id="announce"></div><div id="tip"></div>
+<div id="controls"></div>
+<button id="pause" aria-label="对局菜单" data-icon="pause"></button>
+</section>
+<div id="shade" hidden><article id="panel"></article></div>
+<div id="turn">请横屏握持手机，进入对战</div>
+<div id="toast" hidden></div>
+<script>/*CONFIG*/</script><script>/*GAME*/</script></body></html>

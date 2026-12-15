@@ -1,0 +1,25 @@
+{
+  "name": "pet-fighters-3d",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "node server.mjs",
+    "build": "node build.mjs",
+    "dev": "npm run build && npm start",
+    "bump": "node scripts/bump-version.mjs",
+    "push:main": "node scripts/push.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.180.0",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  },
+  "private": true
+}
