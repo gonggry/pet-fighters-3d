@@ -1627,6 +1627,8 @@ body.pad-editing .pad button {
   outline: 2px dashed #fff9;
   outline-offset: 2px;
   cursor: grab;
+  /* 编辑时禁用缩放过渡：否则每帧测量到的是动画中间态，导致按键抖动乱跑。 */
+  transition: none !important;
 }
 body.pad-editing .pad button:hover {
   filter: none;

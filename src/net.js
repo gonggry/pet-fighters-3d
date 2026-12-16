@@ -68,12 +68,13 @@ export function connect(options, recv) {
   }
   function retryLink() {
     if (closed) return;
-    if (++retry > 6) {
+    // 服务端 resume 宽限期为 8s；在窗口内更快、更多地重试，避免弱网抖动被误判为永久掉线。
+    if (++retry > 10) {
       fail();
       return;
     }
     method = "重连中";
-    retryTimer = setTimeout(() => socket(true), Math.min(1100, retry * 240));
+    retryTimer = setTimeout(() => socket(true), Math.min(700, retry * 160));
   }
   function socket(recovering = false) {
     if (closed) return;
@@ -132,12 +133,13 @@ export function connect(options, recv) {
     }
   } else {
     socket();
-    heartbeat = setInterval(() => {
-      if (ws?.readyState === 1) {
-        send({ k, seq });
-        if (playing && performance.now() - last > 5200) ws.close();
-      }
-    }, 1000);
+      heartbeat = setInterval(() => {
+        if (ws?.readyState === 1) {
+          send({ k, seq });
+          // 对齐服务端 8s resume 宽限期：留足抖动余量再触发重连，避免"卡住-恢复"反复。
+          if (playing && performance.now() - last > 7200) ws.close();
+        }
+      }, 1000);
   }
   return {
     keys(mask) {

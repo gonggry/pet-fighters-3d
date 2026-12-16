@@ -302,9 +302,10 @@ export function arena(options = {}) {
       p.ack = 0;
       p.keys = p.tap = 0;
       p.q = null;
+      p.rematch = false;
       if (p.bot) p.send = () => {};
     });
-    const m = { players: seats, game: match(seats.map((p) => p.id), map) };
+    const m = { players: seats, map, game: match(seats.map((p) => p.id), map) };
     if (seats.every(p => p.bot || p.cinematic)) m.game.wait = seats.every(p => p.bot || p.requeue) ? 168 : 240;
     active.add(m);
     stats.matchesStarted++;
@@ -400,6 +401,21 @@ export function arena(options = {}) {
       return;
     }
     if (u.m) {
+      // 原地再来一局：仅对局结束后有效，所有真人玩家都投票才重开同一批座位。
+      if (msg.rematch === true && u.m.game.phase === "end") {
+        const m = u.m;
+        u.rematch = true;
+        const humans = m.players.filter((p) => !p.bot && users.has(p.token));
+        if (humans.length && humans.every((p) => p.rematch)) {
+          const seats = m.players;
+          const map = m.map;
+          startMatch(seats, map);
+        } else {
+          // 广播投票进度，让已投票与未投票的玩家都能看到状态。
+          for (const p of humans) p.send(snapshot(p));
+        }
+        return;
+      }
       if (Number.isInteger(msg.k) && msg.k >= 0 && msg.k < 512) {
         if (Number.isSafeInteger(msg.seq) && msg.seq >= 0) {
           if (msg.seq < u.ack) return;
@@ -466,10 +482,24 @@ export function arena(options = {}) {
       ranked = msg.ranked === true;
     let host;
     if (msg.mode === "create") {
+      // 允许房主自设 6 位房号；留空则随机。自设号与邀请链接/二维码统一。
+      const custom = String(msg.code ?? "").trim();
       let code;
-      do {
-        code = String(randomInt(100000, 1000000));
-      } while (rooms.has(code));
+      if (custom) {
+        if (!/^\d{6}$/.test(custom)) {
+          u.send({ error: "房间号需为 6 位数字" });
+          return;
+        }
+        if (rooms.has(custom)) {
+          u.send({ error: "该房间号已被占用，请换一个" });
+          return;
+        }
+        code = custom;
+      } else {
+        do {
+          code = String(randomInt(100000, 1000000));
+        } while (rooms.has(code));
+      }
       if (size === 2) {
         const lobby = {
           code,
@@ -578,6 +608,8 @@ export function arena(options = {}) {
       i: p.i,
       ack: p.ack,
       peers: p.m.players.map(identity),
+      ...(p.m.game.phase === "end" ? { canRematch: true } : {}),
+      ...(p.rematch ? { rematchReady: true } : {}),
       ...(offline.length ? { offline } : {}),
       ...(p.m.receipt ? { receipt: p.m.receipt } : {}),
       ...(p.canResume ? { resume: p.token } : {}),

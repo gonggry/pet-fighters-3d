@@ -380,8 +380,12 @@ function finish(receipt = null) {
   const uids = g.p
     .map((p, i) => (p.team !== myTeam ? peers?.[i]?.uid : ""))
     .filter(Boolean);
-  net?.stop();
-  net = null;
+  // 联机对局保留连接，支持原地再来一局；人机仍断开。
+  const onlineMatch = !!net;
+  if (!onlineMatch) {
+    net?.stop();
+    net = null;
+  }
   pendingSettle = null;
   if (doSettle) {
     const job = receipt ? cloudApp.settleReceipt(receipt) :
@@ -406,12 +410,20 @@ function finish(receipt = null) {
         .catch(() => toast("积分结算失败，请确认云端已更新结算函数或稍后查看排行"));
   }
   sound(win ? "victory" : "defeat");
-  const replay = mode === "ai" ? "再来一场" : mode === "friend" ? "重新组局" : "再匹配一局";
+  // 好友房结算后仍保持连接，可原地再来一局；其余模式沿用各自的重开入口。
+  const replay = mode === "ai" ? "再来一场" : mode === "friend" ? "再来一局" : "再匹配一局";
   dialog(g.winner < 0 ? "平局 · 加时结束" : g.forfeit ? "对方离场 · 胜利" : win ? "胜利！" : "惜败",
     resultCard(book.stats[me], vs, w.portraits[g.p[me].id], pets[g.p[me].id][0] + "　·　" + stages[g.map], replay, win),
     home);
   $("back").onclick = home;
   $("again").onclick = () => {
+    if (onlineMatch && mode === "friend") {
+      // 原地重开：本人投赞成票，等待所有真人玩家一致后服务端重开同一批座位。
+      $("again").disabled = true;
+      $("again").textContent = "等待好友确认…";
+      net?.action({ rematch: true });
+      return;
+    }
     home();
     if (mode === "ai") cpu();
     else if (mode === "friend") select(mode);
@@ -460,10 +472,11 @@ function skillList(i) {
 import { slide, layoutPads } from "./touch.js";
 function applyLayout() {
   layoutPads($("controls"), layout.get(), $("pause"));
-  applyPadOffsets(layout.get());
+  applyPadOffsets(layout.get(), false);
 }
 function measurePadBase() {
   const btns = [...$("controls").querySelectorAll(".pad button")];
+  // 缓存"零偏移、零缩放"的基准矩形。编辑态已禁用过渡，本次同步测量即稳定值。
   for (const b of btns) {
     b.style.removeProperty("--dx");
     b.style.removeProperty("--dy");
@@ -472,40 +485,52 @@ function measurePadBase() {
   editBase = {};
   for (const b of btns) {
     const r = b.getBoundingClientRect();
-    editBase[b.dataset.action] = Math.max(24, Math.min(r.width, r.height));
+    editBase[b.dataset.action] = {
+      cx: r.left + r.width / 2,
+      cy: r.top + r.height / 2,
+      width: r.width,
+      height: r.height,
+      unit: Math.max(24, Math.min(r.width, r.height)),
+    };
   }
   return btns;
 }
-function applyPadOffsets(cfg) {
+function applyPadOffsets(cfg, useCache = true) {
   const c = $("controls");
   if (!c) return;
   const btns = [...c.querySelectorAll(".pad button")];
   if (!btns.length) return;
-  for (const b of btns) {
-    b.style.removeProperty("--dx");
-    b.style.removeProperty("--dy");
-    b.style.removeProperty("--bs");
-  }
-  const bases = new Map();
-  for (const b of btns) bases.set(b.dataset.action, b.getBoundingClientRect());
   const margin = 6;
+  if (!useCache) editBase = {};
   for (const b of btns) {
-    const k = cfg.keys?.[b.dataset.action];
-    if (!k) continue;
-    const r = bases.get(b.dataset.action);
-    if (!r || !r.width) continue;
-    const unit = Math.max(24, Math.min(r.width, r.height));
-    const cx0 = r.left + r.width / 2,
-      cy0 = r.top + r.height / 2,
-      hw = (r.width * k.s) / 2,
-      hh = (r.height * k.s) / 2;
-    let cx = cx0 + k.x * unit,
-      cy = cy0 + k.y * unit;
+    const name = b.dataset.action,
+      k = cfg.keys?.[name];
+    // 编辑时用缓存的零变换基准，避免读到上一次 translate/scale 后的位置造成抖动/跑位。
+    let base = useCache ? editBase[name] : null;
+    if (!base) {
+      b.style.removeProperty("--dx");
+      b.style.removeProperty("--dy");
+      b.style.removeProperty("--bs");
+      const r = b.getBoundingClientRect();
+      base = {
+        cx: r.left + r.width / 2,
+        cy: r.top + r.height / 2,
+        width: r.width,
+        height: r.height,
+        unit: Math.max(24, Math.min(r.width, r.height)),
+      };
+    }
+    if (!k || !base.width) continue;
+    // hw/hh 用未缩放的基准宽高乘真实倍数，杜绝把已放大的宽度再乘一次导致过早卡边。
+    const hw = (base.width * k.s) / 2,
+      hh = (base.height * k.s) / 2;
+    let cx = base.cx + k.x * base.unit,
+      cy = base.cy + k.y * base.unit;
     cx = Math.min(Math.max(cx, margin + hw), innerWidth - margin - hw);
     cy = Math.min(Math.max(cy, margin + hh), innerHeight - margin - hh);
     b.style.setProperty("--bs", String(k.s));
-    b.style.setProperty("--dx", cx - cx0 + "px");
-    b.style.setProperty("--dy", cy - cy0 + "px");
+    b.style.setProperty("--dx", cx - base.cx + "px");
+    b.style.setProperty("--dy", cy - base.cy + "px");
   }
 }
 function openPadEditor(from) {
@@ -576,21 +601,29 @@ function startPadResize(e, b, name) {
     start: { ...k },
   };
 }
+let padFrame = 0;
 function movePad(e) {
   if (!editing || !editDrag || e.pointerId !== editDrag.id) return;
-  const d = editDrag,
-    name = d.name,
-    unit = editBase[name] || 60,
-    k = { ...d.start };
-  if (d.type === "move") {
-    k.x = Math.max(-4, Math.min(4, d.start.x + (e.clientX - d.sx) / unit));
-    k.y = Math.max(-4, Math.min(4, d.start.y + (e.clientY - d.sy) / unit));
-  } else {
-    const dist = Math.hypot(e.clientX - d.cx, e.clientY - d.cy);
-    k.s = Math.max(0.55, Math.min(1.8, d.start.s * (dist / d.d0)));
-  }
-  editing.draft.keys[name] = k;
-  applyPadOffsets(editing.draft);
+  const { clientX, clientY, pointerId } = e;
+  // rAF 节流：一帧最多更新一次，避免高频 pointermove 触发大量同步布局造成卡顿。
+  if (padFrame) return;
+  padFrame = requestAnimationFrame(() => {
+    padFrame = 0;
+    if (!editing || !editDrag || editDrag.id !== pointerId) return;
+    const d = editDrag,
+      name = d.name,
+      unit = editBase[name]?.unit || 60,
+      k = { ...d.start };
+    if (d.type === "move") {
+      k.x = Math.max(-4, Math.min(4, d.start.x + (clientX - d.sx) / unit));
+      k.y = Math.max(-4, Math.min(4, d.start.y + (clientY - d.sy) / unit));
+    } else {
+      const dist = Math.hypot(clientX - d.cx, clientY - d.cy);
+      k.s = Math.max(0.55, Math.min(1.8, d.start.s * (dist / d.d0)));
+    }
+    editing.draft.keys[name] = k;
+    applyPadOffsets(editing.draft);
+  });
 }
 function endPad(e) {
   if (editDrag && e.pointerId === editDrag.id) editDrag = null;
@@ -998,7 +1031,7 @@ function select(kind, code = "") {
         ? '<p class="idTip">' +
           (format === 2
             ? "2–4 人都能玩。进房后可换队，房主确认开局，空位由电脑补齐。"
-            : "创建房间后把邀请链接或六位房号发给好友。") +
+            : "可直接创建（随机房号），或填 6 位数字自设房号；把链接或房号发给好友加入。") +
           '</p><div class="row"><button id="create" class="primary">创建房间</button><input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="六位房间号"><button id="join">加入房间</button></div>'
         : kind === "rank"
           ? (account
@@ -1090,7 +1123,13 @@ function select(kind, code = "") {
     $("code").onkeydown = (e) => {
       if (e.key === "Enter") $("join").click();
     };
-    $("create").onclick = () => online("create");
+    // 输入框留空则随机房号；填了 6 位数字则作为自设房号创建，好友输同号/扫链接都进同一房。
+    $("create").onclick = () => {
+      const typed = $("code").value.trim();
+      if (typed && !/^\d{6}$/.test(typed))
+        return toast("自设房号需为 6 位数字，留空则随机分配");
+      online("create", typed);
+    };
     $("join").onclick = () =>
       /^\d{6}$/.test($("code").value)
         ? online("join", $("code").value)
@@ -1345,6 +1384,7 @@ function online(type, code, requeue = false) {
         return;
       }
       if (d.g) {
+        const rematched = done && g && g.phase === "end" && d.g.phase !== "end";
         g = d.g;
         me = d.i;
         format = g.p.length > 2 ? 2 : 1;
@@ -1354,7 +1394,7 @@ function online(type, code, requeue = false) {
           meters = setupMeters();
           toast("玩家已离开，电脑接手本局");
         }
-        if (!active) openGame();
+        if (!active || rematched) openGame();
         book.update(g);
         const offline = d.offline?.map(({ seat, seconds }) => {
           const role = g.p[seat].team === g.p[me].team ? "队友" : "对手";

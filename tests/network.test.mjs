@@ -142,3 +142,35 @@ test("短线恢复接回原位，拒绝重复恢复；两端收到相同血量�
   assert.deepEqual(l.g, r.g);
   assert.equal(l.g.winner, 0);
 });
+test("对局结束后双方投票原地再来一局，复用同一批玩家重开", async (t) => {
+  const { socket } = await lab(t);
+  const a = await socket(),
+    b = await socket();
+  a.send({ mode: "create", id: 7, map: 1, recover: true });
+  const { room } = await a.until();
+  const first = a.until();
+  b.send({ mode: "join", id: 6, map: 1, code: room, recover: true });
+  await Promise.all([first, b.until()]);
+  // 持续移动+攻击推进到分出胜负（与既有测试相同的推进方式）。
+  const ping = setInterval(() => {
+    a.send({ k: 2 | 16, seq: 0 });
+    b.send({ k: 0, seq: 0 });
+  }, 700);
+  t.after(() => clearInterval(ping));
+  const end = (m) => m.g?.phase === "end";
+  const [ea, eb] = await Promise.all([a.until(end), b.until(end)]);
+  assert.ok(ea.canRematch && eb.canRematch);
+  const ids = ea.g.p.map((p) => p.id);
+  // 只有一方投票时不应重开：另一方收到的快照仍是同一局的结束态。
+  a.send({ rematch: true });
+  const waiting = await b.until((m) => m.g?.phase === "end");
+  assert.equal(waiting.g.winner, ea.g.winner);
+  // 另一方投票后重开：新对局回到非 end，玩家 id 与座位不变。
+  b.send({ rematch: true });
+  const restarted = await a.until((m) => m.g?.phase !== "end");
+  const restartedB = await b.until((m) => m.g?.phase !== "end");
+  assert.ok(["ready", "fight", "round"].includes(restarted.g.phase));
+  assert.deepEqual(restarted.g.p.map((p) => p.id), ids);
+  assert.deepEqual(restartedB.g.p.map((p) => p.id), ids);
+  assert.deepEqual(restarted.g, restartedB.g);
+});
