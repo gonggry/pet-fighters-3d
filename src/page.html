@@ -33,10 +33,15 @@
   <button id="tryout" class="primary">进入练习　›</button>
  </div>
 </section>
-<div id="tools"><button id="guide" aria-label="操作说明" data-icon="book"></button><button id="audio" aria-label="声音" data-icon="sound"></button><button id="full" aria-label="全屏" data-icon="full"></button></div>
+<div id="tools"><button id="learn"><i data-icon="bot"></i>新手教学</button><button id="guide" aria-label="操作说明" data-icon="book"></button><button id="audio" aria-label="声音" data-icon="sound"></button><button id="full" aria-label="全屏" data-icon="full"></button></div>
 <section id="fight" hidden>
  <div id="hud"></div><div id="timer"><strong></strong><small></small></div>
  <div id="announce"></div><div id="tip"></div><div id="quality"></div>
+ <div id="linkHint" role="status" hidden></div>
+ <div id="lesson" hidden>
+  <span id="lessonIndex"></span><strong id="lessonText" aria-live="polite"></strong>
+  <button id="skipLesson">跳过</button>
+ </div>
  <div id="controls"></div>
  <button id="pause" aria-label="对局菜单" data-icon="pause"></button>
  <div id="editBar" hidden><span>按住按键拖动位置，拖右下角圆点缩放</span><div><button id="editReset" type="button">恢复默认</button><button id="editCancel" type="button">取消</button><button id="editSave" type="button" class="primary">保存</button></div></div>

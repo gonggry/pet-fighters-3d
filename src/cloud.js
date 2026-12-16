@@ -121,3 +121,25 @@ export async function settleTeam(opponentIds, score) {
   if (error) throw error;
   return data?.[0] || null;
 }
+
+export async function rankTicket() {
+  const { data, error } = await cloud.database.rpc("arena_entry", {});
+  if (error || !data?.mac || !data?.body) throw error || Error("排位凭证不可用");
+  return data;
+}
+
+export async function settleReceipt({ body, mac }) {
+  // 只有按整场去重的新接口才能安全重试。旧版结算不重发。
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const { data, error } = await cloud.database.rpc("arena_settle", {
+        p_body: body, p_mac: mac,
+      });
+      if (error || !data) throw error || Error("未收到结算结果");
+      return data;
+    } catch (err) {
+      if (attempt) throw err;
+      await new Promise(resolve => setTimeout(resolve, 800));
+    }
+  }
+}

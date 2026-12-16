@@ -260,3 +260,20 @@ test("2v2 休闲排队超时补齐四人并均衡分队，两名真人分属两�
   assert.deepEqual(humanSeats, [0, 2], "两名真人分别落在 A1 与 B1");
   assert.deepEqual([sa.i, sb.i].sort(), [0, 2]);
 });
+
+test("休闲 2v2 倒计时跟随队首，队首离开后按新队首重新计算", async t => {
+  const { port } = await boot(t,{queueFillMs:5000,gcMs:40});
+  const a = await socket(t,port), b = await socket(t,port);
+  const msg = {mode:"random",size:2,map:0,id:1};
+  a.send(msg);
+  await a.until(m=>m.queue);
+  await sleep(150);
+  b.send(msg);
+  const {queue} = await b.until(m=>m.waiting);
+  assert.equal(queue.count,2);
+  assert.equal(queue.waitedMs,0);
+  assert.ok(queue.remainingMs < 4900);
+  a.send({leave:true});
+  const next = (await b.until(m=>m.queue?.count===1)).queue;
+  assert.equal(next.remainingMs + next.waitedMs,5000);
+});

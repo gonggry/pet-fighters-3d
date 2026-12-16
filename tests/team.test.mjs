@@ -278,3 +278,62 @@ test("2v2 随机匹配集齐四人才开局，地图取先入队者，排位与�
   assert.equal(sf.peers[1].name, "玩家");
   assert.equal(sg.g.p.length, 2);
 });
+
+test("新版四人房等房主开局，双方同意才换队，断线恢复保留换队结果", async t => {
+  const { socket } = await lab(t);
+  const players = await Promise.all([socket(),socket(),socket(),socket()]);
+  const [a,b,c,d] = players;
+  const opts = {id:0,map:1,size:2,recover:true,arrange:true};
+  a.send({...opts, mode:"create"});
+  const {room} = await a.until();
+  a.send({start:true});
+  assert.equal((await a.until()).lobby.you, 0);
+  for (const [i,p] of players.entries()) if (i) {
+    p.send({...opts,id:i,name:"P"+i,mode:"join",code:room});
+    await p.until(m => m.lobby);
+  }
+  await a.until(m => m.lobby?.seats.every(Boolean));
+  a.send({moveTo:2});
+  const request = (await c.until(m => m.lobby?.swap)).lobby.swap;
+  b.send({requestId:request.id, reply:true});
+  assert.equal((await a.until(m => m.lobby?.swap)).lobby.you, 0);
+  c.send({requestId:request.id,reply:false});
+  await a.until(m => m.lobby && !m.lobby.swap);
+  c.send({moveTo:0});
+  const redo = (await a.until(m => m.lobby?.swap)).lobby.swap;
+  a.send({requestId:redo.id,reply:true});
+  const moved = (await a.until(m => m.lobby?.you === 2)).lobby;
+  assert.equal(moved.hostSeat,2);
+  assert.equal(moved.seats[0].name,"P2");
+  await c.until(m => m.lobby?.you === 0);
+  c.send({start:true});
+  assert.ok((await c.until(m => m.lobby?.you === 0 || m.g)).lobby);
+  a.send({start:true});
+  const states = await Promise.all(players.map(p => p.until(m => m.g)));
+  assert.deepEqual(states.map(m => m.i),[2,1,0,3]);
+  a.close();
+  const missing = await d.until(m => m.offline);
+  assert.equal(missing.offline[0].seat,2);
+  assert.ok(missing.offline[0].seconds > 0 && missing.offline[0].seconds <= 8);
+  const back = await socket();
+  back.send({resume:states[0].resume});
+  assert.equal((await back.until(m => m.g)).i,2);
+  await d.until(m => m.g && !m.offline);
+});
+
+test("HTTP 房间空位换队、取消申请及退出清理后仍能补位开局", async t => {
+  const {post} = await lab(t);
+  const a = await post({mode:"create",id:1,map:0,size:2,arrange:true});
+  const b = await post({mode:"join",code:a.room,id:2,map:0,size:2});
+  assert.equal((await post({token:b.token,moveTo:3})).lobby.you,3);
+  assert.equal((await post({token:b.token,moveTo:8})).lobby.you,3);
+  const s = (await post({token:b.token,moveTo:0})).lobby.swap;
+  assert.equal((await post({token:b.token,reply:false,requestId:s.id})).lobby.swap,null);
+  await post({token:b.token,moveTo:0});
+  await post({token:b.token,leave:true});
+  assert.equal((await post({token:a.token})).lobby.swap,null);
+  const c = await post({mode:"join",code:a.room,id:3,map:1,size:2});
+  await post({token:c.token,moveTo:2});
+  const {peers} = await post({token:a.token,start:true});
+  assert.deepEqual(peers.map(p=>p.bot),[false,true,false,true]);
+});

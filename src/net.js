@@ -19,6 +19,7 @@ export function connect(options, recv) {
     transport,
     pollTimer,
     heartbeat;
+  const actions = [];
   function accept(d) {
     if (closed) return;
     last = performance.now();
@@ -47,7 +48,7 @@ export function connect(options, recv) {
   async function poll() {
     if (closed) return;
     try {
-      const req = token ? { token, k: k | tap, seq } : options;
+      const req = token ? { token, k: k | tap, seq, ...actions.shift() } : options;
       tap = 0;
       const r = await post(req);
       if (!r.token && !r.error) throw Error();
@@ -57,7 +58,7 @@ export function connect(options, recv) {
         return;
       }
       accept(r);
-      if (!closed) pollTimer = setTimeout(poll, playing ? 24 : 480);
+      if (!closed) pollTimer = setTimeout(poll, actions.length ? 0 : playing ? 24 : 480);
     } catch {
       fail();
     }
@@ -153,7 +154,10 @@ export function connect(options, recv) {
     action(data) {
       if (closed) return;
       if (ws?.readyState === 1) send(data);
-      else if (token) post({ token, ...data }).catch(() => {});
+      else if (token) actions.push(data);
+    },
+    get reconnecting() {
+      return playing && retry > 0;
     },
     get status() {
       return (

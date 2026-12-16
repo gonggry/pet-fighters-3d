@@ -9,6 +9,7 @@ for (const name of [
   "server.mjs",
   "version.json",
   "src/game.js",
+  "src/ranked.mjs",
   "scripts/play.mjs",
   "dist/index.html",
 ])

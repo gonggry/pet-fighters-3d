@@ -4,6 +4,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zlib } from "node:zlib";
 import { WebSocketServer } from "ws";
 import { match, step, bot, pets } from "./src/game.js";
+import { ticketInfo, resultReceipt, rankedGroups, band } from "./src/ranked.mjs";
 import { fileURLToPath } from "node:url";
 const version = JSON.parse(
   readFileSync(new URL("version.json", import.meta.url)),
@@ -48,6 +49,9 @@ export function arena(options = {}) {
       (Number(process.env.ARENA_QUEUE_FILL_MS ?? 20000) || 0),
   );
   const statsKey = options.statsKey ?? process.env.ARENA_STATS_KEY ?? "";
+  const rankKey = options.rankKey ?? process.env.ARENA_RANK_SECRET ?? "";
+  if (rankKey && Buffer.byteLength(rankKey) < 32) throw Error("排位签名密钥过短");
+  const spent = new Map();
   const gcMs = Math.max(20, options.gcMs ?? 1000);
   const started = Date.now();
   const stats = {
@@ -98,7 +102,7 @@ export function arena(options = {}) {
           "1v1": pool.size,
           "1v1-ranked": poolRank.size,
           "2v2": pool2.length,
-          "2v2-ranked": poolRank2.length,
+          "2v2-ranked": poolRank2.size,
         },
       },
       html: {
@@ -114,22 +118,31 @@ export function arena(options = {}) {
     pool = new Set(),
     pool2 = [],
     poolRank = new Set(),
-    poolRank2 = [],
+    poolRank2 = new Set(),
     users = new Map(),
     active = new Set();
   function queuePayload(u, waitedMs = 0) {
     const q = u.q;
+    const since = !q.ranked && q.size === 2 ? pool2[0].q.since : q.since;
+    const fillMs = q.ranked ? 0 : queueFillMs;
     return {
       queue: {
         size: q.size,
         ranked: q.ranked,
         waitedMs: Math.max(0, waitedMs),
-        fillMs: q.ranked ? 0 : queueFillMs,
+        fillMs,
+        remainingMs: Math.max(0, fillMs - waitedMs - (q.since - since)),
+        count: q.size === 2 ? (q.ranked ? Math.min(4, poolRank2.size) : pool2.length) : 1,
+        ...(q.ranked && rankKey ? { band: band(waitedMs) } : {}),
       },
     };
   }
   function waitPayload(u) {
     return { waiting: true, ...queuePayload(u) };
+  }
+  function pairRanked(queue, size, now) {
+    for (const group of rankedGroups(queue, size, now))
+      startMatch(group, group[0].map);
   }
   // 队列中每秒的心跳与超时补位，由 gc 定时器调用。
   function processQueues() {
@@ -192,11 +205,16 @@ export function arena(options = {}) {
         }
       }
     }
+    if (rankKey) {
+      for (const [mac, exp] of spent) if (now >= exp) spent.delete(mac);
+      pairRanked(poolRank, 1, now);
+      pairRanked(poolRank2, 2, now);
+    }
     for (const u of poolRank) if (u.q) u.send(queuePayload(u, now - u.q.since));
     for (const u of poolRank2) if (u.q) u.send(queuePayload(u, now - u.q.since));
   }
-  function broadcastLobby(r) {
-    for (const p of r.seats) if (p)
+  function broadcastLobby(r, only = null) {
+    for (const p of r.seats) if (p && (!only || p === only))
       p.send({
         lobby: {
           code: r.code,
@@ -204,6 +222,8 @@ export function arena(options = {}) {
           map: r.map,
           you: p.seat,
           hostSeat: r.host.seat,
+          arrange: r.arrange,
+          swap: r.swap || null,
           seats: r.seats.map((s, seat) =>
             s
               ? {
@@ -217,6 +237,32 @@ export function arena(options = {}) {
         },
         room: r.code,
       });
+  }
+  // 空位可以直接加入。交换已占用的席位必须由对方同意，不能代替他人换队。
+  function moveSeat(r, from, to) {
+    const a = r.seats[from], b = r.seats[to];
+    r.seats[to] = a;
+    r.seats[from] = b;
+    a.seat = to;
+    if (b) b.seat = from;
+  }
+  function arrangeLobby(r, u, msg) {
+    const { moveTo, reply, requestId } = msg;
+    if (reply !== undefined) {
+      const s = r.swap;
+      if (s && s.id === requestId &&
+          (u.seat === s.to || (u.seat === s.from && reply === false))) {
+        if (reply === true && Date.now() < r.swapUntil) moveSeat(r, s.from, s.to);
+        r.swap = null;
+      }
+    } else if (!r.swap && Number.isInteger(moveTo) && moveTo >= 0 && moveTo < 4 &&
+               (moveTo < 2) !== (u.seat < 2)) {
+      if (r.seats[moveTo]) {
+        r.swap = { id: randomUUID(), from: u.seat, to: moveTo };
+        r.swapUntil = Date.now() + 15000;
+      } else moveSeat(r, u.seat, moveTo);
+    }
+    broadcastLobby(r);
   }
   function botSeat(id, seat) {
     return {
@@ -286,6 +332,7 @@ export function arena(options = {}) {
           rooms.delete(r.code);
         } else {
           r.seats[u.seat] = null;
+          if (r.swap && [r.swap.from, r.swap.to].includes(u.seat)) r.swap = null;
           broadcastLobby(r);
         }
       } else if (r === u) rooms.delete(u.room);
@@ -293,11 +340,10 @@ export function arena(options = {}) {
     }
     pool.delete(u);
     poolRank.delete(u);
+    poolRank2.delete(u);
     if (u.q) u.q = null;
-    for (const q of [pool2, poolRank2]) {
-      const queued = q.indexOf(u);
-      if (queued >= 0) q.splice(queued, 1);
-    }
+    const queued = pool2.indexOf(u);
+    if (queued >= 0) pool2.splice(queued, 1);
     if (u.m) {
       const m = u.m;
       active.delete(m);
@@ -333,14 +379,22 @@ export function arena(options = {}) {
     if (u.room) {
       const r = rooms.get(u.room);
       if (r?.seats) {
+        if (r.arrange && (msg.moveTo !== undefined || msg.reply !== undefined))
+          return arrangeLobby(r, u, msg);
         if (msg.start) {
-          if (r.host !== u) return u.send({ error: "只有房主可以开始对战" });
+          if (r.host !== u || r.swap || (r.arrange && r.seats.filter(Boolean).length < 2))
+            return broadcastLobby(r, u);
           if (r.started) return;
           startLobby(r);
           return;
         }
         return;
       }
+    }
+    if (u.entry) {
+      if (!msg.ticket) return;
+      msg = { ...u.entry, ticket: msg.ticket };
+      u.entry = null;
     }
     if (u.busy) return;
     u.busy = true;
@@ -383,6 +437,7 @@ export function arena(options = {}) {
           size: 2,
           map: u.map,
           host: u,
+          arrange: msg.arrange === true,
           seats: [u, null, null, null],
           started: false,
         };
@@ -407,7 +462,7 @@ export function arena(options = {}) {
         found.seats[seat] = u;
         u.room = found.code;
         u.seat = seat;
-        if (found.seats.every(Boolean)) startLobby(found);
+        if (!found.arrange && found.seats.every(Boolean)) startLobby(found);
         else broadcastLobby(found);
         return;
       }
@@ -415,28 +470,53 @@ export function arena(options = {}) {
       rooms.delete(host.room);
       host.room = null;
     } else if (msg.mode === "random") {
-      const queue2 = ranked ? poolRank2 : pool2,
-        queue1 = ranked ? poolRank : pool;
+      if (ranked && rankKey) {
+        if (!msg.ticket && msg.ticketCapable) {
+          u.entry = msg;
+          u.busy = false;
+          return u.send({ ticketRequired: true });
+        }
+        const now = Date.now(), info = ticketInfo(rankKey, msg.ticket, now);
+        if (!info || spent.has(msg.ticket.mac))
+          return u.send({ error: "排位凭证无效，请刷新页面后重新匹配" });
+        if ([...users.values()].some(p => p.verified && p.uid === info.uid &&
+            (p.q || (p.m && p.m.game.phase !== "end"))))
+          return u.send({ error: "该账号正在排位中" });
+        spent.set(msg.ticket.mac, info.exp);
+        u.uid = info.uid;
+        u.rating = info.rating;
+        u.verified = true;
+      }
+      if (ranked) {
+        // 兼容未启用签名的环境，等分候选人按入队顺序配对。
+        u.rating ??= 0;
+        const now = Date.now();
+        u.q = { size, ranked, since: now };
+        const queue = size === 2 ? poolRank2 : poolRank;
+        queue.add(u);
+        pairRanked(queue, size, now);
+        if (u.q) u.send(waitPayload(u));
+        return;
+      }
       if (size === 2) {
-        if (queue2.length >= 3) {
-          const seats = [...queue2.splice(0, 3), u],
-            first = seats[0];
-          startMatch(seats, first.map);
+        if (pool2.length >= 3) {
+          const seats = [...pool2.splice(0, 3), u];
+          startMatch(seats, seats[0].map);
         } else {
           u.q = { size: 2, ranked, since: Date.now() };
-          queue2.push(u);
+          pool2.push(u);
           u.send(waitPayload(u));
         }
         return;
       }
-      host = queue1.values().next().value;
+      host = pool.values().next().value;
       if (!host) {
         u.q = { size: 1, ranked, since: Date.now() };
-        queue1.add(u);
+        pool.add(u);
         u.send(waitPayload(u));
         return;
       }
-      queue1.delete(host);
+      pool.delete(host);
     } else return u.send({ error: "无效模式" });
     startMatch([host, u], host.map);
   }
@@ -450,11 +530,16 @@ export function arena(options = {}) {
     };
   }
   function snapshot(p) {
+    const offline = p.m.players.flatMap((player, i) =>
+      player.until ? [{ seat: i, seconds: Math.max(0, Math.ceil((player.until - Date.now()) / 1000)) }] : [],
+    );
     return {
       g: p.m.game,
       i: p.i,
       ack: p.ack,
       peers: p.m.players.map(identity),
+      ...(offline.length ? { offline } : {}),
+      ...(p.m.receipt ? { receipt: p.m.receipt } : {}),
       ...(p.canResume ? { resume: p.token } : {}),
     };
   }
@@ -682,6 +767,8 @@ export function arena(options = {}) {
             return k;
           }),
         );
+        if (m.game.phase === "end" && m.players.every(p => p.verified))
+          m.receipt = resultReceipt(rankKey, m.players.map(p => p.uid), m.game.winner);
         // 广播降到 ~20Hz（每 3 步），显著减少多对局时的序列化与发送开销。
         if (m.game.tick % 3 === 0 || m.game.phase === "end")
           m.players.forEach((p) => p.bot || p.send(snapshot(p)));
@@ -700,6 +787,12 @@ export function arena(options = {}) {
     if (acc > 250) acc = 0;
   }, 8);
   const gc = setInterval(() => {
+    for (const room of rooms.values()) {
+      if (room.swap && room.swapUntil <= Date.now()) {
+        room.swap = null;
+        broadcastLobby(room);
+      }
+    }
     for (let u of users.values())
       if ((u.until && u.until <= Date.now()) || Date.now() - u.last > 18000) {
         drop(u);

@@ -3,6 +3,7 @@ import { world } from "./world.js";
 import { pets, stages, K, match, bot, step, training, teamOf } from "./game.js";
 import { sound, unlock, toggle, enabled } from "./audio.js";
 import { connect } from "./net.js";
+import { lessons, lessonGame, passed } from "./lesson.js";
 import * as identity from "./identity.js";
 import * as layout from "./layout.js";
 import * as cloudApp from "./cloud.js";
@@ -50,6 +51,8 @@ try {
 }
 $("version").textContent = "BUILD " + version;
 let preview = null;
+let lesson = null;
+let meters = [];
 let hero = 3,
   foe = 2,
   mate = 0,
@@ -64,7 +67,6 @@ let hero = 3,
   peers = null,
   account = null,
   pendingSettle = null,
-  pendingLoginDone = null,
   loginTimer = null,
   ai = {},
   paused = false,
@@ -131,10 +133,14 @@ function reset() {
   tap = 0;
 }
 function home() {
+  clearLesson();
   net?.stop();
   net = null;
   g = null;
   peers = null;
+  meters = [];
+  pendingSettle = null;
+  $("linkHint").hidden = true;
   active = done = false;
   reset();
   hide();
@@ -226,6 +232,7 @@ function openGame() {
     $("hud").className = "";
     $("hud").innerHTML = blocks.join("");
   }
+  meters = setupMeters();
 }
 const orientationQuery = matchMedia("(orientation: portrait)");
 orientationQuery.addEventListener("change", reset);
@@ -263,10 +270,62 @@ function cpu() {
   g = level === 3 && format === 1 ? training(ids, map) : match(ids, map);
   openGame();
 }
+function clearLesson() {
+  if (!lesson) return;
+  lesson = null;
+  $("lesson").hidden = true;
+  $("tip").hidden = false;
+  for (const b of pressed.values()) b.classList.remove("targetKey");
+}
+function teach(index) {
+  clearLesson();
+  mode = "ai";
+  me = 0;
+  format = 1;
+  lesson = { index, advanceAt: 0 };
+  g = lessonGame(lineupIds(), map, index);
+  openGame();
+  const part = lessons[index];
+  $("lesson").hidden = false;
+  $("lesson").classList.remove("success");
+  $("lessonIndex").textContent = (index + 1) + " / " + lessons.length;
+  $("lessonText").textContent = part.text;
+  $("tip").hidden = true;
+  pressed.get(K[part.key]).classList.add("targetKey");
+}
+function checkLesson() {
+  const { index, advanceAt } = lesson;
+  if (!advanceAt) {
+    if (passed(g, index)) {
+      lesson.advanceAt = g.tick + (index === lessons.length - 1 ? 72 : 42);
+      $("lesson").classList.add("success");
+      $("lessonText").textContent = lessons[index].success;
+      pressed.get(K[lessons[index].key]).classList.remove("targetKey");
+    }
+    return;
+  }
+  if (g.tick < advanceAt) return;
+  if (index + 1 < lessons.length) return teach(index + 1);
+  clearLesson();
+  paused = true;
+  reset();
+  dialog("教学完成！", '<p class="center">五招都学会了。来打一场，试试什么时候进攻、什么时候防守。</p>' +
+    '<div class="row"><button id="freePlay">自由练习</button><button id="firstFight" class="primary">挑战简单电脑</button></div>', home);
+  $("freePlay").onclick = () => { level = 3; cpu(); };
+  $("firstFight").onclick = () => { level = 0; cpu(); };
+}
 function menu() {
   if (!active || done) return;
   reset();
   paused = !net;
+  if (lesson) {
+    dialog("教学暂停", '<p class="center">' + lessons[lesson.index].text + '</p>' +
+      '<div class="row"><button id="leave">回大厅</button><button id="restart">重试这步</button><button id="resume" class="primary">继续</button></div>');
+    $("leave").onclick = home;
+    $("restart").onclick = () => teach(lesson.index);
+    $("resume").onclick = hide;
+    return;
+  }
   dialog(
     g.drill ? "练习暂停" : paused ? "对战暂停" : "联机对战仍在继续",
     "<p>" +
@@ -300,8 +359,9 @@ function menu() {
       openPadEditor("battle");
     };
 }
-function finish() {
+function finish(receipt = null) {
   done = true;
+  $("linkHint").hidden = true;
   const myTeam = teamOf(g, me),
     win = g.winner === myTeam,
     vs = g.score[myTeam] + " ∶ " + g.score[1 - myTeam],
@@ -315,10 +375,10 @@ function finish() {
   net = null;
   pendingSettle = null;
   if (doSettle) {
-    const job =
-      teamMode && uids.length >= 2
+    const job = receipt ? cloudApp.settleReceipt(receipt) :
+      teamMode && uids.length === 2
         ? cloudApp.settleTeam(uids.slice(0, 2), win ? 1 : 0)
-        : uids.length
+        : !teamMode && uids.length
           ? cloudApp.settle(uids[0], win ? 1 : 0)
           : null;
     if (job)
@@ -558,13 +618,13 @@ function errText(e, fallback = "请稍后重试") {
   return typeof m === "string" && m ? m : fallback;
 }
 function accountPanel(onDone) {
-  pendingLoginDone = onDone || null;
+  let attempt = 0;
   clearInterval(loginTimer);
   loginTimer = null;
   const closePanel = () => {
     clearInterval(loginTimer);
     loginTimer = null;
-    pendingLoginDone = null;
+    attempt++;
     hide();
   };
   if (account) {
@@ -625,6 +685,8 @@ function accountPanel(onDone) {
     if ($("otpMsg")) $("otpMsg").textContent = t;
   };
   const setMode = (next) => {
+    if (next === mode) return;
+    attempt++;
     mode = next;
     pending = null;
     clearInterval(loginTimer);
@@ -651,8 +713,13 @@ function accountPanel(onDone) {
     .querySelectorAll("[data-login]")
     .forEach((b) => (b.onclick = () => setMode(b.dataset.login)));
   $("otpTarget").oninput = () => {
-    if (pending && pending.target !== $("otpTarget").value.trim()) {
+    if (!pending || pending.target !== $("otpTarget").value.trim()) {
+      attempt++;
       pending = null;
+      clearInterval(loginTimer);
+      $("otpSend").disabled = false;
+      $("otpSend").textContent = "获取验证码";
+      $("otpCode").value = "";
       $("otpSubmit").disabled = true;
     }
     msg("");
@@ -664,12 +731,15 @@ function accountPanel(onDone) {
     if (mode === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value))
       return msg("请输入正确的邮箱地址");
     const btn = $("otpSend");
+    const id = ++attempt;
+    pending = null;
+    $("otpSubmit").disabled = true;
     btn.disabled = true;
     btn.textContent = "发送中…";
     msg("正在发送验证码…");
     try {
       const challenge = await cloudApp.sendCode(mode, value);
-      if (!$("otpMsg")) return;
+      if (id !== attempt || !btn.isConnected) return;
       pending = challenge;
       $("otpSubmit").disabled = false;
       msg("验证码已发送，请查收" + (mode === "phone" ? "短信" : "邮件"));
@@ -682,18 +752,18 @@ function accountPanel(onDone) {
         if (cooldown <= 0) {
           clearInterval(loginTimer);
           loginTimer = null;
-          btn.disabled = false;
+          btn.disabled = $("otpTarget").disabled;
           btn.textContent = "重新获取";
         } else btn.textContent = "重新获取 " + cooldown + "s";
       }, 1000);
     } catch (e) {
-      if (!btn.isConnected) return;
+      if (id !== attempt || !btn.isConnected) return;
       btn.disabled = false;
       btn.textContent = "获取验证码";
       msg(
         "发送失败：" +
           errText(e) +
-          (mode === "phone" ? "（可在下方改用邮箱验证码）" : ""),
+          (mode === "phone" ? "（可切换到邮箱验证码）" : ""),
       );
     }
   };
@@ -703,22 +773,25 @@ function accountPanel(onDone) {
       return msg("请先获取当前联系方式的验证码");
     if (!/^\d{4,8}$/.test(code)) return msg("请输入正确的验证码");
     const btn = $("otpSubmit");
+    const id = ++attempt;
+    const fields = document.querySelectorAll("[data-login], #otpTarget, #otpCode");
+    fields.forEach(field => field.disabled = true);
+    $("otpSend").disabled = true;
     btn.disabled = true;
     btn.textContent = "登录中…";
     try {
       await cloudApp.verifyCode(pending, code);
-      if (!$("otpSubmit")) return;
-      await syncAccount();
-      const cb = pendingLoginDone;
-      pendingLoginDone = null;
-      clearInterval(loginTimer);
-      loginTimer = null;
-      hide();
-      toast("登录成功，账号资料已同步");
+      const profile = await syncAccount();
       await refreshAccount();
-      if (cb) cb();
+      if (id !== attempt || !btn.isConnected) return;
+      clearInterval(loginTimer);
+      hide();
+      toast(profile ? "登录成功，账号资料已同步" : "登录成功，但未能同步档案，请稍后重试");
+      if (profile && onDone) onDone();
     } catch (e) {
-      if (!$("otpSubmit")) return;
+      if (id !== attempt || !btn.isConnected) return;
+      fields.forEach(field => field.disabled = false);
+      $("otpSend").disabled = cooldown > 0;
       btn.disabled = false;
       btn.textContent = "登录 / 注册";
       msg("登录失败：" + errText(e, "验证码错误或已过期"));
@@ -914,7 +987,7 @@ function select(kind, code = "") {
       : kind === "friend"
         ? '<p class="idTip">' +
           (format === 2
-            ? "2v2 好友房支持 2–4 人，左右两队各两人；不足 4 人时房主可用电脑补位。"
+            ? "2–4 人都能玩。进房后可换队，房主确认开局，空位由电脑补齐。"
             : "创建房间后把邀请链接或六位房号发给好友。") +
           '</p><div class="row"><button id="create" class="primary">创建房间</button><input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="六位房间号"><button id="join">加入房间</button></div>'
         : kind === "rank"
@@ -1040,10 +1113,13 @@ function noteQueue(q) {
   if (!el || !q) return;
   const waited = q.waitedMs || 0,
     sec = Math.max(0, Math.round(waited / 1000));
-  let text = "已等待 " + sec + " 秒";
-  if (q.ranked) text += " · 排位赛只匹配真实玩家，不会安排电脑";
+  let text = (q.size === 2 && q.count && !q.ranked ? q.count + " / 4 人 · " : "") + "已等待 " + sec + " 秒";
+  if (q.ranked) {
+    text += " · 仅匹配真人";
+    if ("band" in q) text += q.band ? " · 分差范围 ±" + q.band : " · 不限分差";
+  }
   else if (q.fillMs > 0) {
-    const left = Math.max(0, Math.ceil((q.fillMs - waited) / 1000)),
+    const left = Math.max(0, Math.ceil((q.remainingMs ?? q.fillMs - waited) / 1000)),
       vs = q.size === 2 ? "电脑队友/对手" : "电脑对手";
     text +=
       left > 0
@@ -1070,7 +1146,7 @@ function online(type, code) {
         ? "正在寻找在线对手…"
         : "正在连接擂台…",
   );
-  let state = "";
+  let state = "", previousLobby = "";
   const local = identity.get(),
     ranked = pendingSettle === "rank" && !!account,
     who = {
@@ -1083,18 +1159,29 @@ function online(type, code) {
     home();
   };
   const showLobby = (lobby) => {
+    // HTTP 轮询会重复送达当前房间。保留手机滚动位置和复制链接的选区。
+    const signature = JSON.stringify(lobby);
+    if (signature === previousLobby) return;
+    const scroll = previousLobby ? $("panel").scrollTop : 0;
+    previousLobby = signature;
+    state = "lobby";
     const url = new URL(location.href);
-    url.hash = "room=" + lobby.code;
+    url.hash = "room=" + lobby.code + "&size=2";
     const loop =
       /^(127\.0\.0\.1|localhost|\[::1\])$/.test(url.hostname) &&
       !window.PET_CONFIG.cloudEnv;
+    const { seats, you, swap, arrange } = lobby;
+    const count = seats.filter(Boolean).length;
+    const others = you < 2 ? [2, 3] : [0, 1];
+    const vacant = others.find(i => !seats[i]);
+    const seatLabel = i => (i < 2 ? "A" : "B") + (1 + i % 2);
     const seatCard = (seat) => {
       const s = lobby.seats?.[seat];
       const petId =
         s && Number.isInteger(s.pet) ? s.pet : s && Number.isInteger(s.avatar) ? s.avatar : 0;
       return (
         '<div class="seat ' +
-        (s ? "filled" : "empty") +
+        (s ? "filled" : "empty") + (seat === you ? " mine" : "") +
         '"><span class="seatNo">' +
         (seat < 2 ? "A队 " : "B队 ") +
         ((seat % 2) + 1) +
@@ -1104,19 +1191,34 @@ function online(type, code) {
             w.portraits[petId] +
             '" alt="' +
             (pets[petId]?.[0] || "") +
-            '"><div class="seatInfo"><b>' +
-            (s.name || "玩家") +
+            '"><div class="seatInfo"><b><span>' +
+            (s.name || "玩家") + '</span>' +
             (s.tag ? "#" + s.tag : "") +
             "</b><small>" +
             (s.bot
               ? "电脑 · " + pets[petId][0]
-              : (s.seat === lobby.you ? "你 · " : "") + pets[petId][0]) +
+              : (s.seat === you ? "你 · " : "") +
+                  (seat === lobby.hostSeat ? "房主 · " : "") + pets[petId][0]) +
             "</small></div>"
           : '<div class="seatInfo"><b>等待加入…</b><small>空位可由电脑补位</small></div>') +
         "</div>"
       );
     };
     const host = lobby.you === lobby.hostSeat;
+    let actions = "";
+    if (arrange && swap) {
+      const from = seatLabel(swap.from), to = seatLabel(swap.to);
+      if (you === swap.to)
+        actions = '<span>' + from + ' 想和你换队</span><button id="acceptSwap" class="primary">同意</button><button id="rejectSwap">拒绝</button>';
+      else if (you === swap.from)
+        actions = '<span>等 ' + to + ' 确认</span><button id="rejectSwap">取消申请</button>';
+      else actions = '<span>' + from + ' 和 ' + to + ' 正在确认换队</span>';
+    } else if (arrange) {
+      actions = '<span>你在 ' + seatLabel(you) + '</span>' +
+        (vacant !== undefined
+          ? '<button data-move="' + vacant + '">换到 ' + seatLabel(vacant)[0] + ' 队</button>'
+          : others.map(i => '<button data-move="' + i + '">与 ' + seatLabel(i) + ' 换队</button>').join(""));
+    }
     dialog(
       "2v2 好友房",
       '<div class="invite lobbyInvite"><div id="qr"></div><div class="inviteSide"><div class="roomHost">分享给好友加入</div><h1 id="roomNumber">' +
@@ -1129,16 +1231,25 @@ function online(type, code) {
         seatCard(2) +
         seatCard(3) +
         "</div></div>" +
+        (actions ? '<div class="row teamActions">' + actions + '</div>' : "") +
         '<p class="idTip center" id="lobbyHint">' +
-        (host
+        (arrange
+          ? (count + "/4 人 · " + (count < 2 ? "再邀请一名好友即可开局" :
+             (host ? "由你开始" : "等待房主开始") + (count < 4 ? "，电脑补空位" : "")))
+          : host
           ? "2–4 人都可开局；不足 4 人时，空位由电脑补位。"
           : "等待房主开始对战，4 人齐会自动开局。") +
         '</p><div class="row">' +
-        (host ? '<button id="lobbyStart" class="primary">开始对战</button>' : "") +
+        (host ? '<button id="lobbyStart" class="primary"' + (arrange && (count < 2 || swap) ? " disabled" : "") + '>开始对战</button>' : "") +
         '<button id="lobbyLeave">离开房间</button></div>',
       leaveRoom,
     );
     $("panel").querySelector(".close").onclick = leaveRoom;
+    $("panel").querySelectorAll("[data-move]").forEach(b => {
+      b.onclick = () => net?.action({ moveTo: +b.dataset.move });
+    });
+    for (const [id, reply] of [["acceptSwap", true], ["rejectSwap", false]])
+      if ($(id)) $(id).onclick = () => net?.action({ requestId: swap.id, reply });
     $("roomNumber").textContent = lobby.code;
     const field = $("shareURL");
     field.value = url.href;
@@ -1172,6 +1283,7 @@ function online(type, code) {
         net?.action({ start: true });
       };
     $("lobbyLeave").onclick = leaveRoom;
+    $("panel").scrollTop = scroll;
   };
   net = connect(
     {
@@ -1180,7 +1292,9 @@ function online(type, code) {
       id: hero,
       map,
       size,
+      arrange: size === 2,
       ranked,
+      ticketCapable: ranked,
       name: who.name,
       avatar: who.avatar,
       tag: who.tag || "",
@@ -1192,7 +1306,19 @@ function online(type, code) {
         toast(d.error);
         return;
       }
-      if (d.lobby) {
+      if (d.ticketRequired && ranked) {
+        if (state === "ticket") return;
+        state = "ticket";
+        const current = net;
+        $("waitMsg").textContent = "正在核对排位积分…";
+        cloudApp.rankTicket().then(ticket => current.action({ ticket })).catch(() => {
+          if (net !== current) return;
+          home();
+          toast("暂时无法获取排位凭证，请检查登录状态后重试");
+        });
+        return;
+      }
+      if (d.lobby && !active) {
         showLobby(d.lobby);
         return;
       }
@@ -1202,8 +1328,12 @@ function online(type, code) {
         format = g.p.length > 2 ? 2 : 1;
         if (d.peers) peers = d.peers;
         if (!active) openGame();
-        else hide();
-        if (g.phase === "end" && !done) finish();
+        const offline = d.offline?.map(({ seat, seconds }) => {
+          const role = g.p[seat].team === g.p[me].team ? "队友" : "对手";
+          return role + " " + pets[g.p[seat].id][0] + " 断线 · " + seconds + " 秒";
+        }).join(" / ");
+        showLinkHint(offline || "");
+        if (g.phase === "end" && !done) finish(d.receipt);
         return;
       }
       if (d.room && state !== d.room && state !== "lobby") {
@@ -1272,51 +1402,51 @@ function online(type, code) {
     },
   );
 }
-function hud() {
-  const myTeam = teamOf(g, me),
-    online = !!peers && !g.drill && mode !== "ai" && peers.length === g.p.length;
-  for (let i = 0; i < g.p.length; i++) {
+function showLinkHint(text) {
+  const el = $("linkHint");
+  if (text !== el.textContent) el.textContent = text;
+  el.hidden = !text;
+}
+// 固定身份和血条节点只在开局时创建。每帧只更新变化的数值。
+function setupMeters() {
+  const myTeam = teamOf(g, me);
+  return g.p.map((p, i) => {
     const h = $("hud").querySelector('.hp[data-i="' + i + '"]');
-    if (!h) continue;
-    const a = g.p[i],
-      team = a.team;
-    let role = me === i ? "你" : g.drill ? "陪练" : "",
-      title;
-    if (online) {
-      const peer = peers[i] || {};
-      if (me !== i) role = peer.bot ? "电脑" : team === myTeam ? "队友" : "对手";
-      const whoText = peer.bot
-        ? role
-        : (me === i ? "你 · " : role === "队友" ? "队友 · " : role === "对手" ? "对手 · " : "") +
-          (peer.name || role) +
-          (peer.tag ? "#" + peer.tag : "");
-      title =
-        whoText +
-        " · " +
-        pets[a.id][0] +
-        "　" +
-        (g.score[team] ? "◆" : "◇") +
-        (g.score[team] > 1 ? "◆" : "◇");
-    } else {
-      if (!role) role = format === 2 && team === myTeam ? "队友" : "电脑";
-      title =
-        role +
-        " · " +
-        pets[a.id][0] +
-        "　" +
-        (g.score[team] ? "◆" : "◇") +
-        (g.score[team] > 1 ? "◆" : "◇");
-    }
-    const name = h.querySelector(".name");
-    if (name.textContent !== title) name.textContent = title;
-    const lag = h.querySelector(".life i");
+    const name = h.querySelector(".name"), peer = peers?.[i];
+    const role = me === i ? "你" : g.drill ? "陪练" : peer?.bot ? "电脑" :
+      p.team === myTeam ? "队友" : peer ? "对手" : "电脑";
+    const span = (cls, text) => {
+      const node = document.createElement("span");
+      node.className = cls;
+      node.textContent = text;
+      name.append(node);
+      return node;
+    };
+    name.textContent = role + " · ";
+    if (peer && !peer.bot) {
+      span("hudNick", peer.name || "玩家");
+      if (peer.tag) span("hudTag", "#" + peer.tag);
+      span("hudPet", " · " + pets[p.id][0]);
+    } else name.append(pets[p.id][0]);
+    const score = span("hudScore", "");
+    return { score, lag: h.querySelector(".life i"), bars: h.querySelectorAll("u") };
+  });
+}
+function hud() {
+  const myTeam = teamOf(g, me);
+  for (let i = 0; i < g.p.length; i++) {
+    const { score, lag, bars } = meters[i], a = g.p[i];
+    const points = "　" + (g.score[a.team] ? "◆" : "◇") + (g.score[a.team] > 1 ? "◆" : "◇");
+    if (score.textContent !== points) score.textContent = points;
     if (lag.style.width !== a.hp + "%") {
       lag.style.transition = a.hp === 100 ? "none" : "";
       lag.style.width = a.hp + "%";
     }
-    h.querySelectorAll("u").forEach(
-      (b, k) => (b.style.width = [a.hp, a.sp, a.shield][k] + "%"),
-    );
+    const values = [a.hp, a.sp, a.shield];
+    bars.forEach((b, k) => {
+      const width = values[k] + "%";
+      if (b.style.width !== width) b.style.width = width;
+    });
   }
   $("timer").firstChild.textContent = g.drill
     ? "∞"
@@ -1538,6 +1668,8 @@ $("audio").innerHTML = svg(enabled ? "sound" : "mute");
 $("audio").onclick = () =>
   ($("audio").innerHTML = svg(toggle() ? "sound" : "mute"));
 $("guide").onclick = guide;
+$("learn").onclick = () => teach(0);
+$("skipLesson").onclick = home;
 $("padBtn").onclick = () => openPadEditor("home");
 $("editReset").onclick = () => {
   if (!editing) return;
@@ -1653,7 +1785,7 @@ function loop(now) {
   last = now;
   if (g && !paused && !net && !done) {
     sum += dt;
-    while (sum >= 1000 / 60) {
+    while (!paused && sum >= 1000 / 60) {
       const keys = g.p.map((p, i) =>
         i === me
           ? mask | tap
@@ -1664,11 +1796,13 @@ function loop(now) {
       step(g, keys);
       tap = 0;
       sum -= 1000 / 60;
+      if (lesson) checkLesson();
     }
   }
   if (g && !paused) hud();
   const state = g && net ? net.view(g, performance.now()) : g;
   const quality = net?.status ?? "";
+  if (net?.reconnecting) showLinkHint("正在重连 · 对局仍在继续");
   if ($("quality").textContent !== quality) $("quality").textContent = quality;
   w.draw(
     state,
@@ -1700,9 +1834,10 @@ $("loading").hidden = true;
   await refreshAccount();
 })();
 function readInvite() {
-  const invite = location.hash.match(/^#room=(\d{6})$/);
+  const invite = location.hash.match(/^#room=(\d{6})(?:&size=(2))?$/);
   if (!invite || active || net) return;
   if (preview) closeGallery();
+  format = invite[2] ? 2 : 1;
   select("friend", invite[1]);
   // Reopening the same link after cancelling should trigger another hash change.
   if (location.protocol !== "file:")

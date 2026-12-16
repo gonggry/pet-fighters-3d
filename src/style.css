@@ -1949,3 +1949,116 @@ textarea,
 .waitHint:empty {
   display: none;
 }
+
+/* ai06 · 教学与联网状态 */
+#tools #learn {
+  width: auto;
+  padding-inline: .86em;
+  gap: .38em;
+  background: var(--gold);
+  box-shadow: 0 .12em var(--ink), inset 0 -.19em #ed9f24;
+}
+#learn i { display: flex; }
+#lesson, #linkHint {
+  position: absolute;
+  top: calc(17% + var(--t));
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: .7em;
+  padding: .35em .42em .35em .7em;
+  max-width: calc(98% - var(--l) - var(--r));
+  width: max-content;
+  border: 2px solid #fff6ce;
+  box-shadow: 0 .24em 0 #10193582;
+  border-radius: 2em;
+  background: #151e40ee;
+  font-size: clamp(12px, 2dvh, 20px);
+  text-align: center;
+}
+#lessonIndex { color: var(--gold); white-space: nowrap; }
+#lesson.success { background: #056453; }
+#skipLesson {
+  padding: .5em .88em;
+  border: 0;
+  box-shadow: none;
+  border-radius: 2em;
+}
+#linkHint {
+  top: calc(25% + var(--t));
+  background: #682929ed;
+  padding: .45em 1em;
+}
+#controls .pad button.targetKey {
+  outline: .27em solid #fff;
+  outline-offset: .1em;
+  box-shadow: 0 0 0 .57em #ffae00, 0 0 1.8em .53em #ffc72c;
+}
+@media (orientation: portrait) {
+  #tools { top: calc(1.4dvh + var(--t)); }
+  #lesson { top: calc(16% + var(--t)); font-size: clamp(12px, 3.4vw, 18px); }
+  #hud .team { width: 42%; gap: .75em; }
+  #hud.hud4 .fighterIcon > img:first-child { width: 4.3em; height: 4.3em; }
+  #hud.hud4 .name { padding-inline: .62em; font-size: clamp(10px, 2.9vw, 14px); }
+  #hud.hud4 .bar { height: 1.25em; }
+  #hud.hud4 .mp, #hud.hud4 .guard { height: .74em; }
+  #hud.hud4 ~ #tip { top: calc(19% + var(--t)); }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  #lesson { top: calc(16% + var(--t)); padding-block: .2em; }
+  #hud.hud4 ~ #tip { top: calc(25% + var(--t)); }
+}
+#panel:has(.lobbyTeams) { overflow-x: hidden; }
+.lobbyTeam:first-child { background: #ffe4ad; }
+.lobbyTeam:last-child { background: #cdeffb; }
+.seat.mine { border-color: #ab6803; box-shadow: 0 0 0 1px #ab6803; }
+.seat { padding-right: 2.6em; }
+.seat .seatNo { top: .45em; right: .44em; color: #536381; }
+.teamActions { justify-content: center; flex-wrap: wrap; }
+.teamActions button { flex: 0 1 auto; padding-inline: .9em; }
+#lobbyHint { margin: .74em 0; }
+@media (max-width: 640px) {
+  .lobbyInvite { flex-wrap: nowrap; gap: .72em; }
+  .lobbyInvite #qr svg { width: min(29vw, 16dvh); }
+  .lobbyInvite h1 { font-size: 2em; }
+  .lobbyInvite #copy { margin-top: .45em; padding-block: .48em; font-size: 1em; }
+  .lobbyInvite .roomHost { display: none; }
+  .lobbyTeams { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45em; }
+  .lobbyTeams .vs { display: none; }
+  .lobbyTeam { padding: .4em; }
+  .seat { padding: .45em; gap: .32em; min-height: 4.9em; }
+  .seat .seatNo { top: .28em; font-size: .76em; }
+  .seat img { width: 2em; height: 2em; }
+  .seat .seatInfo { margin-top: .92em; }
+  .seat small { font-size: .78em; }
+  .seat b { font-size: .94em; }
+  .teamActions button { min-height: 36px; padding-inline: .6em; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #panel:has(.lobbyTeams) { width: min(100%, 72em); }
+  .lobbyInvite { float: left; width: 33%; flex-direction: column; gap: .25em; }
+  .lobbyInvite #qr svg { width: min(26dvh, 9em); }
+  .lobbyInvite .roomHost { display: none; }
+  .lobbyInvite .inviteSide { width: 95%; }
+  .lobbyTeams, .teamActions, #lobbyHint, #lobbyHint + .row { margin-left: 35%; }
+  .lobbyTeams { margin-top: .5em; }
+  .seat { padding-right: .55em; }
+  .seat .seatNo { display: none; }
+  .teamActions, #lobbyHint + .row { margin-top: .48em; }
+}
+
+.seat .seatInfo b { display: flex; align-items: center; }
+.seat .seatInfo b span { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px), (orientation: portrait) {
+  .name .hudNick {
+    display: inline-block;
+    vertical-align: bottom;
+    max-width: max(1.3em, 100% - 9.4em);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .name .hudTag { color: #ffefba; }
+  .name .hudPet { display: none; }
+  .name .hudScore { font-size: .84em; }
+}

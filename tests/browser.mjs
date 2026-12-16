@@ -72,6 +72,28 @@ try {
   });
   assert.equal(selectable[0], "none");
   assert.equal(selectable[1], true);
+  await click(tablet, "#learn");
+  await click(tablet, "#skipLesson");
+  await tablet.waitForSelector("#home:not([hidden])");
+  await click(tablet, "#learn");
+  await click(tablet, "#pause");
+  await click(tablet, "#restart");
+  for (const [i, action] of ["right","hit","guard","one","super"].entries()) {
+    const target = tablet.locator('.targetKey[data-action="' + action + '"]');
+    await target.waitFor({ timeout: 8000 });
+    assert.equal(await tablet.locator("#lessonIndex").textContent(), (i + 1) + " / 5");
+    if (i === 1) await tablet.setViewportSize({width:568,height:320});
+    if (i === 2) await tablet.setViewportSize(mobile.viewport);
+    const rect = await target.boundingBox();
+    await tablet.mouse.move(rect.x + rect.width/2, rect.y + rect.height/2);
+    await tablet.mouse.down();
+    await tablet.waitForSelector("#lesson.success", { timeout: 10000 });
+    await tablet.mouse.up();
+  }
+  await click(tablet, "#freePlay");
+  await click(tablet, "#pause");
+  await click(tablet, "#leave");
+  console.log("教学跳过、重试、五步实际命中与格挡、旋屏和自由练习通过");
   // 游客身份与验证码绑定面板（不真正发送验证码）
   await click(tablet, "#identityOpen");
   assert.match(
@@ -94,6 +116,26 @@ try {
   await tablet.locator("#otpTarget").fill("bad");
   await click(tablet, "#otpSend");
   assert.match(await tablet.locator("#otpMsg").innerText(), /邮箱地址/);
+  // 只在本地模拟一次迟到的发码响应，不访问邮件/短信服务。
+  let release, intercepted;
+  const pendingResponse = new Promise(resolve => release = resolve);
+  const requested = new Promise(resolve => intercepted = resolve);
+  await tablet.route("https://**/*", async route => {
+    intercepted();
+    await pendingResponse;
+    await route.fulfill({json:{verification_id:"local-test",is_user:false}});
+  });
+  await tablet.locator("#otpTarget").fill("lesson@example.invalid");
+  await click(tablet, "#otpSend");
+  await Promise.race([requested, new Promise((_,reject) =>
+    setTimeout(() => reject(Error("未拦截到本地模拟发码请求")), 5000).unref()
+  )]);
+  await click(tablet, '[data-login="phone"]');
+  release();
+  await tablet.unrouteAll({behavior:"wait"});
+  await tablet.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  assert.ok(await tablet.locator("#otpSubmit").isDisabled());
+  assert.equal(await tablet.locator("#otpMsg").innerText(),"");
   await click(tablet, "#panel .close");
   // 直接拖动 / 缩放按键：改位置与大小后保存，再进入练习验证实际尺寸变大
   await click(tablet, "#padBtn");
@@ -279,12 +321,12 @@ try {
       }
     };
   });
-  await pc.goto(url);
+  await pc.goto(url + "?sharecode=test");
   await click(pc, "[data-mode=friend]");
   await click(pc, "#create");
   const code = await pc.locator("#roomNumber").textContent();
   const invite = await pc.locator("#shareURL").inputValue();
-  assert.equal(invite, url + "#room=" + code);
+  assert.equal(invite, url + "?sharecode=test#room=" + code);
   assert.equal(await pc.locator("#qr svg").count(), 1);
   await tablet.goto(invite);
   assert.equal(await tablet.locator("#code").inputValue(), code);
@@ -326,13 +368,23 @@ try {
   await touch("touchEnd");
   await tablet.setViewportSize({ width: 844, height: 390 });
   assert.equal(await tablet.locator(".pad .pressed").count(), 0);
-  await pc.evaluate(() => window.activeWs.close());
+  await click(pc, "#pause");
+  await pc.evaluate(() => {
+    window.notices = [];
+    new MutationObserver(() => window.notices.push(document.querySelector("#linkHint").innerText))
+      .observe(document.querySelector("#linkHint"), {childList:true});
+    window.activeWs.close();
+  });
   await pc.waitForFunction(
     () => window.opens >= 2 && window.activeWs.readyState === 1,
   );
   await pc.waitForFunction(() =>
     document.querySelector("#quality").textContent.includes("WS"),
   );
+  await pc.waitForFunction(() => document.querySelector("#linkHint").hidden);
+  assert.ok(await pc.evaluate(() => window.notices.some(s => s.includes("重连"))));
+  assert.ok(await pc.locator("#resume").isVisible(), "重连和快照不能关闭联机菜单");
+  await click(pc, "#resume");
   await pc.keyboard.press("u");
   const damage = () =>
     parseInt(document.querySelector(".hp.b .life u").style.width) < 100;
@@ -344,6 +396,8 @@ try {
     Array.from(document.querySelectorAll(".hp .life u"), (e) => e.style.width);
   assert.deepEqual(await pc.evaluate(bars), await tablet.evaluate(bars));
   console.log("双客户端 1v1 邀请、三指跳攻、滑动、旋屏、断线重连、血量同步通过");
+  await pc.close();
+  await tablet.close();
 
   // 2v2 人机：真实选择赛制后出现队友/对手二按钮，开局 HUD 为四人两队
   const teamPage = await browser.newPage({
@@ -376,6 +430,7 @@ try {
   assert.match(hudNames[2], /^电脑 · /);
   assert.match(hudNames[3], /^电脑 · /);
   console.log("2v2 人机选角、四人两队 HUD 与队友标识通过");
+  await teamPage.close();
 
   // 2v2 好友房：两名真人分在 A 队，空位电脑补位；手机端同步四人血量
   const host = await browser.newPage({
@@ -392,9 +447,14 @@ try {
   assert.equal(await host.locator(".seat").count(), 4);
   assert.equal(await host.locator(".seat.filled").count(), 1);
   const invite2 = await host.locator("#shareURL").inputValue();
-  assert.match(invite2, /#room=\d{6}$/);
-  await host.screenshot({ path: ".qa/ai04-lobby-host.jpg", quality: 88 });
+  assert.match(invite2, /#room=\d{6}&size=2$/);
+  assert.ok(await host.locator("#lobbyStart").isDisabled());
+  await host.screenshot({ path: ".qa/ai06-lobby-host.jpg", quality: 88 });
+  await mate.addInitScript(() => localStorage.setItem("petPlayerIdentity", JSON.stringify({
+    name: "测试较长昵称显示用的玩家", tag: "MATE", avatar: 5
+  })));
   await mate.goto(invite2);
+  await mate.waitForSelector('[data-format="2"].pick');
   await click(mate, '[data-pet="6"]');
   await click(mate, "#join");
   await host.waitForFunction(
@@ -403,7 +463,11 @@ try {
   await mate.waitForFunction(
     () => document.querySelectorAll(".seat.filled").length === 2,
   );
-  await host.screenshot({ path: ".qa/ai04-lobby-two.jpg", quality: 88 });
+  await click(mate, '[data-move="2"]');
+  await host.waitForSelector(".lobbyTeam:last-child .seat.filled");
+  await click(mate, '[data-move="1"]');
+  await host.waitForFunction(() => document.querySelectorAll(".lobbyTeam:first-child .filled").length === 2);
+  await host.screenshot({ path: ".qa/ai06-lobby-two.jpg", quality: 88 });
   await click(host, "#lobbyStart");
   await Promise.all([
     host.waitForFunction(waitFight, null, { timeout: 12000 }),
@@ -428,14 +492,26 @@ try {
       ),
   );
   const hostNames = await host.locator("#hud .name").allInnerTexts();
-  const mateNames = await mate.locator("#hud .name").allInnerTexts();
+  const mateNames = await mate.locator("#hud .name").allTextContents();
   assert.match(hostNames[0], /^你 · .+#[A-Z0-9]{4} · /);
   assert.match(hostNames[1], /^队友 · .+#[A-Z0-9]{4} · /);
   assert.match(hostNames[2], /^电脑 · /);
   assert.match(mateNames[0], /^队友 · .+#[A-Z0-9]{4} · /);
   assert.match(mateNames[1], /^你 · .+#[A-Z0-9]{4} · /);
-  await host.screenshot({ path: ".qa/ai04-fight-desktop.jpg", quality: 88 });
-  await mate.screenshot({ path: ".qa/ai04-fight-mobile.jpg", quality: 88 });
+  for (const [width, height] of [[320,568],[568,320],[390,844]]) {
+    await mate.setViewportSize({width,height});
+    const clipped = await mate.evaluate(() => {
+      const timer = document.querySelector("#timer").getBoundingClientRect();
+      return [...document.querySelectorAll(".name .hudTag,.name .hudScore")].filter(el => {
+        const name = el.closest(".name").getBoundingClientRect(), r = el.getBoundingClientRect();
+        return !r.width || r.x < name.x - 1 || r.right > name.right + 1 ||
+          (r.x < timer.right && r.right > timer.left && r.y < timer.bottom);
+      }).map(e=>e.textContent);
+    });
+    assert.deepEqual(clipped,[],width + "px 短码和比分应完整显示");
+  }
+  await host.screenshot({ path: ".qa/ai06-fight-desktop.jpg", quality: 88 });
+  await mate.screenshot({ path: ".qa/ai06-fight-mobile.jpg", quality: 88 });
   await host.keyboard.press("u");
   const anyHurt = () =>
     [...document.querySelectorAll("#hud .life u")].some(
@@ -449,6 +525,27 @@ try {
     [...document.querySelectorAll("#hud .life u")].map((e) => e.style.width);
   assert.deepEqual(await host.evaluate(bars4), await mate.evaluate(bars4));
   console.log("2v2 好友房邀请、电脑补位、双人同队、手机四人血量同步通过");
+  await click(mate, "#pause");
+  await click(mate, "#leave");
+  await host.waitForSelector("#home:not([hidden])");
+  await mate.addInitScript(() => {
+    window.WebSocket = class { constructor() { throw Error("本地测试强制 HTTP 备用"); } };
+  });
+  await mate.goto(url + "?sharecode=test");
+  const polling = mate.waitForRequest(r => r.url().endsWith("/api/arena?sharecode=test"));
+  await click(mate, "[data-mode=friend]");
+  await click(mate, '[data-format="2"]');
+  await click(mate, "#create");
+  await polling;
+  await mate.waitForSelector("#roomNumber");
+  await host.goto(await mate.locator("#shareURL").inputValue());
+  await click(host, "#join");
+  await mate.waitForSelector("#lobbyStart:enabled");
+  await click(mate, '[data-move="2"]');
+  await click(mate, "#lobbyStart");
+  await mate.waitForFunction(() => document.querySelector("#quality").innerText.includes("HTTP"));
+  assert.match(await mate.locator("#hud .hp.b .name").first().textContent(), /^你 · /);
+  console.log("HTTP 备用保留分享参数、连续换队和开局通过");
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
