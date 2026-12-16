@@ -2103,6 +2103,12 @@ textarea,
   background: #682929ed;
   padding: .45em 1em;
 }
+#timer[data-sync-pending] strong { color: #ffe9ac; opacity: .82; }
+#timerSync { display:block; margin:.16em auto 0; padding:.13em .32em; width:max-content; max-width:100%;
+  border-radius:.35em; color:#fff1bf; background:#323141; font-size:clamp(10px,1.2em,13px); white-space:nowrap; }
+#timerSync[hidden] { display:none; }
+#timer[data-sync-pending] ~ #quality { visibility:hidden; }
+#linkLive { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; pointer-events:none; }
 #controls .pad button.targetKey {
   outline: .27em solid #fff;
   outline-offset: .1em;
@@ -3123,3 +3129,47 @@ body:has(#shade:not([hidden]),#rotateGuide:not([hidden])) #calHud,.pad-editing #
   /* Allow for a half-pixel counter line-box overhang on near-square tablets. */
   #timer small > #announce.roundFinishLabel:not(:empty) { top: calc(.56em + .625px); }
 }
+
+/* Keep the existing 2v2 verdict outside the fight, within the clock lane. */
+#timer > #announce.teamKoFinish:not(:empty) {
+  top: 50%;
+  right: calc(100% + 2px);
+  left: auto;
+  translate: 0 -50%;
+  transform: none;
+  filter: none;
+  -webkit-text-stroke: 0;
+  display: block;
+  box-sizing: content-box;
+  width: 2.03em;
+  max-width: none;
+  padding: .14em .17em;
+  border-radius: .42em;
+  background: var(--ink);
+  color: #ffe49f;
+  font: 900 clamp(10px, 1.35vh, 14px)/1.04 system-ui, sans-serif;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  user-select: none;
+}
+@media (orientation: portrait) {
+  #timer > #announce.teamKoFinish:not(:empty) {
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: calc(100% + 1px);
+    translate: -50% 0;
+    width: max-content;
+    padding-inline: .3em;
+    border-radius: .42em .42em 0 0;
+    white-space: nowrap;
+  }
+}
+@media (orientation: landscape) and (min-width: 960px) and (min-height: 540px) {
+  #timer > #announce.teamKoFinish:not(:empty) {
+    font-size: clamp(12px, 1.4vh, 16px);
+  }
+}
+

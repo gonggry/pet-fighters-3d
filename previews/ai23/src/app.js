@@ -6,6 +6,7 @@ import { localSampler } from "./predict.js";
 import { challenge, chapters, pets, stages, K, match, bot, step, training, teamOf, modes, hazardOf } from "./game.js";
 import { sound, unlock, toggle, enabled, musicScene, mix, volume } from "./audio.js";
 import { connect } from "./net.js";
+import { matchLinkNotice, paintLinkNotice } from "./match-link-ui.js";
 import { lessons, lessonGame, passed } from "./lesson.js";
 import { practiceHistory, readPractice } from "./practice-input.js";
 import { practiceCue } from "./practice-cue.js";
@@ -20,6 +21,8 @@ import { keyEditor } from "./keyeditor.js";
 import * as cloudApp from "./cloud.js";
 import { version } from "../version.json";
 const $ = (id) => document.getElementById(id);
+let peerLinkHint = "", lastLinkSnapshot = NaN, linkClosed = false;
+const linkHud = { timer: $("timer"), badge: $("timerSync"), hint: $("linkHint"), live: $("linkLive") };
 const icons = {
   left: "M16 4 5 12l11 8V4Z",
   right: "M8 4l11 8-11 8V4Z",
@@ -387,8 +390,9 @@ function home() {
   peers = null;
   meters = [];
   pendingSettle = null;
-  $("linkHint").hidden = true;
+  peerLinkHint = ""; lastLinkSnapshot = NaN; linkClosed = false;
   active = done = false;
+  paintMatchLink("");
   reset();
   hide();
   $("fight").hidden = true;
@@ -738,7 +742,7 @@ function menu() {
 function finish(receipt = null) {
   done = true;
   book.update(g);
-  $("linkHint").hidden = true;
+  paintMatchLink("");
   const myTeam = teamOf(g, me),
     win = g.winner === myTeam,
     vs = g.mode==="brawl" ? (win?"最后幸存":"乱斗结束") : g.trial ? "评价 "+g.trial.grade : g.score[myTeam] + " ∶ " + g.score[1 - myTeam],
@@ -1855,6 +1859,8 @@ function online(type, code, requeue = false) {
     return;
   }
   if (type === "create" || type === "join") pendingSettle = null;
+  peerLinkHint = ""; lastLinkSnapshot = NaN; linkClosed = false;
+  paintMatchLink("");
   const size = format;
   wait(
     type === "random" && size === 2
@@ -2025,6 +2031,8 @@ function online(type, code, requeue = false) {
     },
     (d) => {
       if (d.roomClosed) {
+        linkClosed = true;
+        paintMatchLink("");
         const button = $("again");
         if (button && mode === "friend") {
           button.disabled = false;
@@ -2071,7 +2079,9 @@ function online(type, code, requeue = false) {
           const role = g.p[seat].team === g.p[me].team ? "队友" : "对手";
           return role + " " + pets[g.p[seat].id][0] + " 断线 · " + seconds + " 秒";
         }).join(" / ");
-        showLinkHint(offline || "");
+        peerLinkHint = offline || "";
+        lastLinkSnapshot = performance.now();
+        paintMatchLink();
         if (g.phase === "end" && !done) finish(d.receipt);
         return;
       }
@@ -2141,10 +2151,12 @@ function online(type, code, requeue = false) {
     },
   );
 }
-function showLinkHint(text) {
-  const el = $("linkHint");
-  if (text !== el.textContent) el.textContent = text;
-  el.hidden = !text;
+function paintMatchLink(status = net?.status ?? "") {
+  const inMatch = active && !!net && !done && !linkClosed && g?.phase !== "end";
+  const view = matchLinkNotice({ active, onlineMatch: !!net, done, terminal: linkClosed,
+    phase: g?.phase, status, reconnecting: !!net?.reconnecting, ageMs: performance.now() - lastLinkSnapshot,
+    remainingTicks: g?.clock ?? 0 });
+  paintLinkNotice(linkHud, view, inMatch ? peerLinkHint : "");
 }
 // 固定身份和血条节点只在开局时创建。每帧只更新变化的数值。
 function setupMeters() {
@@ -2190,6 +2202,15 @@ function objective(){
   if(g.drops)return "绿 · 恢复　黄 · 能量　红 · 冲击　蓝 · 护盾";
   return "";
 }
+function teamKnockoutTitle(game) {
+  return game.phase === "round" && game.p.length === 4 && !game.bench && !game.boss &&
+    !game.drill && !game.timeout && (!game.mode || game.mode === "classic") && game.winner >= 0 &&
+    game.p.some(p => p.team === game.winner && p.hp > 0) &&
+    game.p.every(p => p.team === game.winner || p.hp === 0) && game.fx.some(e =>
+      e.kind === "ko" && game.p[e.i]?.team === game.winner && game.p[e.i].hp > 0 &&
+      game.tick - e.tick >= 0 && game.tick - e.tick <= 138);
+}
+
 function hud() {
   const mine=g.p[me];
   if(mine.hp>0 && mine.hp<=10)lowLife=true;
@@ -2235,10 +2256,13 @@ function hud() {
     g.fx.some(e => e.kind === "ko" && g.p[e.i]?.team === g.winner && g.tick-e.tick <= 138);
   const roundMark = $("announce");
   const parked = knockoutTitle && g.wait < 108;
+  const teamParked = g.wait < 108 && teamKnockoutTitle(g), timer = $("timer");
   roundMark.classList.toggle("roundFinishLabel",parked);
+  roundMark.classList.toggle("teamKoFinish",teamParked);
   if (parked) roundMark.dataset.mini = g.winner === myTeam ? "胜" : "负";
-  if (parked && roundMark.parentNode !== roundNumber) roundNumber.appendChild(roundMark);
-  else if (!parked && roundMark.parentNode === roundNumber) $("objective").after(roundMark);
+  const titleSlot = teamParked ? timer : parked ? roundNumber : null;
+  if (titleSlot && roundMark.parentNode !== titleSlot) titleSlot.appendChild(roundMark);
+  else if (!titleSlot && (roundMark.parentNode === roundNumber || roundMark.parentNode === timer)) $("objective").after(roundMark);
   $("announce").textContent =
     g.phase === "ready"
       ? g.wait > 9
@@ -2780,7 +2804,7 @@ function loop(now) {
   const state =
     g && net ? net.view(g, performance.now()) : sampleLocal(g, shownSub);
   const quality = net?.status ?? "";
-  if (net?.reconnecting) showLinkHint("正在重连 · 对局仍在继续");
+  paintMatchLink(quality);
   if ($("quality").textContent !== quality) $("quality").textContent = quality;
   if (preview?.turn) animateTurn(now);
   if(luluObserve.open){

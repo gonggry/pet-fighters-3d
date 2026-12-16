@@ -48,3 +48,10 @@
 - Read opponent facing positions from the same move-phase snapshot instead of blending earlier and later seat updates.
 - 146/146 isolated regression tests passed against the revised documented replay expectation. Eighty mirrored pairs, including 46 team fights, found no damage or outcome discrepancies after the fixes; one pre-existing meter difference remains. Real loopback 1v1 and 2v2 confirmed browser/Node rules match, including normal HTTP fallback and clean exits.
 - Offline entry SHA-256: 473ef8e3ff142bd05f13f61fe25b74e5d4c445c8ba7331e7ca6b532556bcd027. Node and browser rule source SHA-256: 3b7bf7268626c99e36dc11aa49381c5ee67188ac8f883d0fe29f8cd57c9edc41.
+
+## R16 UI candidate
+
+- A stale clock is marked as synchronizing after connection loss; the match itself keeps running.
+- Existing 2v2 round titles no longer cover character faces on tested wide, narrow portrait or narrow landscape layouts. Timing and rules did not change.
+- In one complete narrow-screen team match, both ends cleared reconnection hints before showing their opposite round outcomes. 1,142 common authoritative snapshots matched, including 1,024 after reconnect.
+- Offline entry SHA-256: 517aa92e7ea33f8f5ba903bc903273d0794e865698f8e49df1d85799894c7a45. The R15 rules and server implementation are unchanged.
