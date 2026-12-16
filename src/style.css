@@ -481,6 +481,7 @@ h1 {
   text-align: center;
 }
 #toast {
+  pointer-events: none;
   position: fixed;
   bottom: calc(9% + var(--b));
   left: 50%;
@@ -494,6 +495,12 @@ h1 {
   box-shadow: 0 3px 12px #050a1555;
   text-align: center;
   font-size: clamp(12px, 1.47vw, 19px);
+}
+body.playing #toast {
+  bottom: auto;
+  top: calc(13.5% + var(--t));
+  font-size: clamp(11px, 1.3vw, 15px);
+  padding: 0.53em 1em;
 }
 #fight,
 #fight * {
@@ -540,6 +547,28 @@ h1 {
 }
 .hp.b img {
   transform: scaleX(-1);
+}
+.fighterIcon {
+  position: relative;
+  line-height: 0;
+}
+.hp img.playerIcon {
+  position: absolute;
+  left: -7%;
+  bottom: -5%;
+  width: 43%;
+  height: 43%;
+  border: 1px solid var(--ink);
+  background: var(--accent);
+}
+.hp.b .playerIcon {
+  left: auto;
+  right: -7%;
+}
+@media (max-width: 540px) {
+  .hp img.playerIcon {
+    display: none;
+  }
 }
 .stats {
   flex: 1;
@@ -1428,4 +1457,122 @@ h1 {
 #scaleVal {
   color: var(--gold);
   font-weight: 900;
+}
+#browse {
+  font-size: clamp(10px, min(1.25vw, 2.5dvh), 18px);
+  left: 68.5%;
+  gap: 0.44em;
+}
+#browse button {
+  padding-inline: 0.93em;
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.life i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  background: linear-gradient(#fff7e9, #ff654b);
+  transition: width 0.29s cubic-bezier(0.18, 0.75, 0.32, 1) 0.15s;
+}
+.life u {
+  position: relative;
+  box-shadow: inset -2px 0 0 #fff8;
+}
+#controls .pressed {
+  scale: 1;
+  box-shadow:
+    inset 0 -0.11em #0003,
+    inset 0 0 0 0.13em #fff8,
+    0 0 0.8em #ffbd33aa;
+}
+@media (orientation: portrait) {
+  #home nav {
+    bottom: calc(3.2% + var(--b));
+    gap: 0.76dvh;
+    width: min(74vw, 41dvh);
+  }
+  #home nav button,
+  #home nav button:first-child {
+    font-size: min(4.55vw, 2.12dvh);
+    height: 2.827em;
+  }
+  #home #browse {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(86vw, 49dvh);
+    left: 50%;
+    bottom: calc(31.6% + var(--b));
+    gap: 0.6dvh 1.4vw;
+    font-size: clamp(10px, min(3.16vw, 1.61dvh), 18px);
+  }
+  #home #browse button {
+    height: clamp(25px, 3.88dvh, 48px);
+    border-width: 1px;
+    padding: 0 0.1em;
+    background: #0a1839e8;
+  }
+  #version {
+    bottom: calc(0.54% + var(--b));
+    font-size: 8px;
+  }
+  #controls {
+    bottom: calc(6.9% + var(--b));
+  }
+  #pause {
+    bottom: calc(0.7% + var(--b));
+    height: 5dvh;
+    width: 5dvh;
+    min-width: 31px;
+    min-height: 31px;
+  }
+}
+@media (orientation: landscape) and (max-width: 810px) {
+  #home #browse {
+    font-size: clamp(9px, 1.45vw, 11px);
+    gap: 0.3em;
+  }
+  #home #browse button {
+    padding-inline: 0.49em;
+    border-width: 1px;
+  }
+  #version {
+    font-size: 7px;
+    bottom: 1.1%;
+  }
+}
+@media (orientation: landscape) and (max-aspect-ratio: 1.45) {
+  #home nav {
+    top: 40%;
+    gap: 1.25dvh;
+  }
+  #home #browse {
+    left: 66%;
+    bottom: 3%;
+  }
+}
+@media (pointer: coarse), (max-width: 960px) {
+  #controls .pad button {
+    border-width: 1.8px;
+  }
+  #controls .pad:last-child button:first-child {
+    transform: scale(1.102);
+    background: linear-gradient(145deg, #ffcd4e 0%, #fc8321 49%, #ed4318);
+  }
+  #controls .pad:first-child button:nth-child(-n + 2) {
+    background: linear-gradient(#2a4267e8, #0d1937ed);
+  }
+  #controls .pad:last-child button:nth-child(5) {
+    background: linear-gradient(#7d59b6, #382769);
+  }
+  #controls .pad:last-child button.ready {
+    background: linear-gradient(
+      140deg,
+      #ff9470,
+      #e32979 68%,
+      #a01665
+    ) !important;
+  }
 }

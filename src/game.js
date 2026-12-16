@@ -86,6 +86,8 @@ const fighter = (id, i) => ({
   inputs: [],
   run: 0,
   stride: 0,
+  gait: 0,
+  trauma: 0,
   landed: 0,
   parry: 0,
   slow: 0,
@@ -146,6 +148,7 @@ function impact(g, i, damage, push, lift = 0, ice = 0) {
   if (counter) {
     pose(a, "hurt", 26);
     a.vx = -dir * 0.17;
+    a.trauma = 0.73;
     a.hp = Math.max(0, a.hp - 9);
     energy(b, 15);
     b.inv = 16;
@@ -167,6 +170,7 @@ function impact(g, i, damage, push, lift = 0, ice = 0) {
     broken = true;
   }
   b.hp = Math.max(0, b.hp - damage);
+  b.trauma = broken ? 1 : Math.min(1, 0.35 + damage * 0.035);
   b.vx = dir * push;
   b.vy = Math.max(b.vy, lift);
   b.slow = Math.max(b.slow, ice);
@@ -184,7 +188,10 @@ function impact(g, i, damage, push, lift = 0, ice = 0) {
   if (a.act !== "super") energy(a, damage + 4);
   energy(b, damage * 0.68);
   effect(g, broken ? "break" : "hit", i, tx, b.y + 1.24, damage);
-  g.freeze = damage >= 15 ? 7 : 3;
+  g.freeze = Math.max(
+    g.freeze,
+    broken ? 9 : damage >= 15 ? 7 : damage >= 10 ? 5 : damage <= 4 ? 2 : 3,
+  );
 }
 // A direction is continuous. Presses are retained individually until consumed or expired.
 function move(g, i, mask) {
@@ -197,7 +204,11 @@ function move(g, i, mask) {
   for (let k = 0; k < 3; k++) p.cd[k] = Math.max(0, p.cd[k] - 1);
   for (const k of ["grace", "inv", "slow", "landed", "parry"]) if (p[k]) p[k]--;
   if (!p.grace) p.combo = 0;
-  p.inputs = p.inputs.filter((q) => --q.life > 0);
+  // Keep one fully charged command alive through recovery while its key is
+  // actually held. Taps still expire normally, and consuming it never auto-repeats.
+  p.inputs = p.inputs.filter(
+    (q) => --q.life > 0 || (q.k === K.super && mask & K.super && p.sp === 100),
+  );
   for (const k of [K.jump, K.super, K.two, K.one, K.dash, K.hit])
     if (edge & k) {
       p.inputs = p.inputs.filter((q) => q.k !== k);
@@ -281,12 +292,13 @@ function move(g, i, mask) {
     }[p.act] ?? 1;
   const walk = run * mobility * 0.082 * pets[p.id][7] * (p.slow ? 0.55 : 1);
   p.x += walk;
-  p.stride += walk * p.dir * 4.5;
+
   if (p.act === "two" && [0, 3, 4, 6, 7].includes(p.id) && t > 3 && t < 15)
     p.x += p.dir * (p.id === 3 ? 0.221 : 0.14);
   if (p.act === "hit" && t === 2)
     effect(g, "swish", i, p.x, p.y + 1.04, p.chain);
-  if (p.act === "hit" && t < 6 && !run) p.x += p.dir * 0.045;
+  if (p.act === "hit" && t < 6 && !run)
+    p.x += p.dir * [0, 0.01, 0.025, 0.063, 0.095, 0.077][t];
   if (p.act === "super" && t >= 19 && t < 29)
     p.x += p.dir * Math.min(0.36, Math.max(0, Math.abs(b.x - p.x) - 1.82));
   p.x = clamp(p.x + p.vx, -5.65, 5.65);
@@ -391,7 +403,10 @@ export function step(g, keys) {
   }
   if (g.freeze) {
     g.freeze--;
-    g.held = keys.map((k, i) => k | (g.held?.[i] || 0));
+    // Buffer action edges during the stop. Never combine stale left/right directions.
+    g.held = keys.map(
+      (k, i) => (k & ~(K.left | K.right | K.guard)) | (g.held?.[i] || 0),
+    );
     return;
   }
   if (g.held) {
@@ -401,6 +416,7 @@ export function step(g, keys) {
   const [a, b] = g.p;
   if (!g.ot && !g.drill) g.clock--;
   if (g.drill) keys = [keys[0], g.drill.block ? K.guard : 0];
+  const starts = [a.x, b.x];
   move(g, 0, keys[0]);
   move(g, 1, keys[1]);
   let gap = b.x - a.x;
@@ -410,6 +426,17 @@ export function step(g, keys) {
       sign = gap < 0 ? -1 : 1;
     a.x = mid - radius * sign;
     b.x = mid + radius * sign;
+  }
+  // Drive the foot cycle from distance actually travelled after separation and stage limits.
+  for (const [i, p] of g.p.entries()) {
+    const dx = p.x - starts[i];
+    p.gait =
+      !p.y &&
+      p.run * dx > 0.002 &&
+      !["dash", "hurt", "super", "two"].includes(p.act)
+        ? Math.min(1, Math.abs(dx) / 0.058)
+        : 0;
+    if (p.gait) p.stride += (dx * p.dir * 2 * Math.PI) / 1.64;
   }
   // Collect simultaneous hits before either player's hurt state can erase the other attack.
   const simultaneous =
@@ -469,10 +496,47 @@ export function bot(g, level, mem, rng = Math.random) {
     towards = a.x > b.x ? 1 : 2;
   if (g.tick < mem.next) return mem.keys;
   mem.next = g.tick + [25, 14, 8][level] + Math.floor(rng() * 7);
+  // Being interrupted clears queued commands. Release the stale key before
+  // attempting the next press, otherwise both bots can wait forever at full meter.
+  if (
+    a.sp === 100 &&
+    mem.keys & K.super &&
+    a.prev & K.super &&
+    !a.inputs.some((q) => q.k === K.super)
+  ) {
+    mem.next = g.tick + 3;
+    return (mem.keys = 0);
+  }
   let danger =
     g.shots.some((s) => s.i === 0 && Math.abs(s.x - a.x) < 3) ||
     (d < 2.55 && ["hit", "two", "super"].includes(b.act));
   let r = rng();
+  if (level === 2 && g.phase === "fight") {
+    // Decide from visible poses on the existing reaction timer, never from raw input.
+    const away = 3 - towards;
+    const open = b.act === "hit" && b.len - b.left >= (b.chain === 3 ? 10 : 7);
+    const retreat = (a.x > b.x ? 5.65 - a.x : a.x + 5.65) > 1.13;
+    const blocked = a.parry || a.act === "guard";
+    if (a.sp === 100 && d < 4.41 && !b.inv && (open || b.act !== "guard"))
+      return (mem.keys = K.super);
+    if (d < 2.29 && (open || (blocked && b.act === "idle")) && !a.left) {
+      mem.next = g.tick + 9;
+      return (mem.keys = towards | K.hit);
+    }
+    if (
+      danger &&
+      d < 2.6 &&
+      retreat &&
+      !a.cd[0] &&
+      (a.shield < 36 || r < 0.21)
+    ) {
+      mem.next = g.tick + 8;
+      return (mem.keys = away | K.dash);
+    }
+    if (d > 2.54 && d < 4.24 && b.act === "hit" && !a.cd[1])
+      return (mem.keys = K.one);
+    if (!danger && d < 1.94 && r < 0.58) return (mem.keys = towards | K.hit);
+  }
   mem.keys =
     danger && r < [0.14, 0.48, 0.76][level]
       ? a.id === 1 && !a.cd[2]

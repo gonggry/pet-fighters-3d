@@ -136,6 +136,7 @@ function home() {
 }
 function openGame() {
   hide();
+  $("toast").hidden = true;
   active = true;
   sum = 0;
   done = false;
@@ -143,17 +144,31 @@ function openGame() {
   $("home").hidden = true;
   $("fight").hidden = false;
   document.body.classList.add("playing");
-  const bar = (c) => '<div class="bar ' + c + '"><u></u></div>';
+  applyLayout();
+  const bar = (c) =>
+    '<div class="bar ' +
+    c +
+    '">' +
+    (c === "life" ? "<i></i>" : "") +
+    "<u></u></div>";
   $("hud").innerHTML = g.p
     .map(
       (p, i) =>
         '<div class="hp ' +
         (i ? "b" : "a") +
-        '"><img src="' +
-        (peers && g.p.length === 2 && peers[i]?.avatar != null
-          ? w.portraits[peers[i].avatar]
-          : w.portraits[p.id]) +
-        '"><div class="stats"><div class="name"></div>' +
+        '"><div class="fighterIcon"><img alt="' +
+        pets[p.id][1] +
+        '" src="' +
+        w.portraits[p.id] +
+        '">' +
+        (peers?.[i]?.avatar != null &&
+        peers[i].avatar !== p.id &&
+        w.portraits[peers[i].avatar]
+          ? '<img class="playerIcon" alt="玩家头像" src="' +
+            w.portraits[peers[i].avatar] +
+            '">'
+          : "") +
+        '</div><div class="stats"><div class="name"></div>' +
         bar("life") +
         bar("mp") +
         bar("guard") +
@@ -235,10 +250,20 @@ function finish() {
   net = null;
   pendingSettle = null;
   if (doSettle && opp?.uid) {
-    cloudApp.settle(opp.uid, score).then((r) => {
-      if (r) toast((score ? "胜场已记 +" : "负场 -") + Math.abs(r.delta) + " 分 · " + r.rating + " 分");
-      refreshAccount();
-    }).catch(() => toast("积分结算失败，请稍后查看排行"));
+    cloudApp
+      .settle(opp.uid, score)
+      .then((r) => {
+        if (r)
+          toast(
+            (score ? "胜场已记 +" : "负场 -") +
+              Math.abs(r.delta) +
+              " 分 · " +
+              r.rating +
+              " 分",
+          );
+        refreshAccount();
+      })
+      .catch(() => toast("积分结算失败，请稍后查看排行"));
   }
   dialog(
     g.winner === me ? "胜利！" : "再接再厉",
@@ -261,7 +286,7 @@ function finish() {
 function guide() {
   dialog(
     "操作说明",
-    '<p>每回合 60 秒，先赢两局获胜。时间耗尽时血量高者获胜，平血加时至分出胜负。</p><div class="story"><b>A / D</b> 左右移动　<b>W</b> 跳跃　<b>K</b> 冲刺<br><b>J</b> 按住三连击　<b>L</b> 按住防御　<b>Esc</b> 菜单<br><b>U</b> 远程技　<b>I</b> 专属技　<b>O</b> 满能量必杀</div><p>横竖屏都能多指操作，按住方向可滑动换向。跳跃和普攻同按可跳攻，冲刺中可接普攻，普通攻击后可接技能。绿色护盾条耗尽会破防，松开防御会逐渐恢复。打中对方或受到攻击可积累紫色能量。跳跃能躲开飞行道具。</p><p>人机的练习档可无限时试招，必杀会自动充能。暂停菜单可重置站位或切换陪练防御。</p><p>好友房间由房主选地图，随机匹配沿用先入队玩家的地图。联机时打开菜单不会暂停。</p>',
+    '<p>每回合 60 秒，先赢两局获胜。时间耗尽时血量高者获胜，平血加时至分出胜负。</p><div class="story"><b>A / D</b> 左右移动　<b>W</b> 跳跃　<b>K</b> 冲刺<br><b>J</b> 按住三连击　<b>L</b> 按住防御　<b>Esc</b> 菜单<br><b>U</b> 远程技　<b>I</b> 专属技　<b>O</b> 满能量必杀</div><p>横竖屏都能多指操作，按住方向可左右滑动换向，也能上滑起跳，右手同时按普攻就能打出移动跳攻。跳跃和普攻同按也可跳攻，冲刺中可接普攻，普通攻击后可接技能。绿色护盾条耗尽会破防，松开防御会逐渐恢复。打中对方或受到攻击可积累紫色能量。跳跃能躲开飞行道具。</p><p>人机的练习档可无限时试招，必杀会自动充能。暂停菜单可重置站位或切换陪练防御。</p><p>好友房间由房主选地图，随机匹配沿用先入队玩家的地图。联机时打开菜单不会暂停。</p>',
   );
 }
 const specials = [
@@ -293,36 +318,39 @@ function skillList(i) {
     "</span>"
   );
 }
+import { slide, layoutPads } from "./touch.js";
 function applyLayout() {
-  const c = $("controls");
-  if (!c) return;
-  const cfg = layout.get();
-  c.style.setProperty("--padScale", cfg.scale);
-  const pads = c.querySelectorAll(".pad");
-  if (pads[0]) {
-    pads[0].style.transform = "translate(" + cfg.leftX + "px," + (-cfg.leftY) + "px)";
-  }
-  if (pads[1]) {
-    pads[1].style.transform = "translate(" + (-cfg.rightX) + "px," + (-cfg.rightY) + "px)";
-  }
+  layoutPads($("controls"), layout.get(), $("pause"));
 }
 function padPanel() {
   const cfg = layout.get();
   let cur = { ...cfg };
   dialog(
     "按键设置",
-    '<p class="idTip">调整按键大小与左右位置，战斗中即时生效。</p>' +
-      '<label class="idLabel">按键大小 <span id="scaleVal">' + cur.scale.toFixed(2) + '×</span></label>' +
-      '<input id="padScale" type="range" min="0.7" max="1.6" step="0.05" value="' + cur.scale + '">' +
+    '<p class="idTip">按住方向上滑可起跳，另一只手能同时出拳。按键大小和位置会根据屏幕空间自动限幅。</p>' +
+      '<label class="idLabel">按键大小 <span id="scaleVal">' +
+      cur.scale.toFixed(2) +
+      "×</span></label>" +
+      '<input id="padScale" type="range" min="0.7" max="1.6" step="0.05" value="' +
+      cur.scale +
+      '">' +
       '<label class="idLabel">左侧按键左右</label>' +
-      '<input id="padLX" type="range" min="-40" max="40" step="1" value="' + cur.leftX + '">' +
+      '<input id="padLX" type="range" min="-40" max="40" step="1" value="' +
+      cur.leftX +
+      '">' +
       '<label class="idLabel">左侧按键上下</label>' +
-      '<input id="padLY" type="range" min="-40" max="40" step="1" value="' + cur.leftY + '">' +
+      '<input id="padLY" type="range" min="-40" max="40" step="1" value="' +
+      cur.leftY +
+      '">' +
       '<label class="idLabel">右侧按键左右</label>' +
-      '<input id="padRX" type="range" min="-40" max="40" step="1" value="' + cur.rightX + '">' +
+      '<input id="padRX" type="range" min="-40" max="40" step="1" value="' +
+      cur.rightX +
+      '">' +
       '<label class="idLabel">右侧按键上下</label>' +
-      '<input id="padRY" type="range" min="-40" max="40" step="1" value="' + cur.rightY + '">' +
-      '<div class="row"><button id="padReset">恢复默认</button><button id="padSave" class="primary">保存</button></div>'
+      '<input id="padRY" type="range" min="-40" max="40" step="1" value="' +
+      cur.rightY +
+      '">' +
+      '<div class="row"><button id="padReset">恢复默认</button><button id="padSave" class="primary">保存</button></div>',
   );
   const bind = (id, key, label) => {
     const el = $(id);
@@ -341,6 +369,7 @@ function padPanel() {
   $("padReset").onclick = () => {
     cur = layout.reset();
     layoutPanelRefresh();
+    applyLayout();
   };
   $("padSave").onclick = () => {
     layout.set(cur);
@@ -365,7 +394,7 @@ async function refreshAccount() {
     const me = await cloudApp.myRank().catch(() => null);
     btn.textContent = me
       ? me.owner_name + " · " + me.rating
-      : (account.user.name || "已登录");
+      : account.user.name || "已登录";
     btn.classList.add("logged");
   } else {
     btn.textContent = "登录";
@@ -382,24 +411,53 @@ function rankTier(r) {
   return "青铜";
 }
 async function rankPanel() {
-  dialog("排位排行榜", '<div class="rankBoard"><p class="idTip">加载中…</p></div>');
+  dialog(
+    "排位排行榜",
+    '<div class="rankBoard"><p class="idTip">加载中…</p></div>',
+  );
   try {
     const [top, mine] = await Promise.all([
       cloudApp.leaderboard(50),
       account ? cloudApp.myRank() : Promise.resolve(null),
     ]);
     const row = (p, i) =>
-      '<div class="rankRow' + (mine && p.rating === mine.rating && p.owner_name === mine.owner_name ? " me" : "") + '">' +
-      '<span class="rk">' + (i + 1) + "</span>" +
-      '<span class="rn">' + (p.owner_name || "玩家") + "</span>" +
-      '<span class="rt">' + rankTier(p.rating) + "</span>" +
-      '<span class="rr">' + p.rating + "</span>" +
-      '<span class="rw">' + p.wins + "胜" + p.losses + "负</span></div>";
+      '<div class="rankRow' +
+      (mine && p.rating === mine.rating && p.owner_name === mine.owner_name
+        ? " me"
+        : "") +
+      '">' +
+      '<span class="rk">' +
+      (i + 1) +
+      "</span>" +
+      '<span class="rn">' +
+      (p.owner_name || "玩家") +
+      "</span>" +
+      '<span class="rt">' +
+      rankTier(p.rating) +
+      "</span>" +
+      '<span class="rr">' +
+      p.rating +
+      "</span>" +
+      '<span class="rw">' +
+      p.wins +
+      "胜" +
+      p.losses +
+      "负</span></div>";
     const body =
       (mine
-        ? '<div class="rankMe">我的段位：<b>' + rankTier(mine.rating) + "</b> · " + mine.rating + " 分 · " + mine.wins + "胜" + mine.losses + "负</div>"
+        ? '<div class="rankMe">我的段位：<b>' +
+          rankTier(mine.rating) +
+          "</b> · " +
+          mine.rating +
+          " 分 · " +
+          mine.wins +
+          "胜" +
+          mine.losses +
+          "负</div>"
         : '<p class="idTip">登录后即可参与排位并上榜。</p>') +
-      (top.length ? top.map(row).join("") : '<p class="idTip">暂无排行数据</p>');
+      (top.length
+        ? top.map(row).join("")
+        : '<p class="idTip">暂无排行数据</p>');
     const box = $("panel").querySelector(".rankBoard");
     if (box) box.innerHTML = body;
   } catch (e) {
@@ -434,7 +492,7 @@ function identityPanel() {
         )
         .join("") +
       "</div>" +
-      '<div class="row"><button id="idSave" class="primary">保存</button></div>'
+      '<div class="row"><button id="idSave" class="primary">保存</button></div>',
   );
   document.querySelectorAll("[data-avatar]").forEach(
     (b) =>
@@ -454,7 +512,12 @@ function identityPanel() {
 }
 function select(kind, code = "") {
   mode = kind;
-  const labels = { ai: "人机对战", friend: "好友房间", random: "随机匹配", rank: "排位赛" };
+  const labels = {
+    ai: "人机对战",
+    friend: "好友房间",
+    random: "随机匹配",
+    rank: "排位赛",
+  };
   const buttons = (label, names, value, key) =>
     '<div class="row"><label>' +
     label +
@@ -548,10 +611,15 @@ function select(kind, code = "") {
   } else if (kind === "rank") {
     $("begin").onclick = () => {
       if (!account) {
-        dialog("排位赛需要登录", '<p class="idTip">排位赛通过微信登录绑定积分，换设备也不丢失。</p>' +
-          '<button id="rankLogin" class="primary action">微信登录</button>');
+        dialog(
+          "排位赛需要登录",
+          '<p class="idTip">排位赛通过微信登录绑定积分，换设备也不丢失。</p>' +
+            '<button id="rankLogin" class="primary action">微信登录</button>',
+        );
         $("rankLogin").onclick = () =>
-          cloudApp.signInWeChat().catch((e) => toast("登录失败：" + (e?.message || "请重试")));
+          cloudApp
+            .signInWeChat()
+            .catch((e) => toast("登录失败：" + (e?.message || "请重试")));
         return;
       }
       pendingSettle = kind;
@@ -583,75 +651,95 @@ function online(type, code) {
   wait("正在连接擂台…");
   let state = "";
   const local = identity.get();
-  const who = pendingSettle && account
-    ? { name: account.user.name || local.name, avatar: local.avatar, uid: account.user.id }
-    : local;
-  net = connect({ mode: type, code, id: hero, map, name: who.name, avatar: who.avatar, uid: who.uid || "" }, (d) => {
-    if (d.error) {
-      home();
-      toast(d.error);
-      return;
-    }
-    if (d.g) {
-      g = d.g;
-      me = d.i;
-      if (d.peers) peers = d.peers;
-      if (!active) openGame();
-      if (g.phase === "end" && !done) finish();
-      return;
-    }
-    if (d.room && state !== d.room) {
-      state = d.room;
-      const url = new URL(location.href);
-      url.hash = "room=" + state;
-      const local =
-        ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) &&
-        !window.PET_CONFIG.cloudEnv;
-      wait(
-        local
-          ? "同一台电脑可另开页面加入。手机联机请使用启动窗口给出的局域网网址。"
-          : "好友扫码选角或输入房间号，等待加入…",
-        '<div class="invite"><div id="qr"></div><div><div id="roomHost" class="roomHost"></div><h1 id="roomNumber"></h1><input readonly id="shareURL" aria-label="邀请链接"><button class="primary action" id="copy">复制邀请链接</button></div></div>',
-      );
-      if (d.host) {
-        $("roomHost").innerHTML =
-          '<img src="' + w.portraits[d.host.avatar || 0] + '" alt="">' +
-          "<span>" + (d.host.name || "玩家") + "</span>";
-      }
-      $("roomNumber").textContent = state;
-      const field = $("shareURL");
-      field.value = url.href;
-      field.onclick = () => field.select();
-      if (!local && url.href.length < 1024) {
-        const qr = qrcode(0, "M");
-        qr.addData(url.href);
-        qr.make();
-        $("qr").innerHTML = qr.createSvgTag({
-          cellSize: 4,
-          margin: 16,
-          scalable: true,
-        });
-      }
-      $("copy").onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(url.href);
-          toast("已复制邀请链接");
-        } catch {
-          field.focus();
-          field.select();
-          toast(
-            document.execCommand?.("copy")
-              ? "已复制邀请链接"
-              : "已选中地址，长按复制",
-          );
+  const who =
+    pendingSettle && account
+      ? {
+          name: account.user.name || local.name,
+          avatar: local.avatar,
+          uid: account.user.id,
         }
-      };
-    }
-    if (d.waiting && !state) {
-      state = "q";
-      wait(type === "join" ? "正在连接房主…" : "正在寻找在线对手…");
-    }
-  });
+      : local;
+  net = connect(
+    {
+      mode: type,
+      code,
+      id: hero,
+      map,
+      name: who.name,
+      avatar: who.avatar,
+      uid: who.uid || "",
+    },
+    (d) => {
+      if (d.error) {
+        home();
+        toast(d.error);
+        return;
+      }
+      if (d.g) {
+        g = d.g;
+        me = d.i;
+        if (d.peers) peers = d.peers;
+        if (!active) openGame();
+        if (g.phase === "end" && !done) finish();
+        return;
+      }
+      if (d.room && state !== d.room) {
+        state = d.room;
+        const url = new URL(location.href);
+        url.hash = "room=" + state;
+        const local =
+          ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) &&
+          !window.PET_CONFIG.cloudEnv;
+        wait(
+          local
+            ? "同一台电脑可另开页面加入。手机联机请使用启动窗口给出的局域网网址。"
+            : "好友扫码选角或输入房间号，等待加入…",
+          '<div class="invite"><div id="qr"></div><div><div id="roomHost" class="roomHost"></div><h1 id="roomNumber"></h1><input readonly id="shareURL" aria-label="邀请链接"><button class="primary action" id="copy">复制邀请链接</button></div></div>',
+        );
+        if (d.host) {
+          $("roomHost").innerHTML =
+            '<img src="' +
+            w.portraits[d.host.avatar || 0] +
+            '" alt="">' +
+            "<span>" +
+            (d.host.name || "玩家") +
+            "</span>";
+        }
+        $("roomNumber").textContent = state;
+        const field = $("shareURL");
+        field.value = url.href;
+        field.onclick = () => field.select();
+        if (!local && url.href.length < 1024) {
+          const qr = qrcode(0, "M");
+          qr.addData(url.href);
+          qr.make();
+          $("qr").innerHTML = qr.createSvgTag({
+            cellSize: 4,
+            margin: 16,
+            scalable: true,
+          });
+        }
+        $("copy").onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(url.href);
+            toast("已复制邀请链接");
+          } catch {
+            field.focus();
+            field.select();
+            toast(
+              document.execCommand?.("copy")
+                ? "已复制邀请链接"
+                : "已选中地址，长按复制",
+            );
+          }
+        };
+      }
+      if (d.waiting && !state) {
+        state = "q";
+        wait(type === "join" ? "正在连接房主…" : "正在寻找在线对手…");
+      }
+    },
+  );
 }
 function hud() {
   const p = g.p[me];
@@ -677,6 +765,11 @@ function hud() {
         (g.score[i] > 1 ? "◆" : "◇");
     let name = h.querySelector(".name");
     if (name.textContent !== title) name.textContent = title;
+    const lag = h.querySelector(".life i");
+    if (lag.style.width !== a.hp + "%") {
+      lag.style.transition = a.hp === 100 ? "none" : "";
+      lag.style.width = a.hp + "%";
+    }
     h.querySelectorAll("u").forEach(
       (b, k) => (b.style.width = [a.hp, a.sp, a.shield][k] + "%"),
     );
@@ -737,15 +830,34 @@ for (let list of [controls.slice(0, 4), controls.slice(4)]) {
       "<b>" + key + "</b>" + svg(name) + "<span>" + label + "</span>";
     b.setAttribute("aria-label", label);
     pressed.set(K[name], b);
+    const anchors = new Map();
     b.onpointerdown = (e) => {
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
+      if (name === "left" || name === "right")
+        anchors.set(e.pointerId, { y: e.clientY, d: K[name] });
       inputs.set(e.pointerId, K[name]);
       updateKeys();
     };
     b.onpointermove = (e) => {
       if (!inputs.has(e.pointerId)) return;
       const current = inputs.get(e.pointerId);
+      const origin = anchors.get(e.pointerId);
+      if (origin) {
+        const next = slide(
+          origin,
+          current,
+          e.clientX,
+          e.clientY,
+          pressed.get(K.left).getBoundingClientRect(),
+          pressed.get(K.right).getBoundingClientRect(),
+        );
+        if (current !== next) {
+          inputs.set(e.pointerId, next);
+          updateKeys();
+        }
+        return;
+      }
       const under = document
         .elementFromPoint(e.clientX, e.clientY)
         ?.closest(".pad button");
@@ -773,6 +885,7 @@ for (let list of [controls.slice(0, 4), controls.slice(4)]) {
       b.onpointercancel =
       b.onlostpointercapture =
         (e) => {
+          anchors.delete(e.pointerId);
           inputs.delete(e.pointerId);
           updateKeys();
         };
@@ -787,7 +900,12 @@ function clearPointer(e) {
 addEventListener("pointerup", clearPointer, true);
 addEventListener("pointercancel", clearPointer, true);
 addEventListener("lostpointercapture", clearPointer, true);
-addEventListener("resize", reset);
+let viewportW = innerWidth;
+addEventListener("resize", () => {
+  if (viewportW !== innerWidth) reset();
+  viewportW = innerWidth;
+  if (active) applyLayout();
+});
 addEventListener("pagehide", reset);
 addEventListener("keydown", (e) => {
   if (e.code === "Escape" && !e.repeat) {
@@ -838,8 +956,13 @@ $("identityOpen").onclick = identityPanel;
 $("rankBoardBtn").onclick = rankPanel;
 $("accountBtn").onclick = () => {
   if (account) {
-    dialog("账号", '<p class="idTip">已通过微信登录：' + (account.user.name || "微信用户") + "</p>" +
-      '<div class="row"><button id="acctLogout">退出登录</button><button id="acctBoard" class="primary">查看排行</button></div>');
+    dialog(
+      "账号",
+      '<p class="idTip">已通过微信登录：' +
+        (account.user.name || "微信用户") +
+        "</p>" +
+        '<div class="row"><button id="acctLogout">退出登录</button><button id="acctBoard" class="primary">查看排行</button></div>',
+    );
     $("acctLogout").onclick = async () => {
       await cloudApp.signOut();
       hide();
@@ -848,9 +971,15 @@ $("accountBtn").onclick = () => {
     };
     $("acctBoard").onclick = () => rankPanel();
   } else {
-    dialog("排位赛登录", '<p class="idTip">排位赛需要微信登录，积分会绑定你的微信账号，换设备也不丢失。</p>' +
-      '<button id="acctLogin" class="primary action">微信登录</button>');
-    $("acctLogin").onclick = () => cloudApp.signInWeChat().catch((e) => toast("登录失败：" + (e?.message || "请重试")));
+    dialog(
+      "排位赛登录",
+      '<p class="idTip">排位赛需要微信登录，积分会绑定你的微信账号，换设备也不丢失。</p>' +
+        '<button id="acctLogin" class="primary action">微信登录</button>',
+    );
+    $("acctLogin").onclick = () =>
+      cloudApp
+        .signInWeChat()
+        .catch((e) => toast("登录失败：" + (e?.message || "请重试")));
   }
 };
 $("pause").onclick = menu;
@@ -943,7 +1072,16 @@ function loop(now) {
   const state = g && net ? net.view(g, performance.now()) : g;
   const quality = net?.status ?? "";
   if ($("quality").textContent !== quality) $("quality").textContent = quality;
-  w.draw(state, [hero, foe], g?.map ?? map, now / 1000, sound, paused, preview);
+  w.draw(
+    state,
+    [hero, foe],
+    g?.map ?? map,
+    now / 1000,
+    sound,
+    paused,
+    preview,
+    !net && !paused && !g?.freeze ? sum / (1000 / 60) : 0,
+  );
   requestAnimationFrame(loop);
 }
 applyLayout();
@@ -952,11 +1090,15 @@ loop(performance.now());
 $("loading").hidden = true;
 // 处理微信登录回调 / 恢复会话，异步刷新账号按钮；不阻塞游戏启动。
 (async () => {
-  const r = await cloudApp.restoreAuth().catch(() => ({ session: null, error: null }));
+  const r = await cloudApp
+    .restoreAuth()
+    .catch(() => ({ session: null, error: null }));
   if (r.error) toast("登录状态恢复失败：" + r.error);
   if (r.session) {
     const who = identity.get();
-    cloudApp.ensurePlayer(r.session.user.name || who.name, who.avatar).catch(() => {});
+    cloudApp
+      .ensurePlayer(r.session.user.name || who.name, who.avatar)
+      .catch(() => {});
   }
   await refreshAccount();
 })();

@@ -240,12 +240,14 @@ export function limb(parent, name, r, coat, tip, trim, length = 0.68) {
   link.bind(new T.Skeleton([upper, lower]));
   lower.matrixAutoUpdate = false;
   const transpose = new T.Matrix4();
+  const baseAxis = V(1, 0, 0);
   const up = V(0, 1, 0),
     dir = V(),
     pole = V(),
     elbow = V(),
     tmp = V(),
     q = new T.Quaternion();
+  const bindToAxis = new T.Quaternion().setFromUnitVectors(up, baseAxis);
   return (a, b, p) => {
     const dist = dir.subVectors(b, a).length();
     dir.normalize();
@@ -254,12 +256,17 @@ export function limb(parent, name, r, coat, tip, trim, length = 0.68) {
       off = sqrt(max(0.0001, half ** 2 - dist ** 2 / 4));
     elbow.lerpVectors(a, b, 0.5).addScaledVector(pole, off);
     upper.position.copy(a);
-    upper.quaternion.setFromUnitVectors(
-      up,
-      tmp.subVectors(elbow, a).normalize(),
-    );
+    // A constant forward axis avoids the unstable rotation at the straight-down rest pose.
+    upper.quaternion
+      .setFromUnitVectors(baseAxis, tmp.subVectors(elbow, a).normalize())
+      .multiply(bindToAxis);
     lower.position.y = half;
-    q.setFromUnitVectors(up, tmp.subVectors(b, elbow).normalize());
+    // Transport the upper segment's roll across the bend. Independent rest
+    // rotations can twist the skin by half a turn when a knee folds.
+    q.setFromUnitVectors(
+      dir.subVectors(elbow, a).normalize(),
+      tmp.subVectors(b, elbow).normalize(),
+    ).multiply(upper.quaternion);
     lower.quaternion.copy(upper.quaternion).invert().multiply(q);
     // Rest length can stretch on smear frames. Keep the joint seam closed.
     const ratio = (half * 2) / length;

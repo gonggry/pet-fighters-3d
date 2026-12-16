@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
  * 多对同时对战压测：启动 arena() 服务，模拟 N 对 WebSocket 客户端同时开打，
- * 测量快照到达频率、端到端延迟与事件循环阻塞，用真实数据评估单实例容量。
+ * 测量快照到达频率、输入发出到服务端快照确认的耗时及事件循环间隔。
  *
  * 用法：node scripts/load-test.mjs --pairs=10 --seconds=12
- * 输出：每对快照Hz、平均/最大延迟、tick 进展；末行 LOADTEST=PASS|FAIL
+ * 输出各对快照频率的平均与最低值、确认耗时分布和模拟步数。仅本机回环，未计渲染与公网。
  */
 import { arena } from "../server.mjs";
 import WebSocket from "ws";
+import { K } from "../src/game.js";
 
 const argv = process.argv.slice(2);
 const opt = (name, def) => {
@@ -38,8 +39,9 @@ function pair(idx) {
     a.on("error", () => {});
     b.on("error", () => {});
     let open = 0,
-      room = null,
-      started = false;
+      room = null;
+    const sent = new Map();
+    const start = performance.now();
     const stat = { snaps: 0, lat: [], tick0: null, tick1: null };
     const kick = () => {
       if (open < 2) return;
@@ -63,35 +65,58 @@ function pair(idx) {
         stat.snaps++;
         if (stat.tick0 === null) stat.tick0 = d.g.tick;
         stat.tick1 = d.g.tick;
-        if (started) stat.lat.push(performance.now() % 1000);
-        a.send(JSON.stringify({ k: 1, seq: stat.snaps }));
+        const now = performance.now();
+        if (sent.has(d.ack)) {
+          const since = sent.get(d.ack);
+          if (since - start >= 500) stat.lat.push(now - since);
+          for (const seq of sent.keys()) if (seq <= d.ack) sent.delete(seq);
+        }
+        sent.set(stat.snaps, now);
+        // Exercise collisions, blocks and hit-stop rather than holding both fighters against the walls.
+        const strike = stat.snaps % 42 === 0 ? K.one : K.hit;
+        a.send(JSON.stringify({ k: K.right | strike, seq: stat.snaps }));
       }
     });
     b.on("message", (raw) => {
       const d = JSON.parse(raw);
-      if (d.g) b.send(JSON.stringify({ k: 2, seq: d.g.tick }));
+      if (d.g)
+        b.send(
+          JSON.stringify({
+            k: K.left | (d.g.tick % 90 < 32 ? K.guard : K.hit),
+            seq: d.g.tick,
+          }),
+        );
     });
-    const timer = setInterval(() => {
-      if (!started) started = true;
-    }, 500);
     setTimeout(() => {
-      clearInterval(timer);
-      try { a.close(); } catch {}
-      try { b.close(); } catch {}
+      try {
+        a.close();
+      } catch {}
+      try {
+        b.close();
+      } catch {}
       const hz = stat.snaps / SECONDS;
       const ticks = stat.tick1 - (stat.tick0 ?? 0);
-      resolve({ idx, hz, ticks, snaps: stat.snaps });
+      resolve({ idx, hz, ticks, snaps: stat.snaps, latency: stat.lat });
     }, SECONDS * 1000);
   });
 }
 
-const results = await Promise.all(Array.from({ length: PAIRS }, (_, i) => pair(i)));
+const results = await Promise.all(
+  Array.from({ length: PAIRS }, (_, i) => pair(i)),
+);
 clearInterval(watch);
 const hz = results.map((r) => r.hz);
 const avgHz = hz.reduce((a, b) => a + b, 0) / hz.length;
 const minHz = Math.min(...hz);
 const minTicks = Math.min(...results.map((r) => r.ticks));
+const ack = results.flatMap((r) => r.latency).sort((a, b) => a - b);
+const percentile = (q) =>
+  ack.length ? +ack[Math.ceil(q * ack.length) - 1].toFixed(1) : null;
 const summary = {
+  ackSamples: ack.length,
+  inputAckP50Ms: percentile(0.5),
+  inputAckP95Ms: percentile(0.95),
+  inputAckMaxMs: percentile(1),
   pairs: PAIRS,
   seconds: SECONDS,
   avgSnapshotHz: +avgHz.toFixed(1),
@@ -101,6 +126,10 @@ const summary = {
 };
 console.log(JSON.stringify(summary, null, 2));
 // 判定：快照频率不低于目标 20Hz 的七成、事件循环最大阻塞 < 200ms、对局有推进。
-const pass = minHz >= 14 && maxGap < 200 && minTicks > 0;
+const pass =
+  results.every((r) => r.latency.length > 0) &&
+  minHz >= 14 &&
+  maxGap < 200 &&
+  minTicks > 0;
 console.log("LOADTEST=" + (pass ? "PASS" : "FAIL"));
 server.close();

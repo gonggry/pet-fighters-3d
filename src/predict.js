@@ -56,8 +56,11 @@ export function predictor() {
       if (count < 1) return state;
       const frame = structuredClone(state);
       const keys = frame.p.map((p) => p.prev);
-      let j = 0,
-        remote;
+      // Two intervening positions between 20 Hz broadcasts. Never carry
+      // a predicted collision or decision into the authoritative opponent.
+      const opponent = state.p[1 - index];
+      const path = [opponent];
+      let j = 0;
       for (let i = 0; i < count; i++) {
         let edges = 0;
         while (
@@ -72,7 +75,16 @@ export function predictor() {
         input[index] |= edges;
         step(frame, input);
         if (frame.phase !== state.phase || frame.freeze) break;
-        if (i === 0) remote = { ...frame.p[1 - index] };
+        const other = frame.p[1 - index];
+        if (
+          i < 2 &&
+          path.length === i + 1 &&
+          other.act === opponent.act &&
+          other.dir === opponent.dir &&
+          other.hp === opponent.hp &&
+          other.chain === opponent.chain
+        )
+          path.push({ ...other });
       }
       const predicted = frame.p[index],
         original = state.p[index];
@@ -89,19 +101,15 @@ export function predictor() {
         sp: original.sp,
         shield: original.shield,
       };
-      const opponent = p[1 - index];
-      // Use at most the next simulated frame between 30 Hz snapshots.
-      // Remote attack decisions and impacts stay on the authoritative timeline.
-      if (
-        remote &&
-        elapsed >= ms * 0.5 &&
-        remote.act === opponent.act &&
-        remote.hp === opponent.hp
-      ) {
-        const f = Math.min(1, elapsed / ms);
+      if (path.length > 1 && elapsed > 0) {
+        const u = Math.min(path.length - 1, elapsed / ms);
+        const lo = path[Math.floor(u)],
+          hi = path[Math.ceil(u)];
         const pawn = (p[1 - index] = { ...opponent });
-        for (const k of ["x", "y", "stride", "left"])
-          pawn[k] = opponent[k] + f * (remote[k] - opponent[k]);
+        for (const k of ["x", "y", "stride", "left", "gait"]) {
+          if (Number.isFinite(lo[k]) && Number.isFinite(hi[k]))
+            pawn[k] = lo[k] + (u % 1) * (hi[k] - lo[k]);
+        }
       }
       return { ...state, p };
     },

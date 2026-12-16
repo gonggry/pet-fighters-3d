@@ -119,9 +119,31 @@ export function sound(k, n = 0, id = 0) {
   const pitch = [0.96, 1.42, 0.74, 1.19, 1.27, 1.06, 1.34, 0.84][id] ?? 1;
   if (k === "hit" || k === "counter" || k === "break") {
     const strong = k !== "hit" || n >= 10;
-    noise(strong ? 3180 : 2400, 138, 0.21, strong ? 0.65 : 0.46);
-    tone(189 * pitch, 29, strong ? 0.34 : 0.22, 0.53, "triangle");
-    tone(86, 34, 0.26, 0.36, "sine", 0.014);
+    const short = !strong && n <= 5;
+    // A quick leather snap and a separate low thud. Leave some air in flurries.
+    noise(
+      short ? 4800 : 3360,
+      short ? 826 : 267,
+      short ? 0.103 : 0.169,
+      short ? 0.42 : 0.57,
+    );
+    tone(
+      (short ? 257 : 188) * pitch,
+      43,
+      short ? 0.153 : 0.232,
+      short ? 0.37 : 0.5,
+      "triangle",
+    );
+    tone(
+      strong ? 122 : 95,
+      strong ? 32 : 49,
+      strong ? 0.341 : 0.192,
+      short ? 0.21 : 0.38,
+      "sine",
+      0.011,
+    );
+    if (!short)
+      noise(954, 134, strong ? 0.28 : 0.167, strong ? 0.53 : 0.37, 0.018);
     if (strong) {
       noise(4300, 450, 0.314, 0.25, 0.033);
       tone(450, 56, 0.15, 0.075, "sawtooth");
@@ -142,7 +164,13 @@ export function sound(k, n = 0, id = 0) {
     tone(723, 576, 0.35, 0.078);
     noise(3130, 433, 0.179, 0.36);
   } else if (k === "swish") {
-    noise(1520 * pitch, 201, n === 3 ? 0.3 : 0.168, n === 3 ? 0.48 : 0.34);
+    noise(
+      [0, 2330, 1680, 1050][n] * pitch,
+      235,
+      n === 3 ? 0.279 : 0.151,
+      n === 3 ? 0.398 : 0.291,
+    );
+    if (n === 3) noise(621, 2140, 0.104, 0.18, 0.048);
   } else {
     const base = pitch * (k === "cast" ? 440 : 239);
     tone(base * 0.65, base * 1.33, 0.207, 0.127, "triangle");

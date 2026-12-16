@@ -1,0 +1,619 @@
+import { pi, max, min, abs, ease, mix, sin, cos, clamp, V } from "./sculpt.js";
+import { specialHits, ultCount, extent } from "./game.js";
+
+// Contact is pinned to the same tick as the resolver. The lead-in, snap and release
+// are separate splines: a held input should not look like a metronome.
+function path(t, keys) {
+  for (let j = 1; j < keys.length; j++) {
+    const [a, u] = keys[j - 1],
+      [b, v] = keys[j];
+    if (t <= b) return mix(u, v, ease((t - a) / (b - a)));
+  }
+  return keys.at(-1)[1];
+}
+const jab = [
+  [0, 0],
+  [2, -0.12],
+  [4, 0.19],
+  [6, 1],
+  [7, 0.97],
+  [10, 0.55],
+  [14, 0.06],
+  [17, 0],
+];
+const cross = [
+  [0, 0],
+  [2.6, -0.19],
+  [4.4, 0.3],
+  [6, 1],
+  [7.5, 0.97],
+  [10, 0.74],
+  [14, 0.19],
+  [17, 0],
+];
+const shin = [
+  [0, 0],
+  [4, 0],
+  [6, 0.12],
+  [9, 1],
+  [11, 0.94],
+  [14, 0.33],
+  [17, 0.02],
+  [21, 0],
+];
+const knee = [
+  [0, 0],
+  [2, 0.07],
+  [5, 1],
+  [8, 0.96],
+  [10, 0.95],
+  [14, 0.84],
+  [17, 0.64],
+  [20, 0],
+  [26, 0],
+];
+const anticipate = [
+  [0, 0],
+  [2, 0.88],
+  [3.7, 0.49],
+  [5.6, 0],
+];
+const kickPrep = [
+  [0, 0],
+  [3, 0.94],
+  [5, 0.83],
+  [8, 0],
+];
+const hitTimes = specialHits.map((_, i) =>
+  Array.from(
+    { length: ultCount[i] },
+    (_, j) => 29 + j * Math.floor(24 / ultCount[i]),
+  ),
+);
+export function motion(p, sub = 0) {
+  const t = (p.len || 0) - (p.left || 0) + sub;
+  const isHit = p.act === "hit",
+    kick = isHit && p.chain === 3,
+    crossing = isHit && p.chain === 2;
+  const ult = p.act === "super",
+    skill = p.act === "two",
+    cast = p.act === "one",
+    hands = [0, 0];
+  let force = 0,
+    wind = 0,
+    chamber = 0,
+    follow = 0;
+  if (isHit) {
+    force = path(t, kick ? shin : crossing ? cross : jab);
+    wind = path(t, kick ? kickPrep : anticipate);
+    if (kick) chamber = path(t, knee);
+    else hands[crossing ? 1 : 0] = max(0, force);
+    follow = path(t, [
+      [0, 0],
+      [kick ? 10 : 7, 0],
+      [kick ? 12 : 9, 1],
+      [kick ? 22 : 16, 0],
+    ]);
+  } else if (ult || cast || skill) {
+    const frames = ult ? hitTimes[p.id] : skill ? specialHits[p.id] : [12];
+    const span = frames.length > 1 ? min(frames[1] - frames[0], 9) : 10;
+    const go = frames[0];
+    wind = ease(t / (ult ? 8 : 3.6)) * (1 - ease((t - go + 6) / 5));
+    for (let [j, f] of frames.entries()) {
+      const reach =
+        ease((t - f + min(4, span)) / min(4, span)) *
+        (1 - ease((t - f) / min(8, span + 1)));
+      const side = j % 2;
+      hands[side] = max(hands[side], reach);
+      if (
+        cast ||
+        ((p.id === 2 || p.id === 5 || p.id === 1) && frames.length === 1)
+      )
+        hands[1] = reach;
+      force = max(force, reach);
+    }
+    follow =
+      ease((t - frames.at(-1)) / 3) * (1 - ease((t - frames.at(-1) - 3) / 6));
+  }
+  return {
+    t,
+    force,
+    wind,
+    hands,
+    kick: kick ? force : 0,
+    chamber,
+    follow,
+    crossing,
+    ult,
+    skill,
+    cast,
+  };
+}
+// Support phase has constant world speed. The returning foot follows a cubic
+// with matching velocity at lift-off and landing; no march when pressing a wall.
+export function footfall(phase) {
+  const u = (((phase / (pi * 2)) % 1) + 1) % 1;
+  const support = 0.43;
+  if (u < support) return { x: (support / 2 - u) * 1.64, lift: 0, pitch: 0 };
+  const v = (u - support) / (1 - support);
+  return {
+    x: (support / 2 - u + ease(v)) * 1.64,
+    lift: sin(v * pi) ** 2,
+    pitch: sin(v * pi) * cos(v * pi) * 1.37,
+  };
+}
+const rate = [3.7, 5.52, 3.15, 5.02, 5.37, 4.6, 4.91, 3.93];
+const stance = [0.392, 0.343, 0.456, 0.423, 0.395, 0.323, 0.393, 0.456];
+export function rig({
+  id,
+  root,
+  balance,
+  trunk,
+  head,
+  expressions,
+  limbs,
+  tail,
+  ribbon,
+  width,
+  legs,
+  h,
+}) {
+  let prior,
+    priorTick = 0,
+    oldX = 0,
+    oldDir = 1,
+    flip = 0,
+    bodyTwist = 0,
+    bodyLean = 0;
+  let blend = {
+    travel: 0,
+    run: 0,
+    guard: 0,
+    air: 0,
+    hurt: 0,
+    win: 0,
+    ko: 0,
+    dash: 0,
+  };
+  const heavy = id === 2 || id === 7 || id === 0;
+  return (
+    p,
+    time,
+    menu = false,
+    dt = 1 / 60,
+    tick = 0,
+    paused = false,
+    sub = 0,
+  ) => {
+    const a = p.act,
+      runDir = p.run * p.dir || 1;
+    const {
+      t,
+      force,
+      wind,
+      hands,
+      kick,
+      chamber,
+      follow,
+      crossing,
+      ult,
+      skill,
+      cast,
+    } = motion(p, sub);
+    const isHit = a === "hit",
+      blow = isHit || ult || skill || cast;
+    const reset =
+      prior === undefined ||
+      prior !== menu ||
+      abs(p.x - oldX) > 2.6 ||
+      tick < priorTick;
+    const active = a === "hurt" || a === "ko",
+      jump = p.y > 0.002 || p.vy > 0 || a === "jump";
+    const target = {
+      travel:
+        !jump && !active && !menu && a !== "dash" && a !== "two" && !ult
+          ? (p.gait ?? (p.run ? 1 : 0))
+          : 0,
+      run:
+        !jump && !active && !menu && !blow && a !== "dash"
+          ? (p.gait ?? (p.run ? 1 : 0))
+          : 0,
+      air: +jump,
+      guard: +(a === "guard" || (skill && id === 1 && t < 31)),
+      hurt: +(a === "hurt"),
+      dash: +(a === "dash"),
+      win: +(a === "win"),
+      ko: +(a === "ko"),
+    };
+    const weight = (r) => (reset ? 1 : paused ? 0 : 1 - Math.exp(-dt * r));
+    for (const k in blend)
+      blend[k] = mix(
+        blend[k],
+        target[k],
+        weight(
+          k === "ko"
+            ? 7
+            : k === "hurt"
+              ? target[k]
+                ? 60
+                : 19
+              : k === "run"
+                ? 19
+                : 26,
+        ),
+      );
+    const { travel, run, air, guard, dash, hurt, win, ko } = blend;
+    // Root motion is owned by the simulation. Keep arm swing separate from
+    // foot placement so fighters can advance through the first two punches.
+    const walk = travel * (1 - chamber);
+    const signature = skill || ult;
+    const slam = signature && id === 2 ? clamp(force + 0.46 * follow) : 0;
+    const low = signature && (id === 3 || id === 4) ? wind + 0.46 * force : 0;
+    const rising = signature && (id === 0 || id === 7) ? force : 0;
+    const roll = signature && id === 6 ? hands[0] - hands[1] : 0;
+    const fan = signature && id === 5 ? wind : 0;
+    if (!reset && p.dir !== oldDir) flip = 1;
+    if (reset) flip = 0;
+    flip = max(0, flip - dt * 9);
+    prior = menu;
+    priorTick = tick;
+    oldX = p.x;
+    oldDir = p.dir;
+    const clock = time * rate[id] + 0.83 * id;
+    const still = clamp(
+      1 - run - air - guard - dash - hurt - ko - abs(force) - wind,
+    );
+    const beat = sin(clock),
+      rhythm = sin(clock - 0.62);
+    const bob =
+      (0.026 * beat + 0.012 * sin(clock * 2 + 0.22)) *
+      (heavy ? 0.79 : 1) *
+      still;
+    const step = p.stride || 0,
+      swing = sin(step + 0.33) * run;
+    const settle = sin(((p.landed || 0) * pi) / 7);
+    const lift = clamp((p.vy || 0) * 5),
+      fall = clamp(-(p.vy || 0) * 5);
+    const rock = (heavy ? 0.032 : 0.068) * rhythm * still;
+    const strength = p.trauma ?? 0.65;
+    const stagger =
+      hurt * (0.53 + strength * 0.6) * (1 - 0.58 * ease((t - 3) / 11));
+    const brace = p.parry ? sin((p.parry * pi) / 6) : 0;
+    const recoil = stagger * 0.212 + brace * 0.122;
+    const hop = win * 0.134 * abs(sin(time * 5));
+    const prep = ult || skill ? wind : 0;
+    const turnSign = crossing ? -1 : 1;
+    const lean =
+      (menu ? 0.018 : 0.078) +
+      0.197 * run * runDir +
+      0.18 * slam +
+      0.21 * low -
+      0.137 * rising +
+      dash * 0.384 +
+      0.095 * guard +
+      0.076 * air +
+      0.156 * force -
+      0.168 * wind -
+      0.219 * kick -
+      0.188 * stagger;
+    const twist =
+      hands[0] * 0.97 -
+      hands[1] * 0.924 -
+      wind * 0.393 * turnSign +
+      0.153 * follow * turnSign -
+      0.43 * chamber +
+      0.17 * roll;
+    bodyTwist = mix(bodyTwist, twist, weight(force > 0.65 ? 112 : 36));
+    bodyLean = mix(bodyLean, lean, weight(39));
+    const faceAngle = menu ? (p.showAngle ?? 0.3) : 0.982;
+    const turn =
+      faceAngle -
+      (menu ? 0.032 : 0.064) +
+      bodyTwist +
+      0.193 * swing +
+      0.087 * sin(clock * 0.49) * still +
+      guard * 0.19 -
+      stagger * 0.36;
+    const go =
+      (heavy ? 0.194 : 0.218) * force -
+      0.152 * wind +
+      0.07 * follow +
+      dash * 0.27;
+    const shift =
+      rock + go - recoil + 0.07 * run * runDir - 0.05 * chamber + 0.123 * kick;
+    const floor = legs + (menu ? 0.055 : 0);
+    const hipY =
+      floor +
+      bob +
+      0.084 * walk * abs(sin(step - 0.3)) +
+      0.087 * rising -
+      0.093 * slam -
+      0.081 * low +
+      0.047 * fan -
+      0.098 * wind -
+      0.105 * guard -
+      0.139 * dash -
+      0.127 * settle +
+      0.051 * kick -
+      0.056 * stagger +
+      hop -
+      0.061 * prep;
+    const shoulderY =
+      hipY + 0.521 - 0.105 * abs(bodyLean) + 0.071 * force + 0.042 * chamber;
+    root.position.set(p.x, p.y || 0, 0);
+    root.scale.x = p.dir;
+    balance.position.set(-ko * 0.18, ko * 0.557, 0);
+    balance.rotation.set(0, flip * 1.14, ko * 1.545);
+    const torsoX = shift * 0.8 + bodyLean * 0.221;
+    trunk.position.set(torsoX, hipY + 0.313 - 0.044 * abs(bodyLean), 0);
+    trunk.rotation.order = "ZXY";
+    trunk.rotation.set(
+      0.038 + 0.1 * run + 0.165 * force + 0.03 * rhythm + 0.189 * roll,
+      turn,
+      -bodyLean + 0.095 * follow + 0.175 * stagger,
+    );
+    const headY = hipY + 0.636 + h * 0.855 + (id === 5 ? 0.052 : 0);
+    head.position.set(
+      shift * 0.708 + bodyLean * 0.495 - 0.045 * kick - 0.124 * stagger,
+      headY +
+        0.012 * rhythm -
+        0.105 * dash -
+        0.103 * guard -
+        0.072 * force -
+        0.042 * run -
+        0.089 * chamber,
+      0.027 - 0.042 * swing,
+    );
+    head.rotation.order = "ZXY";
+    head.rotation.set(
+      (menu ? 0.018 : 0.112) +
+        0.035 * beat +
+        0.137 * guard +
+        0.094 * wind -
+        0.187 * stagger +
+        0.117 * run +
+        0.06 * force -
+        0.074 * win,
+      faceAngle +
+        0.061 * sin(time * 2.2 + id) +
+        0.074 * bodyTwist +
+        0.077 * run -
+        0.268 * stagger -
+        0.18 * win,
+      -0.041 * rhythm -
+        0.075 * force -
+        0.168 * dash +
+        0.315 * stagger +
+        0.146 * win +
+        0.095 * chamber,
+    );
+    expressions(
+      time,
+      {
+        hurt,
+        guard,
+        attack: max(force, wind * 0.77),
+        winner: win,
+        ko: ko > 0.47,
+      },
+      turn,
+      0.082 * beat - 0.17 * run - 0.148 * follow,
+    );
+    tail.position.set(shift * 0.66 - 0.127, hipY + 0.049, -0.139);
+    tail.rotation.set(
+      0.117,
+      menu ? 0.48 : 0.174 + 0.157 * sin(time * 4) + 0.162 * bodyTwist,
+      -0.174 * sin(clock - 0.85) +
+        0.264 * run +
+        0.36 * dash +
+        0.193 * wind -
+        0.32 * follow +
+        0.35 * lift -
+        0.215 * fall,
+    );
+    ribbon.position.set(torsoX - 0.112, shoulderY + 0.013, -0.218);
+    ribbon.rotation.z =
+      0.112 * sin(time * 6) +
+      0.145 -
+      run * 0.31 -
+      0.229 * follow -
+      0.173 * lift +
+      0.135 * fall;
+
+    for (const [
+      i,
+      { side: s, hand, arm, shoe, leg, size },
+    ] of limbs.entries()) {
+      const lead = i === 1,
+        hit = hands[i];
+      const A = V(
+        torsoX + bodyLean * 0.147 + s * width * 0.91 * cos(turn),
+        shoulderY - 0.049 * s * bodyTwist,
+        -s * width * 0.85 * sin(turn),
+      );
+      const guardX =
+        [0.363, 0.326, 0.351, 0.305, 0.304, 0.313, 0.347, 0.371][id] +
+        s * 0.135;
+      let B = V(
+        guardX + 0.012 * rhythm + rock * 0.242,
+        shoulderY + 0.008 - s * 0.071 + 0.021 * beat,
+        -s * (width * 0.76 + 0.034),
+      );
+      if (menu) {
+        B.set(
+          s * (width + 0.106) + 0.081,
+          shoulderY + (lead ? -0.186 : 0.062) + 0.056 * beat,
+          lead ? 0.232 : 0.402,
+        );
+        if (id === 2 || id === 0)
+          B.lerp(V(0.18 + s * 0.278, 1.012 - s * 0.042, 0.545), 0.61);
+        if (id === 1 || id === 4) B.y += s * 0.104;
+        if (id === 7)
+          B.lerp(V(0.19 + s * 0.251, 1.271 + s * 0.017, 0.449), 0.59);
+      }
+      B.lerp(
+        V(
+          0.086 + s * swing * 0.47,
+          shoulderY - 0.149 + s * 0.244 * swing,
+          -s * width * 0.846,
+        ),
+        run,
+      );
+      B.lerp(V(0.492 + 0.13 * s, 1.467 + 0.123 * s, -s * 0.255), guard);
+      B.lerp(
+        V(
+          -0.129 + s * 0.555 + fall * 0.15,
+          shoulderY + s * 0.24 - 0.119 * fall,
+          -s * 0.372,
+        ),
+        air * 0.914,
+      );
+      B.lerp(
+        V(-0.37 + s * 0.418, shoulderY - 0.147 + s * 0.116, -s * 0.286),
+        dash,
+      );
+      B.lerp(
+        V(lead ? 0.14 : -0.574, shoulderY + 0.14 - s * 0.22, -s * 0.55),
+        hurt,
+      );
+      B.lerp(
+        V(0.024 + s * 0.57, shoulderY + 0.534 + beat * 0.108, -s * 0.261),
+        win,
+      );
+      if (blow) {
+        const pulling = i === (crossing ? 1 : 0);
+        B.lerp(
+          V(
+            pulling ? -0.234 : 0.614,
+            shoulderY + (pulling ? -0.072 : 0.148),
+            -s * 0.394,
+          ),
+          wind,
+        );
+        B.lerp(
+          V(0.29 - s * 0.043, shoulderY + 0.021, -s * 0.324),
+          force * (1 - hit),
+        );
+        if (id === 2) B.lerp(V(0.092 + s * 0.194, 1.97, -s * 0.52), prep);
+        if (id === 5)
+          B.lerp(V(0.055 + s * 0.69, 1.463 + s * 0.186, -s * 0.47), fan);
+        if (id === 0)
+          B.lerp(V(0.14 + s * 0.32, 1.04 + 0.287 * s, -s * 0.31), prep);
+        if (id === 3 || id === 4)
+          B.lerp(
+            V(-0.34 + s * 0.353, 0.716 + s * 0.085, -s * 0.391),
+            prep * 0.84,
+          );
+        if (id === 7)
+          B.lerp(V(0.25 + s * 0.53, 1.345 + s * 0.1, -s * 0.25), prep);
+        if (ult && id === 6)
+          B.lerp(V(0.576, 1.093 + s * 0.212, s * 0.281), prep);
+        B.lerp(
+          V(0.03 + s * 0.54 - 0.38 * kick, shoulderY + s * 0.135, -s * 0.41),
+          chamber,
+        );
+        const curl = sin(hit * pi);
+        B.lerp(
+          V(
+            extent(p) - size * 1.141,
+            1.24 + (lead ? 0.086 : 0) + (ult ? 0.103 * sin(t * 1.79) : 0),
+            -s * 0.179,
+          ),
+          hit,
+        );
+        B.z -= s * curl * (crossing ? 0.306 : 0.062);
+        B.y += curl * (crossing ? 0.117 : -0.045);
+        if (signature) {
+          B.y +=
+            hit *
+              (0.319 * rising - 0.365 * slam + s * 0.154 * low + 0.102 * roll) +
+            curl *
+              (id === 2
+                ? 0.346
+                : id === 7 || id === 0
+                  ? -0.259
+                  : id === 4
+                    ? s * 0.242
+                    : 0);
+          B.z -= s * hit * (0.125 * slam + 0.13 * fan);
+          if (id === 6) B.z -= s * curl * 0.295;
+          if (id === 1) B.y += s * wind * 0.193;
+        }
+        if (!hit && follow > 0) B.x -= follow * 0.14;
+      }
+      B.lerp(V(-0.104 + s * 0.329, 0.371, -s * 0.371), ko);
+      if (!reset && hit < 0.993)
+        B.lerp(hand.position, 1 - weight(hit > 0 ? 85 : 38));
+      hand.position.copy(B);
+      hand.rotation.set(
+        0.118 + hit * s * 0.39,
+        0.114 * s + 0.183 * s * curlValue(hit),
+        0.895 * (1 - hit) +
+          0.06 * beat -
+          0.04 * hit -
+          0.423 * run * swing * s -
+          0.403 * stagger,
+      );
+      const wrist = B.clone().add(
+        V(-0.094 * cos(hand.rotation.z), -0.094 * sin(hand.rotation.z), 0),
+      );
+      arm(A, wrist, V(-0.536, -1, -s * 0.617));
+      const L = V(
+        0.025 + shift * 0.629 + s * width * 0.398 + kick * 0.145,
+        hipY + 0.034,
+        -s * width * 0.46,
+      );
+      const gait = footfall(step + (lead ? 0 : pi));
+      const neutral = s * (stance[id] - (menu ? 0.073 : 0));
+      let F = V(
+        mix(neutral, gait.x, walk),
+        0.165 + gait.lift * walk * 0.254 + hop,
+        -s * (menu ? 0.192 : 0.179),
+      );
+      F.lerp(
+        V(
+          s * 0.351 - 0.191 * lift,
+          0.363 + s * 0.195 + 0.239 * lift - 0.092 * fall,
+          -s * 0.206,
+        ),
+        air,
+      );
+      F.lerp(
+        V(s * 0.477 - 0.209, 0.175 + (lead ? 0.143 : 0), -s * 0.235),
+        dash,
+      );
+      F.lerp(V(0.414 * s, 0.163, -s * 0.231), ko);
+      if (lead) {
+        F.x += 0.085 * slam;
+        F.y += 0.179 * (id === 2 ? prep : 0);
+        F.lerp(V(0.484 + shift, 0.713 + 0.079 * wind, 0.072), chamber);
+        F.lerp(V(1.237, 1.171, 0.047), kick);
+      } else {
+        F.x += chamber * 0.211 + 0.146 * force;
+        F.y += max(0, force) * 0.066;
+      }
+      if (!reset && kick < 0.995)
+        F.lerp(
+          shoe.position,
+          1 - weight(walk > 0.42 || chamber > 0.6 ? 83 : 45),
+        );
+      const yaw =
+        (menu ? (lead ? -0.77 : -1.654) : lead ? -0.227 : -0.695) * (1 - kick);
+      const ankle = F.clone().add(
+        V(-0.087 * cos(yaw), 0.139, 0.087 * sin(yaw)),
+      );
+      leg(L, ankle, V(1, 0.285, -s * 0.516));
+      shoe.position.copy(F);
+      shoe.rotation.set(
+        0,
+        yaw,
+        walk * gait.pitch -
+          0.34 * air +
+          (lead ? kick * 0.66 - 0.323 * (chamber - kick) : -force * 0.215),
+      );
+    }
+  };
+}
+function curlValue(x) {
+  return sin(x * pi);
+}

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { trail, burst } from "./impact.js";
 import spring from "./art/sun.webp";
 import moon from "./art/moon.webp";
 import coast from "./art/sea.webp";
@@ -292,7 +293,7 @@ export function world(canvas) {
         depthWrite: false,
       }),
     );
-    return { shadow, shield, aura, arc };
+    return { shadow, shield, aura, arc, trace: trail(scene), flash: 0 };
   });
   const shapes = pets.map((_, i) => projectile(i));
   const missiles = Array.from({ length: 6 }, () => {
@@ -315,7 +316,7 @@ export function world(canvas) {
     rays.frustumCulled = false;
     scene.add(rays);
     ring.visible = flash.visible = rays.visible = false;
-    return { ring, flash, rays, m, age: 999 };
+    return { ring, flash, rays, m, star: burst(scene), age: 999 };
   });
   const bits = new T.InstancedMesh(
       new T.OctahedronGeometry(1),
@@ -341,6 +342,9 @@ export function world(canvas) {
     isFight = false,
     frameCounter = 0,
     slowFrames = 0;
+  let pushDir = 1,
+    punch = 0;
+  const reduced = matchMedia("(prefers-reduced-motion:reduce)");
   const bg = document.getElementById("land");
   function rescale() {
     W = innerWidth;
@@ -356,7 +360,7 @@ export function world(canvas) {
   rescale();
   addEventListener("resize", rescale);
 
-  function draw(g, ids, n, t, sound, paused = false, preview = null) {
+  function draw(g, ids, n, t, sound, paused = false, preview = null, sub = 0) {
     const dt = paused ? 0 : min(0.1, clamp(t - then));
     then = t;
     if (paused && g) t = g.tick / 60;
@@ -384,7 +388,8 @@ export function world(canvas) {
     const combat = !!g;
     if (!combat || g.serial < lastSerial || isFight !== combat) {
       lastSerial = 0;
-      impulse = 0;
+      impulse = punch = 0;
+      for (let o of slots) o.flash = 0;
       for (let f of pool) f.age = 999;
     }
     const ult = g?.p.find((p) => p.act === "super" && p.left >= 44);
@@ -396,7 +401,8 @@ export function world(canvas) {
     for (let e of g?.fx || []) {
       if (e.key <= lastSerial) continue;
       lastSerial = e.key;
-      const strong = ["ko", "power", "break"].includes(e.kind) || e.n >= 14,
+      const strong =
+          ["ko", "power", "break", "counter"].includes(e.kind) || e.n >= 10,
         impact = e.kind === "hit" || e.kind === "counter" || e.kind === "break";
       if (e.kind !== "dust") sound(e.kind, e.n, g.p[e.i]?.id);
       if (e.kind === "swish") continue;
@@ -413,30 +419,60 @@ export function world(canvas) {
       f.m.color.set(col);
       f.flash.material.color.set(col);
       f.dust = e.kind === "dust";
+      f.impact = impact || e.kind === "block";
+      f.star.material.uniforms.shade.value.set(
+        e.kind === "block" ? 0x43cafd : strong ? 0xff8517 : 0xffb625,
+      );
+      f.star.material.uniforms.phase.value = e.key * 1.357;
+      f.direction = g.p[e.i].dir * (e.kind === "block" ? -1 : 1);
+      f.strong = strong;
+      if (impact)
+        slots[1 - e.i].flash = reduced.matches ? 0 : strong ? 0.34 : 0.205;
       f.scale = f.dust ? 0.26 : strong ? 1.56 : 0.77;
       f.life = f.dust ? 0.23 : strong ? 0.39 : 0.26;
-      if (impact || e.kind === "ko") impulse = strong ? 0.126 : 0.048;
+      if ((impact || e.kind === "ko") && !reduced.matches) {
+        impulse = Math.max(impulse, strong ? 0.073 : 0.028);
+        pushDir = f.direction;
+        punch = strong ? 0.035 : 0.011;
+      }
     }
     for (let f of pool) {
       const { ring, flash, rays, m } = f;
       if (f.age > f.life || f.age === 999) {
-        ring.visible = flash.visible = rays.visible = false;
+        ring.visible = flash.visible = rays.visible = f.star.visible = false;
         continue;
       }
       const u = f.age / f.life,
         k = f.scale;
-      ring.visible = !f.dust;
+      ring.visible = !f.dust && (!f.impact || f.strong);
+      f.star.visible = f.impact && u < 0.72;
+      if (f.star.visible) {
+        f.star.position.set(f.x, f.y + 0.078, 1.004);
+        f.star.scale.setScalar(
+          (f.strong ? 0.89 : 0.64) * (0.57 + 0.58 * ease(u * 3.1)),
+        );
+        f.star.material.uniforms.age.value = u;
+      }
       rays.visible = flash.visible = true;
       m.opacity = (1 - u) ** 1.17;
-      flash.material.opacity = m.opacity * (f.dust ? 0.19 : 1.17);
+      flash.material.opacity =
+        m.opacity *
+        (f.dust ? 0.19 : f.impact ? 0.49 : 0.74) *
+        (reduced.matches ? 0.55 : 1);
       ring.position.set(f.x, f.y, 0.92);
       flash.position.copy(ring.position);
       ring.scale.setScalar(k * (0.12 + ease(u) * 0.99));
-      flash.scale.setScalar(k * (2.41 - 2.1 * u));
+      flash.scale.setScalar(
+        k * ((f.impact && f.strong ? 1.59 : 2.08) * (1 - 0.91 * u)),
+      );
       for (let j = 0; j < 12; j++) {
-        let a = (j * pi) / 6 + 0.21,
+        let a = (j * pi) / 6 + 0.21 + 0.17 * sin(8 * j + f.x),
           r = k * (0.154 + ease(u) * (j % 2 ? 0.88 : 1.41));
-        dummy.position.set(f.x + r * cos(a), f.y + r * sin(a), 0.93);
+        dummy.position.set(
+          f.x + r * cos(a) + (f.impact ? f.direction * u * 0.48 : 0),
+          f.y + r * sin(a) - u * u * 0.29,
+          0.93,
+        );
         dummy.rotation.set(0, 0, a);
         dummy.scale.set(k * (1 - u) * (0.29 - 0.01 * j), 0.038 * k, 0.024);
         dummy.updateMatrix();
@@ -453,10 +489,10 @@ export function world(canvas) {
       middle = (a.x + b.x) / 2;
       const h = max(a.y, b.y),
         spread = abs(a.x - b.x);
-      floor = vertical ? 0.598 : H <= 540 ? 0.725 : 0.795;
+      floor = (vertical ? 0.599 : H <= 540 ? 0.72 : 0.792) + 0.049 * min(1, h);
       height = max(
-        (spread + (vertical ? 2.36 : 3.52)) / ratio,
-        (3.19 + h * 0.96) / (floor - (vertical ? 0.163 : 0.113)),
+        (spread + (vertical ? 2.39 : 3.52)) / ratio,
+        (3.06 + h * 0.83) / (floor - (vertical ? 0.145 : 0.102)),
         vertical ? 5.96 : 4.72,
       );
       const special = g.p.find((a) => a.act === "super" && a.left >= 49);
@@ -473,7 +509,7 @@ export function world(canvas) {
         height = max(4, 3.5 / ratio, 3.06 / (floor - 0.128));
       }
     } else {
-      floor = vertical ? 0.588 : 0.833;
+      floor = vertical ? 0.557 : 0.833;
       height = vertical ? max(7.9, 4.33 / ratio) : max(4.23, 6.82 / ratio);
       middle = vertical ? 0 : -height * ratio * 0.183;
     }
@@ -524,7 +560,12 @@ export function world(canvas) {
         stop ? 0 : dt,
         g?.tick || 0,
         stop,
+        sub,
       );
+      const slot = slots[i];
+      slot.trace(a, p, g?.tick || 0, pets[p.id][3], !combat);
+      a.flash.value = slot.flash;
+      slot.flash *= Math.exp(-dt * 28);
       if (!combat) a.root.position.z = i ? -0.312 : 0.27;
       const { shadow, shield, aura, arc } = slots[i];
       shadow.position.set(p.x, 0.012, a.root.position.z);
@@ -537,14 +578,16 @@ export function world(canvas) {
       aura.visible = ult || skill || p.act === "one";
       aura.position.set(p.x + p.dir * 0.56, p.y + 1.04, 0.76);
       aura.material.color.set(pets[p.id][3]);
-      aura.scale.setScalar((ult ? 1.72 : 1.05) + 0.126 * sin(t * 37));
-      arc.visible = ult || skill || swing;
+      aura.scale.setScalar((ult ? 1.52 : 1.05) + 0.103 * sin(t * 37));
+      aura.material.opacity = (ult ? 0.63 : 0.83) * (reduced.matches ? 0.6 : 1);
+      arc.visible =
+        ult || skill || (swing && p.len - p.left >= 6 && p.len - p.left <= 14);
       if (arc.visible) {
         const u = (p.len - p.left) / p.len;
         arc.position.set(p.x + p.dir * 0.826, p.y + 1.09, 0.74);
         arc.scale.set(p.dir * (ult ? 1.76 : 1.18), 1, 0.92);
         arc.rotation.set(0.32, 0, -2.62 + u * (ult ? 16 : 5));
-        arc.material.opacity = sin(pi * u) * 0.99;
+        arc.material.opacity = sin(pi * u) * (swing ? 0.43 : ult ? 0.61 : 0.54);
         arc.material.color.set(ult ? 0xffc630 : pets[p.id][3]);
       }
     }
@@ -586,16 +629,17 @@ export function world(canvas) {
       bits.setMatrixAt(j, dummy.matrix);
     }
     bits.instanceMatrix.needsUpdate = true;
-    impulse *= Math.exp(-dt * 16);
-    const j = impulse * sin(t * 133);
-    const half = zoom * 0.5,
+    const j = pushDir * impulse * cos(t * 86);
+    const half = zoom * 0.5 * (1 - punch),
       y = (floor - 0.5) * zoom + 0.013;
     cam.left = -half * ratio;
     cam.right = -cam.left;
     cam.top = half;
     cam.bottom = -half;
-    cam.position.set(focus + j, y + 3.87 + j, 17);
-    cam.lookAt(focus, y, 0);
+    cam.position.set(focus + j, y + 3.87 + j * 0.44, 17);
+    cam.lookAt(focus + j, y + j * 0.44, 0);
+    impulse *= Math.exp(-dt * 18);
+    punch *= Math.exp(-dt * 16);
     cam.updateProjectionMatrix();
     renderer.render(scene, cam);
   }
