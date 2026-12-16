@@ -3,15 +3,16 @@ import {group,oval,cord,tuft,weld} from "./sculpt.js";
 
 // Front/back landmarks in the two 1024×1536 turnaround sheets. Each ring
 // defines height, projected half width, depth and centre offset in texels.
+import { expressions, groom } from "./expression.js";
 const charts=[
- [197,833,102, .00748, [[44,5,9],[47,36,41],[57,54,61],[78,68,70],[108,79,80],[132,85,80],[147,74,71],[159,47,51],[164,3,9]]],
+ [197,833,102, .00748, [[46,5,9],[49,36,41],[57,54,61],[78,68,70],[108,79,80],[132,85,80],[147,74,71],[159,47,51],[164,3,9]]],
  [185,840,497, .00784, [[452,5,7],[454,20,32],[466,37,42],[483,52,49],[505,58,51],[522,54,46],[534,36,35],[541,5,8]]],
- [191,838,839,.00756,[[789,6,9],[796,33,39],[810,48,52],[833,63,65],[856,73,73],[875,59,61],[886,32,44],[893,5,8]]],
+ [191,838,839,.00756,[[791,6,9],[796,33,39],[810,48,52],[833,63,65],[856,73,73],[875,59,61],[886,32,44],[893,5,8]]],
  [162,834,1232,.0082,[[1180,4,9],[1185,35,37],[1200,49,51],[1230,57,55],[1244,68,56],[1255,63,54],[1271,35,42],[1276,5,8]]],
  [196,829,94,.00743,[[31,6,9],[33,30,36],[47,57,59],[70,74,68],[101,81,73],[113,88,72],[130,72,61],[143,48,49],[148,4,6]]],
  [196,829,467,.00755,[[396,6,9],[401,38,43],[426,62,63],[460,76,73],[490,83,76],[508,79,74],[522,58,62],[533,6,8]]],
  [198,834,817,.00743,[[757,6,10],[761,24,32],[767,36,43],[781,51,57],[816,64,65],[839,69,65],[857,59,58],[873,42,41],[884,6,9]]],
- [199,831,1185,.00755,[[1129,7,12],[1132,24,34],[1138,37,49],[1158,61,63],[1183,69,71],[1203,72,73],[1221,62,62],[1233,36,44],[1236,6,10]]],
+ [199,831,1185,.00755,[[1130,7,12],[1132,24,34],[1138,37,49],[1158,61,63],[1183,69,71],[1203,72,73],[1221,62,62],[1233,36,44],[1236,6,10]]],
 ];
 const fabrics=[];
 export async function loadCoats(paths){
@@ -23,7 +24,7 @@ export async function loadCoats(paths){
  }));
 }
 const materials=[];
-function material(id){
+export function material(id){
  const map=fabrics[id>>2];
  if(materials[id>>2])return materials[id>>2];
  const m=new T.MeshStandardMaterial({map:map||null,emissiveMap:map||null,emissive:0xffffff,emissiveIntensity:.62,roughness:.82,color:0x888888,side:T.DoubleSide});
@@ -61,16 +62,16 @@ function volume(parent,id,rows,cx,bx,cy,scale,nose=false) {
       z+=4*Math.exp(-(((Math.abs(x)-eyeX)/13)**2+((y-cy+7)/10)**2))*v;
     }
     pos.push((pole?dx:x)*scale,(cy-y)*scale,(pole?0:z)*scale);
-    const back=[833,844,838,803,829,828,844,835][id];
+    const back=[829,844,838,818,829,828,844,835][id];
     let px=sign>0?cx+x*.964:back-x*(id===3?.75:.89);
     // Sample the adjacent fabric under the joint, leaving the tail to the rig.
     if(sign<0 && !nose && !dx && (id===4 && y>207 || id===7 && y>1358 || id===3 && y>1350 || id===6 && y>982)){
       const offset=id===3?29:id===6?38:32;
       px=back-Math.sign(x||1)*Math.min(w*.77,offset+Math.abs(x)*.28);
     }
-    const py=sign<0&&id===6&&nose?y+14:y;
+    const py=sign<0&&id===6&&nose?y+14:nose?Math.max(y,rows[0][0]+5):y;
     uv.push(px/1024,1-py/1536);
-    const side=[503,516,509,506,500,520,535,531][id];
+    const side=[506,516,509,515,501,520,534,528][id];
     const seam=1-T.MathUtils.smoothstep(v,.10,id===0 ? .43 : .63);
     if(nose) profileUv.push((side+z*.79)/1024,1-(y+(id===6?10:1))/1536,seam);
     else profileUv.push((cx+x*.84)/1024,1-y/1536,1-T.MathUtils.smoothstep(v,.06,.48));
@@ -104,6 +105,8 @@ export function face(id,head){
  const skull=volume(head,id,rows,cx,bx,cy,s,true), tips=[];
  // Small raised details break up the skyline and catch the arena rim light.
  const detail=group(head);
+ const emote=expressions(skull,id,cx,s);
+ groom(skull,id);
  for(const side of [-1,1]){
   if(ears[id]){
    const path=id===1 && side===1?[[414,4,4,40],[419,14,10,42],[435,29,13,50],[447,33,11,52],[457,34,6,52],[461,6,4,26]]:ears[id];
@@ -111,6 +114,10 @@ export function face(id,head){
    ear.position.z=-.038;tips.push(ear);
   }
   if(id===7){
+    for(let j=0;j<3;j++){
+      const lock=tuft(detail,j===1?0xe3cde0:0xf5e6f4,side*(.078+j*.103),-.035-j*.093,-.409+j*.043,.146,.39,.141,side*(2.94-.13*j),.46*side);
+      lock.rotation.x=-.36;
+    }
     for(let j=0;j<4;j++){
       const x=side*(.31+j*.053);
       tuft(detail,j%2?0xeadbea:0xffecfa,x,.04-.064*j,-.302,.14,.315,.181,-side*(2.45+.07*j),.44*side);
@@ -126,6 +133,10 @@ export function face(id,head){
    [[side*.21,-.15+j*.04,.49],[side*.427,-.132+j*.044,.419],[side*.69,-.19+j*.077,.32]],.0045);
  }
  if(id===0){
+   for(let i=0;i<14;i++){
+     const a=i*Math.PI/7;
+     oval(detail,0xff8a1f,.135*Math.sin(a),.507,.119*Math.cos(a),.048,.119,.05,0,12);
+   }
    oval(detail,0xff8115,0,.507,0,.19,.133,.168,0,32);
    tuft(detail,0x669526,.139,.627,0,.049,.155,.044,-1.82);
    cord(detail,0x5a7726,[[0,.59,.01],[.01,.66,0],[-.023,.69,0]],.015);
@@ -160,7 +171,8 @@ export function face(id,head){
    oval(detail,0xffeced,.216,.421,-.042,.091,.238,.082,-.42);
  }
  weld(detail);
- return (t,{attack,hurt,winner})=>{
+ return (t,{attack,hurt,winner,guard,ko})=>{
+  emote(t,hurt,guard,attack,winner,ko);
   for(let i=0;i<tips.length;i++)tips[i].rotation.z=(i?1:-1)*(.025*Math.sin(t*3+id)+hurt*.09-attack*.025);
   skull.scale.y =1-.033*hurt+.014*winner;
  };
@@ -184,6 +196,13 @@ export function jacket(id,o){
  if(id===3){
    oval(o,0x107e80,0,.422,0,.372,.123,.33,.12);
    oval(o,0x179798,0,.37,0,.359,.095,.341,-.11);
+ }
+ if(id===1){
+   for(const side of [-1,1]){
+     oval(o,0xd65177,side*.111,.023,.267,.129,.065,.039,side*.33);
+     cord(o,0xf28da0,[[0,.032,.303],[side*.118,.053,.311],[side*.184,.066,.288]],.009);
+   }
+   oval(o,0xff8ca7,0,.024,.305,.054,.067,.039);
  }
  if(id===5)for(let j=0;j<32;j++)oval(o,0xfaf1ed,.53*Math.sin(j*.19635),.448,.41*Math.cos(j*.19635),.096,.088,.085,0,10);
  if(id===4){
@@ -210,4 +229,42 @@ export function jacket(id,o){
    }
  }
  weld(o);
+}
+
+// Swept sections of the brush and the two woven scarf ends, sampled from
+// the fox profile. Each section can follow a different tangent and taper.
+export function foxTrain(tail,ribbon){
+ const brush=[
+  [503,1385,0,0],[479,1384,6,29],[455,1381,8,37],
+  [429,1386,18,40],[409,1398,29,39],[399,1419,39,25],
+  [398,1440,37,9],[404,1460,31,-4],[417,1480,21,-12],[437,1503,0,0]
+ ];
+ const silk=[
+  [[193,1287,0,0],[224,1281,0,7],[261,1280,0,8],[292,1266,0,12],[320,1264,0,13],[348,1268,0,10],[366,1289,0,0]],
+  [[193,1286,0,0],[229,1294,0,7],[253,1308,0,11],[278,1315,0,10],[305,1313,0,7],[326,1323,0,6],[334,1338,0,0]]
+ ];
+ for(const [part,rows] of [brush,...silk].entries()){
+   const xyz=[],uv=[],profile=[],index=[],N=part?12:28;
+   const scale=part?.0086:.0089;
+   rows.forEach(([x,y,dx,dy],i)=>{
+     for(let j=0;j<=N;j++){
+       const angle=j*2*Math.PI/N, c=Math.cos(angle);
+       const X=x+c*dx,Y=y+c*dy;
+       const z=Math.sin(angle)*(part?.042:Math.hypot(dx,dy)*scale*.94);
+       xyz.push((part?-1:1)*(X-rows[0][0])*scale,(rows[0][1]-Y)*scale,z);
+       const u=(x+c*dx*.78)/1024,v=1-(y+c*dy*.78)/1536;
+       uv.push(u,v);profile.push(u,v,0);
+       const a=i*(N+1)+j,b=a+N+1;
+       if(j<N&&i<rows.length-1)index.push(a,b,a+1,b,b+1,a+1);
+     }
+   });
+   const g=new T.BufferGeometry();
+   for(const [key,data,n] of [["position",xyz,3],["uv",uv,2],["profileUv",profile,3]])
+     g.setAttribute(key,new T.Float32BufferAttribute(data,n));
+   g.setIndex(index);g.computeVertexNormals();
+   const o=new T.Mesh(g,material(3));
+   o.castShadow=true;
+   o.position.z=part===2?.055:0;
+   (part?ribbon:tail).add(o);
+ }
 }

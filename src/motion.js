@@ -471,7 +471,7 @@ export function rig({
       0.145 * kick +
       0.06 * transfer -
       0.078 * coil;
-    const floor = legs + (menu ? 0.055 : 0);
+    const floor = legs + (menu ? [.03,.152,.038,.14,.153,.032,.119,.129][id] : 0);
     const hipTarget =
       floor +
       bob +
@@ -574,7 +574,7 @@ export function rig({
       0.082 * beat - 0.17 * run - 0.148 * follow,
     );
     tail.position.set(
-      (shift * 0.66 - 0.127) * headingLocal,
+      (shift * 0.66 - (menu ? 0 : .127)) * headingLocal,
       hipY + 0.049,
       -0.139 - 0.21 * front,
     );
@@ -594,22 +594,27 @@ export function rig({
     tail.rotation.set(
       0.117,
       menu
-        ? (id===6?-1.53:id===3?-2.14:-1.05)
+        ? (id===6?-1.52:id===3?-2.38:id===1?-1.57:-1.31)
         : -Math.acos(headingLocal) +
             0.174 +
             0.157 * sin(time * 4) +
             0.162 * bodyTwist,
-      (id===6?.47:id===7?.36:id===3?.3:0) -0.144 * sin(clock - 0.85) + lag,
+      (id===6?.71:id===7?.81:id===4?.65:id===3?-.39:0) -0.144 * sin(clock - 0.85) + lag,
     );
+    if(!menu){
+      tail.rotation.y+=ko*(-Math.PI/2-tail.rotation.y);
+      tail.rotation.z+=ko*(.92-tail.rotation.z);
+      if(id===3)tail.rotation.z=Math.min(.1,Math.max(-.11,tail.rotation.z));
+    }
     ribbon.position.set(
       (torsoX - 0.112) * headingLocal,
       shoulderY + 0.013,
       -0.218,
     );
-    ribbon.rotation.y = menu ? Math.PI : -Math.acos(headingLocal);
+    ribbon.rotation.y = menu ? Math.PI-.23 : -Math.acos(headingLocal);
     ribbon.rotation.z =
       0.106 * sin(time * 6) +
-      0.145 +
+      (menu?0:.145) +
       scarfDrag(
         -0.32 * run -
           0.38 * dash -
@@ -641,7 +646,7 @@ export function rig({
         -s * (width * 0.76 + 0.034),
       );
       if(menu) {
-        B.set(s*(width+.265),shoulderY-.56+.026*beat,.12-s*.08);
+        B.set(s*(width+[.318,.213,.29,.219,.301,.262,.245,.259][id]),shoulderY-[.542,.535,.518,.574,.553,.516,.546,.531][id]+.018*beat,.104-s*.017);
       }
       B.lerp(
         V(
@@ -653,9 +658,9 @@ export function rig({
       );
       B.lerp(
         V(
-          0.492 + 0.13 * s - brace * 0.152,
+          [.76,.59,.74,.653,.71,.727,.678,.731][id] + .095 * s - brace * .059,
           1.467 + 0.123 * s - 0.047 * brace,
-          -s * 0.255,
+          -s * .356,
         ),
         guard,
       );
@@ -784,11 +789,20 @@ export function rig({
           (1 - weight(hit > 0 ? 96 : 47)) * (1 - ease(hit)),
         );
       wrists[i](B, changed, release, dtPose, reset, hit, mirror);
+      // Correct shallow intersections at the cheek without shortening strikes.
+      if (!menu && hit<.1 && ko<.4) {
+        const offset=B.clone().sub(head.position);
+        const clearance=size+[.56,.39,.459,.391,.478,.521,.435,.427][id];
+        if (offset.lengthSq()<clearance*clearance) {
+          if (offset.lengthSq()<1e-6)offset.set(1,0,0);
+          B.copy(head.position).addScaledVector(offset.normalize(),clearance);
+        }
+      }
       hand.position.copy(B);
       hand.rotation.set(
         0.118 + hit * s * 0.39,
         0.114 * s + 0.183 * s * curlValue(hit),
-        (menu ? -1.39 + s*.16 : .895) * (1 - hit) +
+        (menu ? -1.57 + s*.21 : .895) * (1 - hit) +
           0.06 * beat -
           0.04 * hit -
           0.423 * run * swing * s -
@@ -797,7 +811,7 @@ export function rig({
       const wrist = B.clone().add(
         V(-0.094 * cos(hand.rotation.z), -0.094 * sin(hand.rotation.z), 0),
       );
-      arm(A, wrist, menu ? V(s*.144,-.15,-.89) : V(-0.536, -1, -s * 0.617));
+      arm(A, wrist, menu ? V(s*.144,-.15,-.89) : V(-0.536, -1, -s * 0.617), menu);
       const L = V(
         0.025 + shift * 0.629 + s * width * 0.398 + kick * 0.145,
         hipY + 0.034,
@@ -837,7 +851,7 @@ export function rig({
         F.y += max(0, force) * 0.028;
       }
       F.x = F.x * headingLocal + s * front * 0.27;
-      if(menu) F.set(s*(width*.52+.072),.165,-s*.05);
+      if(menu) F.set(s*(width*.57+.115),.165,-s*.015);
       F.y += front * (lead ? 0.082 : 0);
       if (!reset && !mirror && kick < 0.995)
         F.lerp(
@@ -852,7 +866,7 @@ export function rig({
       const ankle = F.clone().add(
         V(-0.087 * cos(yaw), 0.139, 0.087 * sin(yaw)),
       );
-      leg(L, ankle, menu?V(s*.07,0,1):V(1, 0.285, -s * 0.516));
+      leg(L, ankle, menu?V(s*.07,0,1):V(1, 0.285, -s * 0.516), menu);
       shoe.position.copy(F);
       shoe.rotation.set(
         0,

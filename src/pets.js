@@ -1,5 +1,5 @@
-import { group, color, oval, cord, tuft, weld, limb, ease } from "./sculpt.js";
-import { face, jacket } from "./atelier.js";
+import { group, color, oval, cord, weld, limb, ease } from "./sculpt.js";
+import { face, jacket, foxTrain } from "./atelier.js";
 import { palette } from "./faces.js";
 import { glove, shoe as boot } from "./gear.js";
 import { feedback } from "./impact.js";
@@ -7,10 +7,10 @@ import { rig } from "./motion.js";
 const honey = 0xffc040,
   vanilla = 0xffedcb;
 function train(parent, id, base, coat, ink) {
-  const tail = group(parent);
-  if (id === 3 || id === 4 || id === 7 || id === 6) {
-    const bushy = id === 3,
-      otter = id === 6;
+  const tail = group(parent), ribbon = group(parent);
+  if(id===3){foxTrain(tail,ribbon);return {tail,ribbon};}
+  if (id === 4 || id === 7 || id === 6) {
+    const otter = id === 6;
     const path = [
       [-0.16, 0.02, 0],
       [-0.4, -0.12, 0.01],
@@ -23,20 +23,20 @@ function train(parent, id, base, coat, ink) {
       path.splice(3);
       path.push([-1.06, 0.092, 0], [-1.16, 0.22, 0]);
     }
-    const w = bushy ? 0.313 : otter ? 0.134 : 0.084;
-    if (bushy || otter) {
+    const w = otter ? 0.134 : 0.084;
+    if (otter) {
       oval(
         tail,
         (x, y, z) =>
           color(base).lerp(
-            color(bushy ? vanilla : 0x442139),
+            color(0x442139),
             ease((y - 0.32) * 6),
           ),
         -0.677,
         0.114,
         -0.052,
         w,
-        bushy ? 0.713 : 0.58,
+        0.58,
         w * 1.02,
         0.959,
         28,
@@ -45,19 +45,6 @@ function train(parent, id, base, coat, ink) {
           v.z *= 1 + 0.26 * v.y;
         },
       );
-      if (bushy)
-        tuft(
-          tail,
-          vanilla,
-          -1.078,
-          0.674,
-          -0.035,
-          0.132,
-          0.26,
-          0.108,
-          0.19,
-          0.56,
-        );
     } else {
       cord(tail, base, path, w, 22, 10);
       oval(tail, vanilla, ...path.at(-1), w, w, w);
@@ -71,27 +58,9 @@ function train(parent, id, base, coat, ink) {
           w * 1.13,
         );
     }
-  } else if (id === 1) oval(tail, vanilla, -0.29, 0.016, 0, 0.14, 0.14, 0.14);
-  if(id===1)tail.visible=false;
+  } else if (id === 1) oval(tail, vanilla, -0.193, 0.016, 0, 0.14, 0.14, 0.14);
+  if(id===1){tail.scale.setScalar(1.13);}
   weld(tail);
-  const ribbon = group(parent);
-  if (id === 3) {
-    for (let i = 0; i < 2; i++) {
-      const flap = tuft(
-        ribbon,
-        coat,
-        -0.595,
-        0.048 - i * 0.18,
-        0,
-        0.12,
-        0.728 - i * 0.08,
-        0.051,
-        1.3 + i * 0.64,
-      );
-      flap.rotation.x = 0.19;
-    }
-    weld(ribbon);
-  }
   return { tail, ribbon };
 }
 export function animal(id) {
@@ -117,10 +86,10 @@ export function animal(id) {
       : tiger
         ? 0.237
         : bun
-          ? 0.191
+          ? 0.207
           : fox
             ? 0.208
-            : 0.215;
+            : id===5 ? .246 : id===0 ? .243 : .224;
     const sleeve = [0xffdfad,0xf6dae1,paws,0xd86a36,0xf89132,0x4489ce,0x965d46,0xe6dff5][id];
     const arm = limb(
       balance,
@@ -130,6 +99,15 @@ export function animal(id) {
       coat,
       id===7 ? ink : honey,
       0.738,
+      j => {
+        if(id===7)return [6,7,11,12].includes(j)?0x482e50:0xffedeb;
+        if(id===3)return j>=8?0x332837:sleeve;
+        if(id===4)return j<6?0xa72d36:j===6?0xffe1b0:sleeve;
+        if(id===1)return j<6?0x913768:j===6?0xffebe2:sleeve;
+        if(id===5)return j<7?sleeve:j===7?0xffeeee:0x48456c;
+        if(id===0)return j===7?0xff6524:j===8?0x391d40:sleeve;
+        return sleeve;
+      },
     );
     const leg = limb(
       balance,
@@ -139,9 +117,13 @@ export function animal(id) {
       ink,
       coat,
       legs - 0.196,
+      j => {
+        if(id===7)return [6,7,10,11].includes(j)?0x493550:0xffebf0;
+        return [0x986048,0xffede5,0x302430,0x36222a,0xffdab6,0xfcddcb,0x684136][id];
+      },
     );
     glove(hand, id, size, -side);
-    boot(shoe, id);
+    boot(shoe, id, side);
     limbs.push({ hand, shoe, arm, leg, side, size });
   }
   const pose = rig({
@@ -168,7 +150,7 @@ export function animal(id) {
     cloth.emissive.setHex(wear.includes("skin")?0x83c4ff:0xffffff);
     gloves.forEach((m,i)=>{
       if(wear.includes("gloves")){m.color.setHex(0xffbd42);m.emissive.setHex(0x9b5414)}
-      else {m.color.copy(original[i]);m.emissive.setHex(0)}
+      else {m.color.copy(original[i]);m.emissive.setHex(0xffffff)}
     });
   }
   return { root, head, pose, limbs, flash,dress };

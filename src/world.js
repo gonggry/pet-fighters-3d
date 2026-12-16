@@ -739,7 +739,7 @@ export function world(canvas) {
             actors[i].root.traverse(o=>{
               o.geometry?.dispose();
               o.skeleton?.dispose();
-              if(o.material?.vertexColors || o.name==="jacket")retired.add(o.material);
+              if(o.material?.vertexColors || ["jacket","sneaker","boxing-glove","face"].includes(o.name))retired.add(o.material);
             });
             for(const m of retired)m.dispose();
           }

@@ -1,5 +1,11 @@
 # 变更记录
 
+## 20261216-ai17 · 八宠立体装备、表情与角色专属姿态重构
+
+- 动了　src/gear.js 独立拳套鞋履截面及侧背 UV，atelier.js 重建绯绯尾巾、绒月结饰和凛风鬃毛。expression.js 根据眼口标记做眨眼、专注、微笑和绒毛，motion.js、sculpt.js、pets.js 调整四肢、格挡及待机，world.js 回收材质。
+- 为什么　按原画三向对照修正共用装备形状、静止眼神、格挡穿脸及侧面尾部轮廓。
+- 验证　105 项通过，含 tests/rig.test.mjs 的 2880 次双向姿态取样。node tests/turntable.mjs docs/roster-ai17.png 与 node tests/turntable.mjs docs/actions-ai17.png actions 生成转面和动作。 [交接](docs/HANDOFF-20261216-ai17.md)
+
 ## 20261216-ai16 · 联机重开与弱网修复、舞台动效、角色动作及全流程验收
 
 - 动了　修正同房重开、赛后离席、换位和整场快照同步。分开娱乐与冒险，改进动作、装备、地图动效、环境声、休眠与电脑决策，补齐[逐项验收](docs/ACCEPTANCE-ai16.md)。

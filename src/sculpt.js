@@ -182,7 +182,7 @@ export function profile(p, rows, brush, n = 28) {
   return mesh(p, g, mat);
 }
 // Rest pose is two segments parallel to +Y. Split twist and smooth skin weights around the elbow/knee.
-export function limb(parent, name, r, coat, tip, trim, length = 0.68) {
+export function limb(parent, name, r, coat, tip, trim, length = 0.68, markings) {
   let rows = [
     [0, 0.01],
     [0.025, 0.68],
@@ -207,7 +207,7 @@ export function limb(parent, name, r, coat, tip, trim, length = 0.68) {
     parent,
     rows.map(([u, w]) => [u * length, w * r, w * r]),
     (x, y, z, j) =>
-      color(j < 11 ? coat : j === 13 ? trim : tip).multiplyScalar(
+      color(markings?.(j) ?? (j < 11 ? coat : j === 13 ? trim : tip)).multiplyScalar(
         0.91 + 0.07 * z,
       ),
     14,
@@ -248,11 +248,11 @@ export function limb(parent, name, r, coat, tip, trim, length = 0.68) {
     tmp = V(),
     q = new T.Quaternion();
   const bindToAxis = new T.Quaternion().setFromUnitVectors(up, baseAxis);
-  return (a, b, p) => {
+  return (a, b, p, relaxed = false) => {
     const dist = dir.subVectors(b, a).length();
     dir.normalize();
     pole.copy(p).addScaledVector(dir, -p.dot(dir)).normalize();
-    const half = Math.max(length / 2, dist * 0.509),
+    const half = Math.max(relaxed ? 0 : length / 2, dist * 0.509),
       off = sqrt(max(0.0001, half ** 2 - dist ** 2 / 4));
     elbow.lerpVectors(a, b, 0.5).addScaledVector(pole, off);
     upper.position.copy(a);

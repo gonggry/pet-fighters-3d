@@ -1,152 +1,72 @@
-import { color, oval, cord, weld, sin, cos, pi, abs, ease } from "./sculpt.js";
-// Outer jacket, piping, palm leather, accent, soles
-const kit = [
-  [0x332757, 0xff9835, 0xf1502a, 0xffdd90, 0x331b38],
-  [0x833560, 0xff739e, 0xe94782, 0xffdddf, 0x341e55],
-  [0x143c42, 0x369476, 0x518959, 0xffbf42, 0x0c1925],
-  [0x102237, 0x00aca9, 0x127b80, 0xffc638, 0x11122a],
-  [0x9f203d, 0xffbb32, 0xef3132, 0xffeeab, 0x241437],
-  [0x307bba, 0xc7e5ff, 0x4693de, 0xffaf23, 0x101b49],
-  [0x113c58, 0x21dbc1, 0x038d98, 0xffbc33, 0x0c253e],
-  [0x612978, 0xe4ae62, 0x763894, 0xffcf84, 0x131633],
+import * as T from "three";
+import { material } from "./atelier.js";
+
+// Coordinates on the turnaround sheets: cuff, knuckle, thumb and outsole.
+// Each cross section stores height, frontal centre / radius and lateral centre / radius.
+const mitts = [
+ [[213,298,21,495,27],[230,302,26,497,32],[238,307,29,500,34],[259,308,34,502,36],[277,307,31,502,34],[292,306,21,501,24],[298,305,0,500,0]],
+ [[609,251,15,512,17],[624,254,18,514,21],[630,258,22,515,23],[652,259,26,517,28],[670,259,23,518,24],[680,259,14,518,16],[683,259,0,518,0]],
+ [[966,321,27,507,30],[984,323,30,508,33],[991,323,33,508,36],[1019,324,40,510,40],[1041,325,34,511,36],[1055,324,20,511,24],[1059,323,0,510,0]],
+ [[1348,230,16,529,20],[1365,234,20,530,22],[1371,237,23,530,27],[1394,238,29,531,29],[1413,238,24,531,24],[1423,237,14,531,14],[1426,237,0,531,0]],
+ [[190,282,21,514,24],[204,287,24,514,30],[215,292,28,515,35],[243,292,31,515,39],[265,293,25,515,31],[277,293,14,515,19],[280,293,0,515,0]],
+ [[553,295,23,518,25],[568,300,27,518,30],[574,304,29,518,35],[606,305,36,518,41],[632,306,30,519,34],[643,305,15,520,20],[646,305,0,520,0]],
+ [[934,281,19,526,22],[951,286,23,527,28],[959,290,28,528,33],[985,292,33,529,36],[1006,293,28,529,30],[1019,293,16,530,19],[1022,293,0,530,0]],
+ [[1321,295,26,520,29],[1337,301,29,522,34],[1345,306,35,523,40],[1379,310,48,526,47],[1407,311,39,526,39],[1423,310,21,526,24],[1426,310,0,526,0]]
 ];
-const chalk = 0xfff0d8;
-const knife = (x) => Math.sign(x) * abs(x) ** 0.68;
-// Rounded boxes with a flatter striking face and a defined top plane.
-function padded(p, c, x, y, z, w, h, d, a = 0, crown = 0) {
-  return oval(p, c, x, y, z, w, h, d, a, 20, (v) => {
-    const blend=crown===.12 ? .08 : .45;
-    const shape=x=>x*(1-blend)+knife(x)*blend;
-    v.z=shape(v.z)*(1+crown*v.x);
-    v.y=shape(v.y)*(1+crown*v.x);
-    if(crown!==.12)v.x=shape(v.x);
-  });
+const boots = [
+ [[295,248,16,486,20],[303,248,24,482,29],[317,249,27,489,36],[326,252,32,505,52],[337,253,39,508,56],[349,253,38,508,56],[353,253,36,508,52]],
+ [[704,225,15,500,16],[715,225,19,501,19],[727,226,20,504,22],[739,227,23,516,35],[749,228,26,522,43],[758,228,26,522,43],[761,228,24,522,40]],
+ [[1068,252,18,477,21],[1078,252,24,483,31],[1090,253,29,490,40],[1103,257,35,504,57],[1115,259,42,510,64],[1125,259,42,510,65],[1129,259,39,510,61]],
+ [[1463,210,14,502,18],[1473,210,19,504,22],[1488,210,21,508,25],[1499,211,24,519,36],[1510,212,29,527,45],[1522,212,30,527,45],[1526,212,27,527,41]],
+ [[292,252,16,500,21],[302,252,24,503,30],[314,253,30,506,33],[326,254,33,520,47],[341,255,38,525,53],[353,255,38,525,53],[356,255,36,525,50]],
+ [[662,252,18,489,20],[670,252,25,493,26],[681,253,28,499,35],[694,255,36,513,49],[706,256,42,518,56],[718,256,42,518,56],[721,256,39,518,53]],
+ [[1031,252,14,503,18],[1041,252,21,507,24],[1054,253,25,509,29],[1066,255,30,520,41],[1080,256,37,524,48],[1090,256,37,524,48],[1094,256,34,524,44]],
+ [[1449,264,19,501,22],[1460,264,27,505,26],[1477,265,31,510,33],[1492,265,34,524,47],[1506,266,39,530,54],[1518,266,39,530,54],[1522,266,36,530,51]]
+];
+
+function stitch(parent,id,rows,r,side,boot) {
+ const pos=[], uv=[], lateral=[], index=[], N=40;
+ const height=rows.at(-1)[0]-rows[0][0];
+ const width=Math.max(...rows.map(p=>p[2])),depth=Math.max(...rows.map(p=>p[4]));
+ const sy=(boot?[.367,.412,.377,.402,.391,.354,.383,.418][id]:r*2.54)/height;
+ const sx=(boot?[.201,.162,.218,.174,.192,.214,.187,.212][id]:r)/width;
+ const sz=(boot?.298:r*1.04)/depth;
+ const sections=[[rows[0][0],rows[0][1],0,rows[0][3],0],...rows];
+ if(boot)sections.push([rows.at(-1)[0],rows.at(-1)[1],0,rows.at(-1)[3],0]);
+ sections.forEach(([y,x,w,z,d],i)=>{
+   for(let j=0;j<=N;j++){
+     const angle=2*Math.PI*j/N;
+     const power=boot && i>=4?.71:.95;
+     const curve=v=>Math.sign(v)*Math.pow(Math.abs(v),power);
+     const u=curve(Math.sin(angle)),v=curve(Math.cos(angle));
+     const Y=(rows.at(-1)[0]-y)*sy-(boot?.163:r);
+     const thumb=boot?0:Math.exp(-(((u*side+.66)/.28)**2+((Y/r-.09)/.55)**2))*Math.max(v,0)*r*.21;
+     pos.push(u*w*sx,Y,(z-rows[3][3]+d*v)*sz+thumb);
+     const heels=[[779,855],[807,878],[768,910],[782,858],[775,887],[775,887],[775,887],[776,897]];
+     const py=T.MathUtils.clamp(y,rows[0][0]+2,rows.at(-1)[0]-4);
+     uv.push((x+side*u*w*.83)/1024,1-py/1536);
+     const heel=boot && v<-.52;
+     const tx=heel ? heels[id][side>0?0:1]-u*w*.64 : z+v*d*.85;
+     lateral.push(tx/1024,1-py/1536,1-T.MathUtils.smoothstep(v,.14,.55));
+     if(i && j<N){
+       const a=i*(N+1)+j,b=a-N-1;
+       index.push(a,a+1,b,b,a+1,b+1);
+     }
+   }
+ });
+ const g=new T.BufferGeometry();
+ for(const [k,data,size] of [["position",pos,3],["uv",uv,2],["profileUv",lateral,3]])
+   g.setAttribute(k,new T.Float32BufferAttribute(data,size));
+ g.setIndex(index);g.computeVertexNormals();
+ const base=material(id),m=base.clone();
+ m.onBeforeCompile=base.onBeforeCompile;
+ m.roughness=boot?.77:.49;
+ const mesh=new T.Mesh(g,m);
+ mesh.name=boot?"sneaker":"boxing-glove";
+ mesh.castShadow=mesh.receiveShadow=true;
+ if(boot)mesh.rotation.y=Math.PI/2;
+ else mesh.rotation.z=Math.PI/2;
+ parent.add(mesh);
 }
-export function glove(o, id, r, side) {
-  const [base, trim, glove, tag, sole] = kit[id];
-  // Wrist cuff is sized around the arm axis, facing downwards at rest.
-  const palm = id === 2 || id === 7 ? 0x252535 : 0x301b2a;
-  const shade = (x, y, z) =>
-    color(glove)
-      .lerp(color(palm), ease((-y - 0.44) * 4))
-      .multiplyScalar(0.71 + 0.31 * ease(y + 0.6) + 0.1 * x);
-  padded(
-    o,
-    shade,
-    0.08 * r,
-    0.03 * r,
-    0,
-    r * 1.025,
-    r * 0.951,
-    r * 0.952,
-    -0.04,
-    0.12,
-  );
-  padded(
-    o,
-    palm,
-    -0.57 * r,
-    -0.11 * r,
-    0,
-    0.51 * r,
-    0.778 * r,
-    0.83 * r,
-    0,
-    0.14,
-  );
-  padded(o, tag, -0.803 * r, -0.118 * r, 0, r * 0.082, r * 0.768, r * 0.84);
-  padded(o, trim, -0.959 * r, -0.118 * r, 0, r * 0.112, r * 0.722, r * 0.796);
-  padded(
-    o,
-    glove,
-    -0.11 * r,
-    -0.573 * r,
-    side * 0.61 * r,
-    0.637 * r,
-    0.508 * r,
-    0.481 * r,
-    0.41,
-    -0.07,
-  );
-  cord(
-    o,
-    sole,
-    [
-      [-0.5 * r, -0.54 * r, -side * 0.735 * r],
-      [0.41 * r, -0.57 * r, -side * 0.84 * r],
-      [0.895 * r, -0.524 * r, -side * 0.69 * r],
-      [1.05 * r, -0.435 * r, 0],
-    ],
-    r * 0.046,
-    9,
-    5,
-  );
-  for (const k of [-1, 1]) {
-    const z = k * r;
-    const line=(points,c=tag)=>cord(o,c,points.map(([x,y])=>[x*r,y*r,z*.974]),r*.043,9,5);
-    if(id===5)for(let j=0;j<3;j++)line([[.44*cos(j*pi/3),.44*sin(j*pi/3)],[-.44*cos(j*pi/3),-.44*sin(j*pi/3)]],chalk);
-    if(id===7)for(let j=-1;j<=1;j++)line([[-.35,j*.24-.15],[.08,j*.24],[.34,j*.24+.2]]);
-    if(id===6)for(let j=0;j<2;j++)line([[-.41,j*.23-.11],[0,j*.23+.03],[.38,j*.23-.16]]);
-    if(id===4)line([[-.42,0],[0,.21],[0,-.13],[.38,.05]]);
-    if(id===1)for(let i=0;i<5;i++)oval(o,chalk,.055*sin(i*1.257),.055*cos(i*1.257),.966*z,.019,.041,.009,-i*1.257,10);
-    if(id===3)line([[-.35,0],[.02,.32],[.32,.11],[.11,-.11],[0,.07]]);
-  }
-  weld(o);
-}
-export function shoe(o, id) {
-  const [base, trim, glove, tag, sole] = kit[id];
-  const toe = [0xff9343,0xffabc6,0x16493f,0x178a86,0xe34233,0x65aff0,0x148989,0x653680][id];
-  padded(o, id===1 || id===5 ? chalk : sole, 0.028, -0.116, 0, 0.283, 0.053, 0.156);
-  padded(o, chalk, 0.034, -0.068, 0, 0.284, 0.043, 0.158);
-  padded(o, base, -0.024, 0.02, 0, 0.233, 0.127, 0.157, 0.14);
-  padded(o, sole, -0.073, 0.123, 0, 0.162, 0.113, 0.161, -0.04);
-  padded(o, base, -0.069, 0.207, 0, 0.13, 0.042, 0.119);
-  padded(o, trim, -0.079, 0.172, 0, 0.169, 0.043, 0.169, -0.025);
-  const patches=[0xff932b,0xff97bd,0xfbc54f,0x32aaa4,0xf4dbb5,0xd8f7ff,0x78dace,0xb48fff];
-  const patch=patches[id];
-  if(id===4 || id===1 || id===0){
-    oval(o,patch,.099,.158,0,.02,.034,.041);
-    for(let i=-1;i<=1;i++)oval(o,patch,.094,.202-.012*i*i,i*.04,.014,.014,.014);
-  }else if(id===7){
-    padded(o,0xeeb158,.099,.161,0,.02,.069,.069).rotation.x=.785;
-    padded(o,patch,.116,.161,0,.013,.048,.048).rotation.x=.785;
-  }else for(let j=0;j<3;j++)oval(o,patch,.098,.162,0,.015,.058,.009).rotation.x=pi*j/3;
-  padded(o, toe, 0.145, -0.002, 0, 0.171, 0.085, 0.153, -0.06);
-  if (id===2 || id===6 || id===7) {
-    for (let k=-1;k<=1;k++)
-      oval(o, id===6 ? trim : tag, .314-.027*k*k, .004, .074*k, .026,.039,.021);
-  } else if (id===1) {
-    for (const k of [-1,1]) oval(o, glove, .246,.076,k*.064,.036,.025,.075).rotation.y=.22*k;
-    oval(o, chalk,.255,.086,0,.026,.028,.027);
-  }
-  for (let i = 0; i < 3; i++) {
-    const x = 0.07 + i * 0.041,
-      y = 0.139 - i * 0.027;
-    cord(
-      o,
-      i === 2 ? tag : chalk,
-      [
-        [x - 0.048, y - 0.036, -0.123],
-        [x, y, 0],
-        [x - 0.048, y - 0.036, 0.123],
-      ],
-      0.012,
-      7,
-    );
-  }
-  for (let s of [-1, 1]) {
-    cord(
-      o,
-      trim,
-      [
-        [-0.205, 0.016, s * 0.127],
-        [-0.026, -0.006, s * 0.158],
-        [0.104, 0.037, s * 0.143],
-      ],
-      0.023,
-      6,
-    );
-    oval(o, tag, -0.102, 0.106, s * 0.155, 0.032, 0.034, 0.012);
-  }
-  weld(o);
-}
+export function glove(o,id,r,side){ stitch(o,id,mitts[id],r,-side,false); }
+export function shoe(o,id,side){ stitch(o,id,boots[id],0,side,true); }
