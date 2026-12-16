@@ -293,6 +293,7 @@ function toast(s) {
   toastID = setTimeout(() => ($("toast").hidden = true), 3200);
 }
 function dialog(title, content, close = hide) {
+  $("panel").classList.remove("trainingFocus");
   $("panel").scrollTop = 0;
   $("panel").innerHTML =
     "<h2>" +
@@ -304,6 +305,11 @@ function dialog(title, content, close = hide) {
   $("shade").hidden = false;
   $("panel").querySelector(".close").onclick = close;
 }
+function focusTrainingDialog(next) {
+  $("panel").classList.add("trainingFocus");
+  $(next).focus({preventScroll:true});
+}
+function resumeTraining() { hide(); focusArena(); }
 function hide() {
   $("shade").hidden = true;
   paused = false;
@@ -421,6 +427,10 @@ function openGame(freePractice = false) {
   resetPractice(freePractice && !net && !!g.drill && !lesson && !g.trial);
   applyLayout();
   refreshHud();
+  // The start button belongs to the dialog after the arena in tab order.
+  // Do not let the first Tab leave the page (and auto-pause). Keep focus on
+  // an existing arena control during a keyboard-initiated practice reset.
+  if (!net && !$("fight").contains(document.activeElement)) focusArena();
   book = scorebook();
   $("versus").className = "";
   if (net) showMatch = entrance($("versus"), g, me, peers, w.portraits, sound);
@@ -515,6 +525,7 @@ function checkLesson() {
     '<div class="row"><button id="freePlay">自由练习</button><button id="firstFight" class="primary">挑战简单电脑</button></div>', home);
   $("freePlay").onclick = () => { setDifficulty(3); cpu(); };
   $("firstFight").onclick = () => { level = 0; cpu(); };
+  focusTrainingDialog("freePlay");
 }
 // Share the pause menu's existing fresh-session path. No new simulation or
 // persistence fields; input capture, contact history and score reset via cpu().
@@ -604,10 +615,11 @@ function menu() {
   paused = !net;
   if (lesson) {
     dialog("教学暂停", '<p class="center">' + lessonPrompt(lessons[lesson.index]) + '</p>' +
-      '<div class="row"><button id="leave">回大厅</button><button id="restart">重试这步</button><button id="resume" class="primary">继续</button></div>');
+      '<div class="row"><button id="leave">回大厅</button><button id="restart">重试这步</button><button id="resume" class="primary">继续</button></div>',resumeTraining);
     $("leave").onclick = home;
     $("restart").onclick = () => teach(lesson.index);
-    $("resume").onclick = hide;
+    $("resume").onclick = resumeTraining;
+    focusTrainingDialog("resume");
     return;
   }
   dialog(
@@ -632,6 +644,7 @@ function menu() {
       '<div class="row">' +
       (!net ? '<button id="battlePads">调整按键</button>' : "") +
       '<button id="leave">退出对战</button><button id="resume" class="primary">继续</button></div>',
+    practice ? resumeTraining : hide,
   );
   if (g.drill) {
     if (practice) $("drillPace").onclick = () => {
@@ -650,7 +663,8 @@ function menu() {
     $("restart").onclick = resetDrillRound;
   }
   $("leave").onclick = home;
-  $("resume").onclick = hide;
+  $("resume").onclick = practice ? resumeTraining : hide;
+  if (practice) focusTrainingDialog("resume");
   if ($("guardTimingToggle")) $("guardTimingToggle").onclick = () => {
     if (!practice || net || !guardTimingAllowed(g)) return;
     timingAid=!timingAid;
@@ -774,14 +788,15 @@ function finish(receipt = null) {
 }
 // Keep focus in the draft or control reference while the lobby is dimmed.
 $("panel").addEventListener("keydown", e => {
-  if (e.key !== "Tab" || !$("panel").querySelector(".draftGrid, .manual, #calBrief")) return;
+  if (e.key !== "Tab" || !($("panel").classList.contains("trainingFocus") ||
+      $("panel").querySelector(".draftGrid, .manual, #calBrief"))) return;
   const items = [...$("panel").querySelectorAll("button:enabled, input:enabled")];
   const first = items[0], last = items.at(-1);
   if (e.target !== (e.shiftKey ? first : last)) return;
   e.preventDefault();
   (e.shiftKey ? last : first).focus();
 });
-function guide() {
+function guide(previousTab, fromEditor = false) {
   const details = {
     left: "向左移动", right: "向右移动", jump: "跃过飞弹", dash: "快速接近或后撤",
     hit: "按住打出三连击", guard: "按住抵挡攻击", one: "发射飞弹",
@@ -833,13 +848,14 @@ function guide() {
       tabs[next].focus();
     };
   });
-  const initial = touchControls.matches ? 1 : 0;
+  const initial = Number.isInteger(previousTab) ? previousTab : touchControls.matches ? 1 : 0;
   show(initial);
-  tabs[initial].focus({preventScroll:true});
+  (fromEditor ? $("manualEdit") : tabs[initial]).focus({preventScroll:true});
   $("manualEdit").onclick = () => {
+    const tab=tabs.findIndex(b=>b.classList.contains("pick"));
     hide();
-    openPadEditor("home");
-    if (tabs[0].classList.contains("pick")) bindings.show(true);
+    openPadEditor("manual",tab);
+    if (tab===0) bindings.show(true);
   };
   $("manualStart").onclick = () => teach(0);
 }
@@ -940,9 +956,9 @@ function applyPadOffsets(cfg, useCache = true) {
   }
   if (!useCache) for (const b of btns) b.style.removeProperty("transition");
 }
-function openPadEditor(from) {
+function openPadEditor(from, manualTab) {
   if (editing) return;
-  if (from === "home") {
+  if (from === "home" || from === "manual") {
     // 编辑器只借用练习画面，不改下一场的人数、模式或电脑难度。
     me = 0;
     ai = {};
@@ -950,7 +966,7 @@ function openPadEditor(from) {
     openGame();
     paused = true;
   } else paused = true;
-  editing = { from, draft: JSON.parse(JSON.stringify(layout.get())) };
+  editing = { from, manualTab, draft: JSON.parse(JSON.stringify(layout.get())) };
   bindings.start(keyboard);
   if (!editing.draft.keys) editing.draft.keys = {};
   document.body.classList.add("pad-editing");
@@ -961,7 +977,7 @@ function openPadEditor(from) {
 }
 function closePadEditor(save) {
   if (!editing) return;
-  const { from, draft } = editing;
+  const { from, manualTab, draft } = editing;
   reset();
   bindings.show(false);
   editing = null;
@@ -976,9 +992,10 @@ function closePadEditor(save) {
   }
   syncKeys(keyboard);
   if (practice && save) { showPracticeInputs(); showPracticeCue(true); }
-  if (from === "home") {
+  if (from === "manual" || from === "home") {
     home();
-    $("padBtn").focus({ preventScroll:true });
+    if (from === "manual") guide(manualTab,true);
+    else $("padBtn").focus({ preventScroll:true });
   } else {
     applyLayout();
     menu();
@@ -2316,26 +2333,36 @@ addEventListener("keydown", (e) => {
     }
     return;
   }
-  // Preserve native Space/Enter activation instead of sending a jump from a
-  // keyboard-focused button; a held Enter must not reset on every repeat.
-  if ((e.target === $("practiceRetry") || e.target === $("calExit") || e.target?.closest?.("#luluObs button")) && (e.code === "Space" || e.code === "Enter")) {
+  // Space jumps from the arena, but must activate a deliberately focused
+  // button. Virtual pad presses share the ordinary keyup/reset path. Never
+  // let a long Enter both open the pause dialog and press its new default.
+  const activate = e.code === "Space" || e.code === "Enter" || e.code === "NumpadEnter";
+  if (activate && !net && active && e.repeat && e.target?.closest?.("#fight button, #panel button")) {
+    e.preventDefault();
+    return;
+  }
+  if (activate && (e.target === $("practiceRetry") || e.target === $("calExit") ||
+      e.target?.closest?.("#luluObs button") ||
+      (!net && (e.target === $("pause") || e.target === $("skipLesson"))))) {
     if (e.repeat) e.preventDefault();
     return;
   }
+  const pad = !net && activate && e.target?.closest?.("#controls .pad button[data-action]");
+  const action = pad ? K[pad.dataset.action] : codes[e.code];
   if (
     !active ||
     paused ||
     done ||
     !$("shade").hidden ||
-    !codes[e.code] || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
+    !action || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
     (practice && e.target?.closest?.("input,textarea,select,[contenteditable]"))
   )
     return;
   e.preventDefault();
   if (e.repeat) return;
   if (practice && !keyboardHints) { keyboardHints=true; showPracticeCue(true); }
-  inputs.set(e.code, codes[e.code]);
-  updateKeys(e.code, codes[e.code]);
+  inputs.set(e.code, action);
+  updateKeys(e.code, action);
 });
 addEventListener("keyup", (e) => {
   if (inputs.delete(e.code)) updateKeys();

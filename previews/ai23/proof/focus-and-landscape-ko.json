@@ -1,0 +1,43 @@
+{
+  "checkedUTC": "2026-12-16T18:08:34.652Z",
+  "combined": "b4c2d4d0373b990b49c53df85c37ca1935893cca9e58f93bab2f42208d9e2a70",
+  "patch": "4be6e1661fbf1b17cde57df745112e129180976b1e08a52eebebcf9f61723e2f",
+  "css": "30259134d9b05470c4305295894ccf5feeec39543a7c35af3fd4e683b2aa990b",
+  "app": "0b36e7fce9739e9744a20d8d5876f09694a25862d318f5eacda9de9b596a817b",
+  "native": {
+    "controls-after": 14,
+    "cancel-after": 9,
+    "fixed-actions": 27
+  },
+  "groups": [
+    "primary",
+    "breaks"
+  ],
+  "modes": [
+    "1280x720/normal",
+    "1280x720/reduced",
+    "690x390/normal",
+    "568x320/normal",
+    "440x250/normal",
+    "480x270/normal",
+    "600x260/normal",
+    "760x428/normal",
+    "761x428/normal",
+    "844x390/normal",
+    "932x430/normal",
+    "960x540/normal",
+    "961x541/normal",
+    "1280x540/normal"
+  ],
+  "observedMatchSteps": 47208,
+  "totalRounds": 56,
+  "visibleTitleSamples": 5992,
+  "maxOverlap": 0,
+  "minimumClockInset": 1.46875,
+  "minimumBarClearance": 4,
+  "digests": {
+    "win": "8f4621bf9d9f2bf2dc1a8dc47fc28d36b6b442f5fd6ea82e20b60752f6da483f",
+    "loss": "9492a2d708eb556ab528329aef9b1e1aa8669c321a34a201be9e80e3ecc9ade7"
+  },
+  "scope": "Normal-time KO, desktop headless Chrome, real recorded AI and keyboard input masks. Aggregate counts include repeated runs of the same 2 tapes in different profiles; bounds are conservative 2D projected boxes, not a blanket proof for other opponents, overtime, portrait, mobile devices or networks."
+}

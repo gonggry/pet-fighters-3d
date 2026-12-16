@@ -2997,22 +2997,22 @@ body:has(#shade:not([hidden]),#rotateGuide:not([hidden])) #calHud,.pad-editing #
 }
 
 
-@media (max-width: 760px) and (orientation: landscape) {
-  #timer small:has(> #announce.roundFinishLabel) {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: .26em;
-  }
+/* Match the short landscape camera in director.js. Keep the existing
+   clock and round text centred; only the KO badge occupies the side slot. */
+@media (max-width: 760px) and (orientation: landscape),
+       (max-height: 540px) and (orientation: landscape) {
+  #timer { min-width: max(62px, 8.57em); }
+  #hud > .hp { max-width: calc(50% - 35px); }
   #timer small > #announce.roundFinishLabel:not(:empty) {
+    position: absolute;
+    inset: 50% 2px auto auto;
+    translate: 0 -50%;
     display: inline-block;
-    top: 0;
-    left: 5px;
     margin: 0;
     font-size: 0;
     line-height: 1;
   }
-  #timer small > #announce.roundFinishLabel[data-mini="负"] { order: -1; left: -5px; }
+  #timer small > #announce.roundFinishLabel[data-mini="负"] { right: auto; left: 2px; }
   #timer small > #announce.roundFinishLabel::after {
     content: attr(data-mini);
     display: block;
