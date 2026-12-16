@@ -19,6 +19,9 @@
 - 游客身份只保存在浏览器本机；登录后 `attachPlayer`/`syncProfile` 读写 `players` 表的 `owner_name`、`avatar`、`rating`、`wins`、`losses`，表结构沿用 ai02 既有云端表与 RLS。
 - 2v2 房间、随机匹配和 AI 补位由 Node 服务（`server.mjs`）承载；静态 P2P 通道只支持 1v1。
 - 微信内置浏览器顶部标题栏不能由网页隐藏，首页提示「在浏览器打开」；不要把它当成可隐藏项验收。
+- 2026-12-16 已在本应用云库（`wbapp_Vdzboe1NQ5CRuvjsI62wWs`）执行 `cloud/rank-2v2.sql`，`settle_team(text[], numeric)` 已存在并授权给 authenticated；参数为 `text[]`，与 `players.owner_id`、`auth.uid()` 的 text 类型一致。新环境重建时仍需再执行一次。
+- **分享链接网关**：线上 `https://pet-fighters-3d.app.workbuddy.host/?sharecode=PKO4EA4P6B` 的 `/`、`/api/health`、`/arena`、`/api/arena` 均要求 `sharecode` 查询参数，缺失返回 403；客户端 `src/net.js` 已把 `location.search` 保留到 WebSocket 与 HTTP 备用 URL，后续改动联机代码不要丢掉。`/.cloud/**` 数据面不要求 sharecode。部署冒烟请带上该参数访问 `/api/health`。
+- **覆盖发布参数**：沿用发布目录 `D:/workbuubby/2026-12-15-22-34-50/work/pet-fighters-3d/repo`、`appId=wbapp_Vdzboe1NQ5CRuvjsI62wWs`，`installCmd="npm ci && npm run build"`、`startCmd="npm run build && npm start"`，否则沙箱旧 `dist` 可能不更新或启动失败。
 
 ## 可选路径：静态页面配合 CloudBase PostgreSQL
 
