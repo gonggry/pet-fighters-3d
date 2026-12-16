@@ -67,7 +67,7 @@ export function cameraRig() {
   let view;
   return (g, ratio, H, dt, reset, hit, reduced) => {
     reset ||= lastRatio !== ratio || lastRound !== g.round || !view;
-    if (!reset && dt === 0) return view;
+    if (!reset && dt === 0 && !(reduced && kick)) return view;
     lastRatio = ratio;
     lastRound = g.round;
     const target = frameTarget(g, ratio, H, reduced);
@@ -87,28 +87,36 @@ export function cameraRig() {
       reset,
     );
     const floor = ground(target.floor, 23, dt, reset);
-    if (reset || reduced) {
+    // The interval ending on a new contact belongs to the previous pulse.
+    // Charging it to the new one makes a dropped frame skip the actual accent.
+    elapsed += dt;
+    if (reset || reduced || victory) {
       kick = 0;
       elapsed = 1;
     }
     if (
       hit &&
-      !reduced &&
+      !reduced && !victory &&
       (elapsed > 0.095 || Math.abs(hit) > Math.abs(kick))
     ) {
-      kick = hit;
+      kick = Math.max(-0.038, Math.min(0.038, hit));
       elapsed = 0;
     }
     // A single short push and return. No wall-clock oscillator or shake on pauses.
     const u = clamp(elapsed / 0.145);
     const pulse = 6.75 * u * (1 - u) ** 2;
-    const j = kick * pulse;
-    elapsed += dt;
+    let j = kick * pulse;
     if (!victory) {
       zoom = Math.max(zoom, (right - left + 1.97) / ratio, safe * 0.935);
       const limit = Math.max(0, (zoom * ratio - (right - left) - 1.97) * 0.5);
       const center = (left + right) / 2;
       focus = center + Math.max(-limit, Math.min(limit, focus - center));
+      // The final projection also moves the center and trims both edges by
+      // 0.31 * abs(j) * half. Pay for both out of spare framing, never a pet.
+      const half = zoom * ratio * 0.5;
+      const free = half - Math.max(right - focus, focus - left) - 0.94;
+      const cap = Math.max(0, free / (1 + half * 0.31));
+      j = Math.sign(j) * Math.min(Math.abs(j), cap);
     }
     return (view = { focus, zoom, floor, aim, j, punch: Math.abs(j) * 0.31 });
   };

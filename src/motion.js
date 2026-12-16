@@ -1,5 +1,7 @@
 import { pi, max, min, abs, ease, mix, sin, cos, clamp, V } from "./sculpt.js";
-import { specialHits, ultCount, extent, K } from "./game.js";
+import { Quaternion } from "three";
+import { ConvexHull } from "three/addons/math/ConvexHull.js";
+import { specialHits, ultCount, extent, reach, K } from "./game.js";
 
 // Preserve contact frames without bringing the limb to rest at every intermediate key.
 function tangent(keys, i) {
@@ -260,34 +262,147 @@ export function clearGloveFromFace(point, center, size, id, side) {
 
 const rate = [3.7, 5.52, 3.15, 5.02, 5.37, 4.6, 4.91, 3.93];
 const stance = [0.392, 0.343, 0.456, 0.423, 0.395, 0.323, 0.393, 0.456];
-// Support points are sampled from the actual swept tail geometry. Tilt the
-// tail upwards at the joint rather than moving its root away from the body.
-// Check the world floor, including the character's fall/tilt and jump height.
-function tailFloor(tail,balance) {
- const mesh=tail.getObjectByName("continuous-tail");
- if(!mesh)return ()=>{};
- const a=mesh.geometry.attributes.position, points=[];
- for(let i=0;i<a.count;i++)if(i%4===0 || i>=a.count-2)points.push(V(a.getX(i),a.getY(i),a.getZ(i)));
- const q=tail.quaternion.clone(),v=V(),up=V(),rest=tail.rotation.clone();
- return (height)=>{
-  up.set(0,1,0).applyQuaternion(q.copy(balance.quaternion).invert());
-  const origin=height+balance.position.y+up.dot(tail.position);
-  function low(angle){
-   rest.copy(tail.rotation);rest.z=angle;
-   v.copy(up).applyQuaternion(q.setFromEuler(rest).invert());
-   let y=Infinity;
-   for(const p of points)y=Math.min(y,p.dot(v));
-   return origin+y;
+// The rebuilt tails extend behind -Z in their Blender bind pose. Rotate
+// around the attached root towards the floor normal, including during a fall.
+function clearTurnaroundTail(tail,balance) {
+  const mesh=tail.children[0];
+  if(!mesh)return ()=>{};
+  const vertices=mesh.geometry.attributes.position.array;
+  const q=new Quaternion(),v=V(),up=V(),axis=V(),tip=V();
+  return height=>{
+    up.set(0,1,0).applyQuaternion(q.copy(balance.quaternion).invert());
+    const origin=height+balance.position.y+up.dot(tail.position);
+    for(let iteration=0;iteration<6;iteration++) {
+      v.copy(up).applyQuaternion(q.copy(tail.quaternion).invert());
+      let low=Infinity,index=0;
+      for(let i=0;i<vertices.length;i+=3) {
+        const y=vertices[i]*v.x+vertices[i+1]*v.y+vertices[i+2]*v.z;
+        if(y<low){low=y;index=i;}
+      }
+      if(low+origin>=.002)return;
+      tip.fromArray(vertices,index).applyQuaternion(tail.quaternion);
+      axis.crossVectors(tip,up);
+      if(axis.lengthSq()<1e-8)return;
+      const radius=tip.length();
+      const angle=Math.asin(Math.max(-1,Math.min(1,(.009-origin)/radius)))-
+        Math.asin(Math.max(-1,Math.min(1,low/radius)));
+      tail.quaternion.premultiply(q.setFromAxisAngle(axis.normalize(),angle));
+    }
+  };
+}
+// At knockdown the body rolls onto the mat. The support point can move
+// from the sole to the elbow or cheek in a single frame. Use the deformed
+// vertices at that instant rather than sinking the body into a fixed pivot.
+function settleOnMat(root,balance) {
+  root.updateMatrixWorld(true);
+  const v=V();
+  let lowest=0;
+  balance.traverse(o=>{
+    if(!o.isMesh)return;
+    const p=o.geometry.attributes.position;
+    const m=o.matrixWorld.elements;
+    for(let i=0;i<p.count;i++){
+      if(o.isSkinnedMesh || o.morphTargetInfluences)o.getVertexPosition(i,v);
+      else v.fromBufferAttribute(p,i);
+      const y=m[1]*v.x+m[5]*v.y+m[9]*v.z+m[13];
+      if(y<lowest)lowest=y;
+    }
+  });
+  if(lowest<0)balance.position.y-=lowest/root.scale.y;
+}
+// Retain only hull vertices for directional support queries. This is an
+// exact extremum over the source geometry, not a coarse bounding sphere.
+const surfaceCache=new WeakMap(), shapeCache=new Map();
+function surfacePoints(mesh,id) {
+  if(surfaceCache.has(mesh))return surfaceCache.get(mesh);
+  const key=id+":"+mesh.name+":"+(mesh.userData.side??0);
+  let points=shapeCache.get(key);
+  if(!points){
+    const source=mesh.geometry.attributes.position;
+    const all=Array.from({length:source.count},(_,i)=>V().fromBufferAttribute(source,i));
+    const hull=new ConvexHull().setFromPoints(all);
+    const unique=new Set();
+    for(const f of hull.faces){
+      let e=f.edge;
+      do{unique.add(e.head().point);e=e.next;}while(e!==f.edge);
+    }
+    points=Float32Array.from(unique.size?[...unique].flatMap(p=>p.toArray()):source.array);
+    shapeCache.set(key,points);
   }
-  const start=tail.rotation.z, ground=.033;
-  if(low(start)>=ground)return;
-  let safe=start-.12;
-  for(let i=0;i<10&&low(safe)<ground;i++)safe-=.12;
-  if(low(safe)<ground)return;
-  let fail=start;
-  for(let i=0;i<9;i++){const mid=(safe+fail)*.5;if(low(mid)<ground)fail=mid;else safe=mid;}
-  tail.rotation.z=safe;
- };
+  surfaceCache.set(mesh,points);
+  return points;
+}
+function far(points,{x,y,z}) {
+  let edge=-Infinity;
+  for(let i=0;i<points.length;i+=3) {
+    const v=points[i]*x+points[i+1]*y+points[i+2]*z;
+    if(v>edge)edge=v;
+  }
+  return edge;
+}
+// Both body and face are fixed convex support shapes in this query. Find
+// the minimum outward shift accepted by any separating plane; evaluating
+// alternatives avoids discontinuities when the nearest plane changes.
+const sections=[1,.52,1.68,.16,0];
+const slopes=[0,.34,.85,1.75];
+function blocker(control,name,id,margin) {
+  const body=control.getObjectByName(name),a=surfacePoints(body,id);
+  const n=V(),axis=V(),invBody=new Quaternion(),invGear=new Quaternion(),delta=V();
+  let gear;
+  function gap(x,y,z){
+    n.set(x,y,z);
+    const lead=far(a,axis.copy(n).applyQuaternion(invBody).multiply(body.scale));
+    const trail=far(gear,axis.copy(n).negate().applyQuaternion(invGear));
+    return lead+trail+margin*n.length()-n.dot(delta);
+  }
+  function prepare(b,group){
+    delta.subVectors(b,control.position);
+    if(delta.lengthSq()>3.55)return false;
+    invBody.copy(control.quaternion).invert();
+    invGear.copy(group.quaternion).invert();
+    gear=surfacePoints(group.children[0],id);
+    return true;
+  }
+  function radial(b,group){
+    if(!prepare(b,group))return;
+    const {x,y,z}=delta,len=Math.hypot(y,z);
+    const yy=len>.001?y/len:-1, zz=len>.001?z/len:0,xx=x/Math.max(len,.1);
+    let push=Infinity;
+    for(const ratio of sections){
+      const need=gap(xx*ratio,yy,zz);
+      if(need<=0)return;
+      push=Math.min(push,need);
+    }
+    b.y+=yy*push;b.z+=zz*push;
+  }
+  function tangent(b,group,outX,outZ) {
+    if(!prepare(b,group))return 0;
+    const {x,y,z}=delta;
+    const sx=x<0?-1:1,sy=y<0?-1:1,sz=z<0?-1:1;
+    // Common cases: already above, below, or extended in front.
+    if(gap(sx,0,0)<=0||gap(0,sy,0)<=0||gap(0,0,sz)<=0)return 0;
+    let push=gap(outX,0,outZ);
+    if(push<=0)return 0;
+    // sample planes around and through the chosen outward ray
+    const probe=(x,y,z)=>{
+      if(push<=0)return;
+      const projection=x*outX+z*outZ,need=gap(x,y,z);
+      if(need<=0)push=0;
+      else if(projection>.035)push=Math.min(push,need/projection);
+    };
+    for(const k of slopes){
+      probe(sx*k,sy,outZ);
+      probe(sx,sy*k,outZ);
+      probe(sx,sy*k,0);
+      probe(outX,sy*k,outZ);
+      probe(sx,sy*k,sz);
+    }
+    // A radial support normal is often nearly tangent to a rounded belly.
+    const r=Math.hypot(x,y,z);
+    if(r>.01)probe(x/r,y/r,z/r);
+    return push;
+  }
+  return {radial,tangent};
 }
 export function rig({
   id,
@@ -302,6 +417,7 @@ export function rig({
   width,
   legs,
   h,
+  rest,
 }) {
   let prior,
     priorTick = 0,
@@ -332,7 +448,11 @@ export function rig({
     drop = spring(),
     moveHip = jointTransition(),
     moveHead = jointTransition();
-  const clearTailFloor=tailFloor(tail,balance);
+  const face=blocker(head,"skull",id,.026);
+  const body=blocker(trunk,"jacket",id,.018);
+  const clearTailFloor=clearTurnaroundTail(tail,balance);
+  const clearScarfFloor=clearTurnaroundTail(ribbon,balance);
+  const anchors=limbs.map(()=>({hand:V(),shoe:V()}));
   const wrists = limbs.map(jointTransition),
     heels = limbs.map(jointTransition),
     wristRoll = limbs.map(spring),
@@ -608,10 +728,30 @@ export function rig({
         0.146 * win +
         0.095 * chamber,
     );
+    // Retarget the authored movement onto each fighter's measured proportions.
+    // The unrotated inspection pose coincides with its Blender coordinates.
+    const stillPose=menu&&!p.greet;
+    const displayYaw=menu?(p.showAngle??.18):0;
+    const breathe=menu?.012*(beat-sin(.42*rate[id]+.83*id)):0;
+    if(rest){
+      if(menu){
+        trunk.position.copy(rest.torso);trunk.position.y+=breathe;
+        trunk.rotation.set(0,displayYaw,0);
+        head.position.copy(rest.head).applyQuaternion(trunk.quaternion);
+        head.position.y+=breathe;
+        head.rotation.set(p.greet?.04*beat:0,displayYaw,p.greet?-.032*rhythm:0);
+      }else{
+        const settleY=hipY-floor-.035;
+        trunk.position.y=rest.torso.y+settleY-.044*abs(bodyLean);
+        head.position.x-=[.023,0,0,0,.066,.046,.025,0][id]*headingLocal;
+        head.position.y=rest.head.y+settleY+.012*rhythm-.057*dash-.055*guard-.044*force-.023*run-.048*chamber;
+      }
+    }
     expressions(
       time,
       {
         hurt,
+        menu,
         guard,
         attack: max(force, wind * 0.77),
         winner: win,
@@ -653,7 +793,6 @@ export function rig({
       tail.rotation.z+=ko*(.92-tail.rotation.z);
       if(id===3)tail.rotation.z=Math.min(.1,Math.max(-.11,tail.rotation.z));
     }
-    clearTailFloor(root.position.y);
     ribbon.position.set(
       (torsoX - 0.112) * headingLocal,
       shoulderY + 0.013,
@@ -675,10 +814,23 @@ export function rig({
         reset,
       );
 
+    const socket=point=>point.clone().sub(rest.torso).applyQuaternion(trunk.quaternion).add(trunk.position);
+    if(rest){
+      tail.position.copy(socket(rest.tail));
+      ribbon.position.copy(socket(rest.ribbon));
+      tail.rotation.set(menu?0:.084*sin(clock-.85)-lag*.46,
+        menu?displayYaw:headingLocal*((id===3?2.06:.99)+.15*sin(time*4)+.16*bodyTwist),
+        menu?0:.083*sin(clock)+.17*lag);
+      ribbon.rotation.y=menu?displayYaw:headingLocal*(2.66+.11*sin(clock));
+      ribbon.rotation.z=menu?0:ribbon.rotation.z;
+      clearTailFloor(root.position.y);
+      clearScarfFloor(root.position.y);
+    }
     for (const [
       i,
       { side: s, hand, arm, shoe, leg, size },
     ] of limbs.entries()) {
+      const limb=limbs[i];
       const lead = i === 1,
         hit = hands[i];
       const A = V(
@@ -805,6 +957,10 @@ export function rig({
         }
         B.x -= (1 - hit) * follow * 0.14;
       }
+      if(rest){
+        A.copy(socket(limb.shoulder));
+        if(menu)B.copy(socket(limb.palm));
+      }
       if(menu && p.greet){
         const wave=Math.sin(time*4+id);
         if(id===0) B.y+=.12*(1+wave);
@@ -833,10 +989,11 @@ export function rig({
       B.z += front * 0.41;
       if (!reset && !mirror && hit < 0.993)
         B.lerp(
-          hand.position,
+          anchors[i].hand,
           (1 - weight(hit > 0 ? 96 : 47)) * (1 - ease(hit)),
         );
       wrists[i](B, changed, release, dtPose, reset, hit, mirror);
+      anchors[i].hand.copy(B);
       if (!menu && ko < .4) clearGloveFromFace(B, head.position, size, id, s);
       hand.position.copy(B);
       const rollTarget =
@@ -847,9 +1004,39 @@ export function rig({
         0.114 * s + 0.183 * s * curlValue(hit),
         mix(wristRoll[i](rollTarget, hit > .42 ? 106 : 66, dtPose, reset), rollTarget, ease((hit - .65) / .35)),
       );
+      if(rest){
+        if(menu && !p.greet)hand.rotation.set(0,displayYaw,0);
+        else{
+          const bend=menu?Math.max(0,Math.min(1,(B.y-limb.palm.y)*1.75)):1;
+          hand.rotation.z=(hand.rotation.z+pi*.5-s*.21)*bend;
+          if(menu){
+            hand.rotation.z=-s*bend*1.50;
+            hand.rotation.y=displayYaw;
+          }
+        }
+        if(!menu){
+          const lock=ease((hit-.53)/.47);
+          if(lock>0 && isHit)B.x=mix(B.x,extent(p)-limb.gloveEdge(hand),lock);
+          else if(i===1 && still>.5 && !blow && a==="idle") {
+            const cap=reach[id]-limb.gloveEdge(hand);
+            B.x=mix(B.x,cap+rock*.36,still);
+          }
+          if(ko<.4)clearGloveFromFace(B,head.position,size,id,s);
+          face.radial(B,hand);
+          const lateral=-s;
+          const correction=body.tangent(B,hand,0,lateral);
+          if(correction>0) {
+            B.z+=lateral*correction;
+            // The body deflection may put a raised glove closer to its cheek.
+            B.z+=lateral*face.tangent(B,hand,0,lateral);
+          }
+        }
+        hand.position.copy(B);
+      }
       const wrist = B.clone().add(
         V(-0.094 * cos(hand.rotation.z), -0.094 * sin(hand.rotation.z), 0),
       );
+      if(rest)wrist.copy(limb.cuff).applyQuaternion(hand.quaternion).add(B);
       arm(A, wrist, menu ? V(s*.144,-.15,-.89) : V(-0.536, -1, -s * 0.617), menu);
       const L = V(
         0.025 + shift * 0.629 + s * width * 0.398 + kick * 0.145,
@@ -891,21 +1078,26 @@ export function rig({
       }
       F.x = F.x * headingLocal + s * front * 0.27;
       if(menu) F.set(s*(width*.57+.115),.165,-s*.015);
+      if(rest){
+        L.copy(socket(limb.hip));
+        if(menu)F.copy(limb.heel).applyQuaternion(trunk.quaternion);
+      }
       F.y += front * (lead ? 0.082 : 0);
       if (!reset && !mirror && kick < 0.995)
         F.lerp(
-          shoe.position,
+          anchors[i].shoe,
           (1 - weight(walk > 0.42 || chamber > 0.6 ? 93 : 55)) *
             (1 - ease(kick)),
         );
       heels[i](F, changed, release, dtPose, reset, kick, mirror);
+      anchors[i].shoe.copy(F);
       F.y = max(0.155, F.y);
       const yaw =
         (menu ? -1.57+s*.25 : lead ? -0.227 : -0.695) * (1 - kick);
       const ankle = F.clone().add(
         V(-0.087 * cos(yaw), 0.139, 0.087 * sin(yaw)),
       );
-      leg(L, ankle, menu?V(s*.07,0,1):V(1, 0.285, -s * 0.516), menu);
+      if(!rest)leg(L, ankle, menu?V(s*.07,0,1):V(1, 0.285, -s * 0.516), menu);
       shoe.position.copy(F);
       const pitchTarget =
         walk * gait.pitch - 0.34 * air +
@@ -917,7 +1109,27 @@ export function rig({
         yaw,
         mix(anklePitch[i](pitchTarget, kick > .36 ? 98 : 60, dtPose, reset), pitchTarget, lead ? ease((kick - .6) / .4) : 0),
       );
+      if(rest){
+        shoe.rotation.order="ZXY";
+        shoe.rotation.y=menu?displayYaw:yaw+pi*.5-s*.19;
+        if(!menu){
+          if(lead&&kick>.53)F.x=mix(F.x,extent(p)-limb.soleEdge(shoe),ease((kick-.53)/.47));
+          F.y=max(F.y,limb.soleEdge(shoe,true))+(lead?.024*slam:0);
+          // Let a lifted foot pass around the abdomen; the exact kick contact
+          // keeps its authored horizontal reach. A planted foot stays on mat.
+          const phase=lead?ease(Math.min(1,1.25*Math.max(chamber,kick))):0;
+          const angle=mix(1.41,-pi*.5,phase);
+          const outX=cos(angle);
+          const outZ=-s*sin(angle);
+          const correction=body.tangent(F,shoe,outX,outZ);
+          F.x+=outX*correction;F.z+=outZ*correction;
+          shoe.position.copy(F);
+        }
+        ankle.copy(limb.sock).applyQuaternion(shoe.quaternion).add(F);
+        leg(L,ankle,menu?V(s*.07,0,1):V(1,.285,-s*.516),menu);
+      }
     }
+    if(ko>.001)settleOnMat(root,balance);
     return sample;
   };
 }

@@ -1,0 +1,151 @@
+{
+  "note": "Approximate, threshold-dependent analysis. Neutral silhouettes only. Orange = reference only, blue = model only, white = overlap. Height-normalized with aspect ratio preserved.",
+  "source": "review/ai20-three-views.png",
+  "mean": 0.747,
+  "views": [
+    {
+      "id": 0,
+      "view": "正面",
+      "approximateIoU": 0.876,
+      "widthChange": 0.012
+    },
+    {
+      "id": 0,
+      "view": "右侧",
+      "approximateIoU": 0.809,
+      "widthChange": -0.094
+    },
+    {
+      "id": 0,
+      "view": "背面",
+      "approximateIoU": 0.884,
+      "widthChange": 0.044
+    },
+    {
+      "id": 1,
+      "view": "正面",
+      "approximateIoU": 0.754,
+      "widthChange": 0.041
+    },
+    {
+      "id": 1,
+      "view": "右侧",
+      "approximateIoU": 0.694,
+      "widthChange": 0.029
+    },
+    {
+      "id": 1,
+      "view": "背面",
+      "approximateIoU": 0.746,
+      "widthChange": 0.096
+    },
+    {
+      "id": 2,
+      "view": "正面",
+      "approximateIoU": 0.809,
+      "widthChange": 0.069
+    },
+    {
+      "id": 2,
+      "view": "右侧",
+      "approximateIoU": 0.749,
+      "widthChange": -0.348
+    },
+    {
+      "id": 2,
+      "view": "背面",
+      "approximateIoU": 0.81,
+      "widthChange": 0.123
+    },
+    {
+      "id": 3,
+      "view": "正面",
+      "approximateIoU": 0.675,
+      "widthChange": 0.055
+    },
+    {
+      "id": 3,
+      "view": "右侧",
+      "approximateIoU": 0.588,
+      "widthChange": 0.065
+    },
+    {
+      "id": 3,
+      "view": "背面",
+      "approximateIoU": 0.49,
+      "widthChange": 0.097
+    },
+    {
+      "id": 4,
+      "view": "正面",
+      "approximateIoU": 0.857,
+      "widthChange": 0.006
+    },
+    {
+      "id": 4,
+      "view": "右侧",
+      "approximateIoU": 0.698,
+      "widthChange": 0.23
+    },
+    {
+      "id": 4,
+      "view": "背面",
+      "approximateIoU": 0.854,
+      "widthChange": 0.002
+    },
+    {
+      "id": 5,
+      "view": "正面",
+      "approximateIoU": 0.787,
+      "widthChange": -0.052
+    },
+    {
+      "id": 5,
+      "view": "右侧",
+      "approximateIoU": 0.704,
+      "widthChange": -0.111
+    },
+    {
+      "id": 5,
+      "view": "背面",
+      "approximateIoU": 0.826,
+      "widthChange": -0.031
+    },
+    {
+      "id": 6,
+      "view": "正面",
+      "approximateIoU": 0.783,
+      "widthChange": -0.034
+    },
+    {
+      "id": 6,
+      "view": "右侧",
+      "approximateIoU": 0.675,
+      "widthChange": -0.054
+    },
+    {
+      "id": 6,
+      "view": "背面",
+      "approximateIoU": 0.786,
+      "widthChange": -0.009
+    },
+    {
+      "id": 7,
+      "view": "正面",
+      "approximateIoU": 0.766,
+      "widthChange": 0.074
+    },
+    {
+      "id": 7,
+      "view": "右侧",
+      "approximateIoU": 0.582,
+      "widthChange": 0.536
+    },
+    {
+      "id": 7,
+      "view": "背面",
+      "approximateIoU": 0.72,
+      "widthChange": 0.099
+    }
+  ]
+}

@@ -1,0 +1,236 @@
+{
+  "date": "2026-12-16",
+  "scope": "ai21 自适应渲染 A/B。固定同一份 ai20 角色和场景，仅替换 src/quality.js 及 src/world.js 画质挂接。两边使用相同版本标记，不代表 ai21 最终角色和整版性能。",
+  "environment": {
+    "os": "Windows",
+    "chrome": "159.0.8154.59",
+    "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "node": "v24.20.0",
+    "screen": "无头浏览器模拟触屏，390×844 旋转至 844×390，DPR 2。非手机实测。"
+  },
+  "source": {
+    "A": "原版",
+    "B": "自适应调度",
+    "hashesSHA256": {
+      "a": {
+        "entry": "48801ed2d296e1857a0703d4640c5247ad1a81a709eab9c4659e45a328749756",
+        "quality.js": "dc3081e9fcd5c315feb50b7576975cdb8b129784fb722a9c7eb97f3b8157b7f8",
+        "world.js": "0e0f838254c34fb2618078d3ab4e1bea4655132432a5f03333aee41e1840b505"
+      },
+      "b": {
+        "entry": "27894010c7ec50cdb715fb3f710691407650388930a30f47007b2ad63e614150",
+        "quality.js": "f978fd124a488b89ba00c58476efc890c807eb2ceaf1cdc664b0ed0679cba88b",
+        "world.js": "e2d60577601037f331f1a9b095aecfdfffb0c76a9e53c68b9f44671d7ff8b7e9"
+      }
+    },
+    "unchangedSourceFiles": 48
+  },
+  "check": [
+    "node --test tests/quality.test.mjs",
+    "node tests/quality-browser.mjs  （在旧版加 --measure，仅记录）"
+  ],
+  "app": {
+    "method": "完整离线页面，全新浏览器上下文，固定随机种子 918。四人乱斗开始后点普攻，3.4s 后旋屏，待 240ms 和两个 rAF 后采样约 3.4s。顺序 A/B/B/A。",
+    "roster": [
+      "你 · 绯绯",
+      "电脑 · 噜噜",
+      "电脑 · 团团",
+      "电脑 · 冰宝"
+    ],
+    "rows": "组别、时长ms、回调数、宽高属性写入次数、P50/P95/最大帧间隔ms、超过50ms数",
+    "samples": [
+      [
+        "A",
+        3400,
+        385,
+        4,
+        8.3,
+        16.6,
+        33.4,
+        0
+      ],
+      [
+        "B",
+        3400,
+        280,
+        2,
+        8.4,
+        16.8,
+        41.6,
+        0
+      ],
+      [
+        "B",
+        3408,
+        210,
+        2,
+        16.7,
+        25.4,
+        58.4,
+        1
+      ],
+      [
+        "A",
+        3400,
+        204,
+        4,
+        16.6,
+        25.1,
+        50,
+        0
+      ]
+    ],
+    "canvas": "1688×780"
+  },
+  "renderer": {
+    "method": "独立渲染器四人乱斗，240 个自然 rAF；另起页面将 500 次 1/30s 和 300 次 1/60s 间隔传入真实 draw 再回图鉴。后者为注入时钟，不是硬件跑分。",
+    "columns": "阶段、该阶段帧号、画布尺寸、阴影离屏缓冲绑定、该窗口宽高属性总写入次数",
+    "A": {
+      "p95ms": 8.5,
+      "over50ms": 0,
+      "rotateWrites": 4,
+      "redundantWrites": 4,
+      "firstShadow": true,
+      "replay": [
+        [
+          "slow",
+          100,
+          "1688×780",
+          true,
+          4
+        ],
+        [
+          "slow",
+          200,
+          "1688×780",
+          true,
+          4
+        ],
+        [
+          "slow",
+          300,
+          "1519×702",
+          false,
+          4
+        ],
+        [
+          "slow",
+          400,
+          "1181×546",
+          false,
+          4
+        ],
+        [
+          "slow",
+          500,
+          "1012×468",
+          false,
+          4
+        ],
+        [
+          "fast",
+          100,
+          "1012×468",
+          false,
+          0
+        ],
+        [
+          "fast",
+          200,
+          "1012×468",
+          false,
+          0
+        ],
+        [
+          "fast",
+          300,
+          "1012×468",
+          false,
+          0
+        ],
+        [
+          "gallery",
+          1,
+          "1012×468",
+          false,
+          0
+        ]
+      ]
+    },
+    "B": {
+      "p95ms": 8.5,
+      "over50ms": 0,
+      "rotateWrites": 2,
+      "redundantWrites": 0,
+      "firstShadow": true,
+      "replay": [
+        [
+          "slow",
+          100,
+          "1688×780",
+          false,
+          0
+        ],
+        [
+          "slow",
+          200,
+          "1350×624",
+          false,
+          2
+        ],
+        [
+          "slow",
+          300,
+          "1012×468",
+          false,
+          2
+        ],
+        [
+          "slow",
+          400,
+          "1012×468",
+          false,
+          0
+        ],
+        [
+          "slow",
+          500,
+          "1012×468",
+          false,
+          0
+        ],
+        [
+          "fast",
+          100,
+          "1012×468",
+          false,
+          0
+        ],
+        [
+          "fast",
+          200,
+          "1012×468",
+          false,
+          0
+        ],
+        [
+          "fast",
+          300,
+          "1350×624",
+          false,
+          2
+        ],
+        [
+          "gallery",
+          1,
+          "1688×780",
+          true,
+          2
+        ]
+      ]
+    }
+  },
+  "errors": [],
+  "contextLost": false,
+  "conclusion": "实测旋屏少一对画布重设。注入压力时先关动态阴影、恢复后逐步升档，回图鉴恢复满分辨率；原版卡在 1012×468。整页 rAF 波动，B 仍有一次超过 50ms，不足以宣称帧率提升或消除长帧。"
+}

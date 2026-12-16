@@ -9,6 +9,8 @@ import { connect } from "./net.js";
 import { lessons, lessonGame, passed } from "./lesson.js";
 import * as identity from "./identity.js";
 import * as layout from "./layout.js";
+import { loadKeys, saveKeys, codesFor } from "./keymap.js";
+import { keyEditor } from "./keyeditor.js";
 import * as cloudApp from "./cloud.js";
 import { version } from "../version.json";
 const $ = (id) => document.getElementById(id);
@@ -37,6 +39,8 @@ const icons = {
   peak: "M2 20l7-13 4 7 3-5 6 11ZM9 7V2l6 2-6 2",
   rank: "M5 4h14M5 12h9M5 20h5m6-5 2-3 2 3-2 3Z",
   close: "M5 5l14 14M19 5 5 19",
+  swap: "M3 7h17l-4-4M21 17H4l4 4",
+  grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   shuffle:
     "M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3M14 9q2-3 4-3h3m-3-3 3 3-3 3",
 };
@@ -147,22 +151,23 @@ let hero = 3,
   editBase = {},
   toastID;
 const inputs = new Map(),
+  captures = new Map(),
   pressed = new Map();
-const controls = [
-  ["left", "A", "左"],
-  ["right", "D", "右"],
-  ["jump", "W", "跳跃"],
-  ["dash", "K", "冲刺"],
-  ["hit", "J", "普攻"],
-  ["guard", "L", "防御"],
-  ["one", "U", "远程"],
-  ["two", "I", "专属"],
-  ["super", "O", "必杀"],
-];
-const codes = Object.fromEntries(
-  controls.map(([name, key]) => ["Key" + key, K[name]]),
-);
-Object.assign(codes, { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 4, Space: 4 });
+let keyboard = loadKeys(), codes = codesFor(keyboard);
+const labels = {
+  left:"左", right:"右", jump:"跳跃", dash:"冲刺", hit:"普攻",
+  guard:"防御", one:"远程", two:"专属", super:"必杀",
+};
+const controls = layout.ACTIONS.map(name => [name, keyboard[name], labels[name]]);
+const bindings = keyEditor(controls, svg);
+function syncKeys(keys) {
+  for (const item of controls) {
+    const name = item[0], b = pressed.get(K[name]);
+    item[1] = keys[name];
+    b.querySelector("b").textContent = keys[name];
+    b.setAttribute("aria-keyshortcuts", keys[name]);
+  }
+}
 function toast(s) {
   $("toast").textContent = s;
   $("toast").hidden = false;
@@ -194,6 +199,11 @@ function updateKeys() {
   for (let [k, b] of pressed) b.classList.toggle("pressed", !!(mask & k));
 }
 function reset() {
+  bindings.cancel();
+  endPad();
+  for (const [id, { button }] of captures)
+    if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
+  captures.clear();
   inputs.clear();
   updateKeys();
   tap = 0;
@@ -229,19 +239,6 @@ function lineupIds() {
     return v;
   };
   return [hero, take(mate), take(foe), take(foe2)];
-}
-function cycleSlot(which) {
-  const ids = lineupIds(),
-    mapIdx = { mate: 1, foe: format === 2 ? 2 : 1, foe2: 3 }[which],
-    cur = ids[mapIdx],
-    taken = new Set(ids);
-  taken.delete(cur);
-  let v = cur;
-  do v = (v + 1) % pets.length;
-  while (taken.has(v));
-  if (which === "mate") mate = v;
-  else if (which === "foe2") foe2 = v;
-  else foe = v;
 }
 function hpMarkup(p, i) {
   const side = (g.mode==="brawl" ? i>=2 : p.team) ? "b" : "a",
@@ -343,8 +340,17 @@ function clearLesson() {
   $("tip").hidden = false;
   for (const b of pressed.values()) b.classList.remove("targetKey");
 }
+const touchControls = matchMedia("(pointer:coarse), (max-width:960px)");
+function lessonPrompt(part) {
+  const key = controls.find(([action]) => action === part.key)[1];
+  return part.text.replace(/ [A-Z]\b/, touchControls.matches ? "" : " " + key);
+}
+touchControls.addEventListener("change", () => {
+  if (lesson && !lesson.advanceAt) $("lessonText").textContent = lessonPrompt(lessons[lesson.index]);
+});
 function teach(index) {
   clearLesson();
+  play = "classic";
   mode = "ai";
   me = 0;
   format = 1;
@@ -355,7 +361,7 @@ function teach(index) {
   $("lesson").hidden = false;
   $("lesson").classList.remove("success");
   $("lessonIndex").textContent = (index + 1) + " / " + lessons.length;
-  $("lessonText").textContent = part.text;
+  $("lessonText").textContent = lessonPrompt(part);
   $("tip").hidden = true;
   pressed.get(K[part.key]).classList.add("targetKey");
 }
@@ -385,7 +391,7 @@ function menu() {
   reset();
   paused = !net;
   if (lesson) {
-    dialog("教学暂停", '<p class="center">' + lessons[lesson.index].text + '</p>' +
+    dialog("教学暂停", '<p class="center">' + lessonPrompt(lessons[lesson.index]) + '</p>' +
       '<div class="row"><button id="leave">回大厅</button><button id="restart">重试这步</button><button id="resume" class="primary">继续</button></div>');
     $("leave").onclick = home;
     $("restart").onclick = () => teach(lesson.index);
@@ -515,18 +521,83 @@ function finish(receipt = null) {
     }
   };
 }
+// Keep focus in the draft or control reference while the lobby is dimmed.
+$("panel").addEventListener("keydown", e => {
+  if (e.key !== "Tab" || !$("panel").querySelector(".draftGrid, .manual")) return;
+  const items = [...$("panel").querySelectorAll("button:enabled, input:enabled")];
+  const first = items[0], last = items.at(-1);
+  if (e.target !== (e.shiftKey ? first : last)) return;
+  e.preventDefault();
+  (e.shiftKey ? last : first).focus();
+});
 function guide() {
-  dialog(
-    "操作说明",
-    '<p>每回合 60 秒，先赢两局获胜。时间耗尽时血量高者获胜，平血加时 15 秒，先造成血量优势的一方得分。仍平血时按已有局分结束，同分则平局。</p><div class="story"><b>A / D</b> 左右移动　<b>W</b> 跳跃　<b>K</b> 冲刺<br><b>J</b> 按住三连击　<b>L</b> 按住防御　<b>Esc</b> 菜单<br><b>U</b> 远程技　<b>I</b> 专属技　<b>O</b> 满能量必杀</div><p>横竖屏都能多指操作，按住方向可左右滑动换向，也能上滑起跳，右手同时按普攻就能打出移动跳攻。跳跃和普攻同按也可跳攻，冲刺中可接普攻，普通攻击后可接技能。绿色护盾条耗尽会破防，松开防御会逐渐恢复。打中对方或受到攻击可积累紫色能量。跳跃能躲开飞行道具。命中前一瞬点防御可精准格挡。被击飞后下落时点冲刺可以受身。持续连击伤害递减。</p><p>人机的练习档可无限时试招，必杀会自动充能。暂停菜单可重置站位或切换陪练防御。</p><p>好友房间由房主选地图，随机匹配沿用先入队玩家的地图。联机时打开菜单不会暂停。</p>',
+  const details = {
+    left: "向左移动", right: "向右移动", jump: "跃过飞弹", dash: "快速接近或后撤",
+    hit: "按住打出三连击", guard: "按住抵挡攻击", one: "发射飞弹",
+    two: "角色独有招式", super: "紫条满时释放", pause: "调整或退出对战",
+  };
+  const actions = [...controls];
+  actions.splice(4, 0, ["pause", "Esc", "菜单"]);
+  const cards = actions.map(([action,key,name]) =>
+    '<div><kbd>' + key + '</kbd>' + svg(action) + '<b>' + name + '</b><span>' +
+    details[action] + '</span></div>'
+  ).join("");
+  dialog("操作说明",
+    '<div class="manual"><div class="row manualTabs" role="group" aria-label="查看操作方式">' +
+    '<button>键盘</button><button>触控</button><button>规则与技巧</button></div>' +
+    '<div class="manualActions">' + cards + '</div>' +
+    '<p class="manualHint"></p><div class="manualGuide">' +
+    '<p><b>经典对战</b>每回合 60 秒，先胜两局获胜。时间到时血量高者赢；平血加时 15 秒，先取得血量优势者赢。仍平血则按局分结算，局分相同为平局。</p>' +
+    '<p><b>连招</b>跳跃时普攻，或冲刺接普攻，再衔接技能。持续连击伤害递减。命中或受击都能积攒紫色能量。</p>' +
+    '<p><b>防守</b>绿色护盾耗尽会破防，松开防御可恢复。命中前一瞬点防御可精准格挡，被击飞后下落时点冲刺可受身。</p>' +
+    '<p><b>练习</b>自由练习不限时，必杀自动充能。在菜单中可以重置站位或切换陪练防御。</p>' +
+    '<p><b>联机</b>好友房由房主选场地，随机匹配沿用先入队玩家的场地。打开菜单不会暂停联机对战。</p></div>' +
+    '<div class="row"><button id="manualEdit">按键设置</button>' +
+    '<button id="manualStart" class="primary">新手教学' + svg("right") + '</button></div></div>',
+    () => { hide(); $("guide").focus({preventScroll:true}); }
   );
+  const panel = $("panel").querySelector(".manual");
+  const tabs = [...panel.querySelectorAll(".manualTabs button")];
+  function show(index) {
+    tabs.forEach((b,i) => {
+      b.classList.toggle("pick", i === index);
+      b.setAttribute("aria-pressed", i === index);
+    });
+    $("manualEdit").textContent = ["键盘改键", "屏幕布局", "按键设置"][index];
+    panel.classList.toggle("manualTouch", index === 1);
+    panel.querySelector(".manualActions").hidden = index === 2;
+    panel.querySelector(".manualGuide").hidden = index !== 2;
+    panel.querySelector(".manualHint").hidden = index === 2;
+    panel.querySelector(".manualHint").textContent = index === 0
+      ? "也可用 ← / → 移动，↑ 或空格跳跃。在按键设置中可以改键。"
+      : "左手按住方向键，左右滑动换向、上滑起跳。右手同时按普攻，就能打出跳攻。";
+  }
+  tabs.forEach((button,i) => {
+    button.onclick = () => show(i);
+    button.onkeydown = e => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      const next = (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      show(next);
+      tabs[next].focus();
+    };
+  });
+  const initial = touchControls.matches ? 1 : 0;
+  show(initial);
+  tabs[initial].focus({preventScroll:true});
+  $("manualEdit").onclick = () => {
+    hide();
+    openPadEditor("home");
+    if (tabs[0].classList.contains("pick")) bindings.show(true);
+  };
+  $("manualStart").onclick = () => teach(0);
 }
 const specials = [
-  "按住防御和专属蓄力，松开专属重击",
+  "防御＋专属蓄力，松开专属重击",
   "跑跳更高，精准格挡时间更长",
   "重击击飞，攻击额外削盾",
   "快速突进，连续攻击三次",
-  "连击中可提前衔接技能、额外回能",
+  "连击可提前接技能，额外回能",
   "命中后减缓对手移动",
   "向后冲刺后迅速普攻可追加伤害",
   "穿云双掌，破防时额外伤害",
@@ -539,12 +610,9 @@ function skillList(i) {
   const p = pets[i];
   return (
     '<span class="moveList">' +
-    [4, 5, 6]
-      .map(
-        (v, j) =>
-          "<span><kbd>" + ["U", "I", "O"][j] + "</kbd>" + p[v] + "</span>",
-      )
-      .join("") +
+    controls.slice(-3).map(([action,key,label], i) =>
+      '<span title="' + label + '"><kbd>' + key + '</kbd>' + svg(action) + p[4+i] + '</span>'
+    ).join("") +
     '</span><span class="desc">' +
     specials[i] +
     "</span>"
@@ -624,9 +692,7 @@ function applyPadOffsets(cfg, useCache = true) {
 function openPadEditor(from) {
   if (editing) return;
   if (from === "home") {
-    mode = "ai";
-    format = 1;
-    level = 3;
+    // 编辑器只借用练习画面，不改下一场的人数、模式或电脑难度。
     me = 0;
     ai = {};
     g = training([hero, foe === hero ? (hero + 1) % pets.length : foe], map);
@@ -634,32 +700,47 @@ function openPadEditor(from) {
     paused = true;
   } else paused = true;
   editing = { from, draft: JSON.parse(JSON.stringify(layout.get())) };
+  bindings.start(keyboard);
   if (!editing.draft.keys) editing.draft.keys = {};
   document.body.classList.add("pad-editing");
   $("editBar").hidden = false;
   measurePadBase();
   applyPadOffsets(editing.draft);
+  $("editKeys").focus({ preventScroll:true });
 }
 function closePadEditor(save) {
   if (!editing) return;
   const { from, draft } = editing;
-  editDrag = null;
+  reset();
+  bindings.show(false);
   editing = null;
   document.body.classList.remove("pad-editing");
   $("editBar").hidden = true;
-  if (save) layout.set(draft);
+  let message = "已取消按键调整";
+  if (save) {
+    layout.set(draft);
+    keyboard = bindings.keys;
+    codes = codesFor(keyboard);
+    message = saveKeys(keyboard) ? "按键设置已保存" : "存储不可用，改键仅在本次打开时生效";
+  }
+  syncKeys(keyboard);
   if (from === "home") {
     home();
-    toast(save ? "按键布局已保存" : "已取消按键调整");
+    $("padBtn").focus({ preventScroll:true });
   } else {
     applyLayout();
     menu();
-    if (save) toast("按键布局已保存");
+    $("resume").focus({ preventScroll:true });
   }
+  toast(message);
+}
+function capturePad(e, button, anchor) {
+  button.setPointerCapture(e.pointerId);
+  captures.set(e.pointerId, { button, anchor });
 }
 function startPadDrag(e, b, name) {
-  if (!editing) return;
-  b.setPointerCapture(e.pointerId);
+  if (!editing || editDrag) return;
+  capturePad(e, b);
   const k = editing.draft.keys[name] || { x: 0, y: 0, s: 1 };
   editDrag = {
     id: e.pointerId,
@@ -674,7 +755,8 @@ function startPadResize(e, b, name) {
   if (!editing) return;
   e.preventDefault();
   e.stopPropagation();
-  b.setPointerCapture(e.pointerId);
+  if (editDrag || e.button !== 0) return;
+  capturePad(e, b);
   const k = editing.draft.keys[name] || { x: 0, y: 0, s: 1 };
   const r = b.getBoundingClientRect(),
     cx = r.left + r.width / 2,
@@ -692,29 +774,33 @@ function startPadResize(e, b, name) {
 let padFrame = 0;
 function movePad(e) {
   if (!editing || !editDrag || e.pointerId !== editDrag.id) return;
-  const { clientX, clientY, pointerId } = e;
-  // rAF 节流：一帧最多更新一次，避免高频 pointermove 触发大量同步布局造成卡顿。
-  if (padFrame) return;
-  padFrame = requestAnimationFrame(() => {
-    padFrame = 0;
-    if (!editing || !editDrag || editDrag.id !== pointerId) return;
-    const d = editDrag,
-      name = d.name,
-      unit = editBase[name]?.unit || 60,
-      k = { ...d.start };
-    if (d.type === "move") {
-      k.x = Math.max(-4, Math.min(4, d.start.x + (clientX - d.sx) / unit));
-      k.y = Math.max(-4, Math.min(4, d.start.y + (clientY - d.sy) / unit));
-    } else {
-      const dist = Math.hypot(clientX - d.cx, clientY - d.cy);
-      k.s = Math.max(0.55, Math.min(1.8, d.start.s * (dist / d.d0)));
-    }
-    editing.draft.keys[name] = k;
-    applyPadOffsets(editing.draft);
-  });
+  // 合并帧间事件，保留最新位置。快速拖放在 pointerup 时结算最后一帧。
+  editDrag.x = e.clientX;
+  editDrag.y = e.clientY;
+  if (!padFrame) padFrame = requestAnimationFrame(flushPad);
+}
+function flushPad() {
+  padFrame = 0;
+  if (!editing || !editDrag) return;
+  const d = editDrag, unit = editBase[d.name]?.unit || 60, k = { ...d.start };
+  if (d.type === "move") {
+    k.x = Math.max(-4, Math.min(4, d.start.x + (d.x - d.sx) / unit));
+    k.y = Math.max(-4, Math.min(4, d.start.y + (d.y - d.sy) / unit));
+  } else {
+    const dist = Math.hypot(d.x - d.cx, d.y - d.cy);
+    k.s = Math.max(0.55, Math.min(1.8, d.start.s * (dist / d.d0)));
+  }
+  editing.draft.keys[d.name] = k;
+  applyPadOffsets(editing.draft);
 }
 function endPad(e) {
-  if (editDrag && e.pointerId === editDrag.id) editDrag = null;
+  if (!editDrag || (e && e.pointerId !== editDrag.id)) return;
+  if (padFrame) {
+    cancelAnimationFrame(padFrame);
+    if (e?.type === "pointerup") flushPad();
+    padFrame = 0;
+  }
+  editDrag = null;
 }
 async function refreshAccount() {
   account = await cloudApp.session().catch(() => null);
@@ -1106,6 +1192,71 @@ function openPlayMenu(adventure=false) {
   $("playFriend").onclick = () => { if(play==="brawl")format=2;select("friend") };
   $("playSolo").onclick = () => { mode = "ai"; format = 1; level = 2; select("ai"); };
 }
+// Keep all the other seats fixed when a player switches fighters. Picking an
+// occupied seat swaps the pair, so rerolling the rest of a lineup is never needed.
+function setFighter(slot, id) {
+  const ids = lineupIds();
+  const other = ids.indexOf(id);
+  if (other >= 0) ids[other] = ids[slot];
+  ids[slot] = id;
+  if (format === 1) [hero, foe] = ids;
+  else [hero, mate, foe, foe2] = ids;
+}
+
+function fighterGrid(selected, seats = []) {
+  return '<div class="roster draftGrid" role="group" aria-label="选择角色">' +
+    pets.map(([name], id) => {
+      const seat = seats[id];
+      return '<button data-pet="' + id + '" aria-pressed="' + (id === selected) +
+        '" class="' + (id === selected ? "pick" : "") + '">' +
+        '<img alt="" src="' + w.portraits[id] + '"><span>' + name + '</span>' +
+        (seat ? '<small>' + seat + '</small>' : "") + '</button>';
+    }).join("") + '</div>';
+}
+
+function fighterSpotlight(id) {
+  const [name, animal, style, accent] = pets[id];
+  const moves = controls.slice(-3).map(([action, key, label], i) =>
+    '<span><kbd>' + key + '</kbd>' + svg(action) + label + '<b>' + pets[id][4+i] + '</b></span>'
+  ).join("");
+  return '<div class="spotlight" style="--accent:' + accent + '">' +
+    '<img alt="" src="' + w.portraits[id] + '"><div><strong>' + name +
+    '</strong><small>' + animal + ' · ' + style + '</small></div>' +
+    '<div class="draftMoves">' + moves + '</div><p>' + specials[id] + '</p></div>';
+}
+
+// Direction keys follow the visible grid, including after a rotation.
+function wireGrid(grid, pick) {
+  const buttons = [...grid.querySelectorAll("button")];
+  buttons.forEach((button, i) => {
+    button.onclick = () => pick(i);
+    button.onkeydown = e => {
+      const cols = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+      const next = {ArrowLeft:i-1, ArrowRight:i+1, ArrowUp:i-cols,
+        ArrowDown:i+cols, Home:0, End:buttons.length-1}[e.key];
+      if (next == null) return;
+      e.preventDefault();
+      buttons[next]?.focus();
+    };
+  });
+}
+
+const hazardLabels = {
+  ice:"局部冰面", boost:"周期加速", lava:"熔岩", wind:"阵风", bounce:"弹跳",
+  lowgrav:"低重力", updraft:"风场", buff:"增益", finale:"聚光",
+};
+function stageLabel(i) {
+  const hint = hazardOn && play !== "classic" && hazardLabels[hazardOf(i)];
+  return '<strong>' + stages[i] + '</strong>' + (hint ? '<small>' + hint + '</small>' : "");
+}
+
+function setStage(button, i) {
+  button.dataset.map = i;
+  // Apply asset locations as DOM properties, never as interpolated markup.
+  button.style.backgroundImage = 'linear-gradient(0deg,#091435ed,transparent 75%),url(' + JSON.stringify(scenery[i]) + ')';
+  button.innerHTML = stageLabel(i);
+}
+
 function select(kind, code = "") {
   mode = kind;
   if(play==="brawl")format=2;
@@ -1120,61 +1271,33 @@ function select(kind, code = "") {
     random: "快速对战",
     rank: "排位赛",
   };
-  const buttons = (label, names, value, key) =>
-    '<div class="row"><label>' +
-    label +
-    "</label>" +
-    names
-      .map(
-        (s, i) =>
-          "<button data-" +
-          key +
-          '="' +
-          i +
-          '" class="' +
-          (value === i ? "pick" : "") +
-          '">' +
-          s +
-          "</button>",
-      )
-      .join("") +
-    "</div>";
-  const formatRow =
-    '<div class="row"><label>赛制</label>' +
-    [1, 2]
-      .map(
-        (v) =>
-          '<button data-format="' +
-          v +
-          '" class="' +
-          (format === v ? "pick" : "") +
-          '">' +
-          v +
-          "v" +
-          v +
-          "</button>",
-      )
-      .join("") +
-    "</div>";
-  const aiLevels = format === 1 && play==="classic" ? ["简单", "普通", "困难", "练习"] : ["简单", "普通", "困难"];
-  const seats = play === "brawl" ? ["对手一", "对手二", "对手三"] : ["队友", "对手", "对手二"];
-  const aiExtra =
-    format === 1
-      ? buttons("难度", aiLevels, level, "level") +
-        '<div class="row"><label>对手</label><button id="foe">‹　' +
-        pets[ids[1]][0] +
-        '　›</button><button id="begin" class="primary">' +
-        (level === 3 ? "开始练习" : "开始对战") +
-        "</button></div>"
-      : buttons("难度", aiLevels, level, "level") +
-        '<div class="row"><label>' + seats[0] + '</label><button id="mate">‹　' +
-        pets[ids[1]][0] +
-        '　›</button><label>' + seats[1] + '</label><button id="foe">‹　' +
-        pets[ids[2]][0] +
-        '　›</button></div>' +
-        '<div class="row"><label>' + seats[2] + '</label><button id="foe2">‹　' +
-        pets[ids[3]][0] +
-        '　›</button><button id="begin" class="primary">开始对战</button></div>';
+  const homeButton = play === "classic" ? document.querySelector('[data-mode="' + kind + '"]')
+    : $(play === "boss" ? "adventure" : "playMode");
+  const modeName = play === "boss" ? "双人合作 · 白虎首领" : modes.find(m => m.id === play)?.name;
+  const options = (key, choices, current) => choices.map(([value, name]) =>
+    '<button data-' + key + '="' + value + '" class="' +
+    (value === current ? "pick" : "") + '" aria-pressed="' + (value === current) + '">' +
+    name + '</button>').join("");
+  const formatRow = play === "boss" || play === "brawl"
+    ? '<strong>' + (play === "brawl" ? "四人乱斗 · 各自为战" : modeName) + '</strong>'
+    : '<div role="group" aria-label="赛制">' + options("format", [[1,"1v1"],[2,"2v2"]], format) + '</div>';
+  const aiLevels = [[0,"简单"],[1,"普通"],[2,"困难"]];
+  if (format === 1 && play === "classic") aiLevels.push([3,"练习"]);
+  const seats = format === 1 ? [["foe", "对手"]] : [
+    ["mate", play === "brawl" ? "对手一" : "队友"],
+    ["foe", play === "brawl" ? "对手二" : "对手"],
+    ["foe2", play === "brawl" ? "对手三" : "对手二"],
+  ];
+  const aiExtra = kind !== "ai" ? "" :
+    '<div class="row draftLevels"><label>难度</label>' + options("level", aiLevels, level) +
+    '</div><div class="row draftSeats">' +
+    seats.map(([key, role], i) => {
+      const id = ids[i+1];
+      return '<div><label for="' + key + '">' + role + '</label><button id="' + key +
+        '" aria-label="更换' + role + '，当前' + pets[id][0] + '"><img alt="" src="' +
+        w.portraits[id] + '">' + pets[id][0] + svg("swap") + '</button></div>';
+    }).join("") + '</div><button id="begin" class="primary action">' +
+    (level === 3 ? "开始练习" : "开始对战") + svg("right") + '</button>';
   const extras =
     kind === "ai"
       ? aiExtra
@@ -1185,88 +1308,97 @@ function select(kind, code = "") {
             : format === 2
               ? "2–4 人都能玩。进房后可换队，房主确认开局，空位由电脑补齐。"
               : "可直接创建（随机房号），或填 6 位数字自设房号；把链接或房号发给好友加入。") +
-          '</p><div class="row"><button id="create" class="primary">创建房间</button><input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="六位房间号"><button id="join">加入房间</button></div>'
+          '</p><div class="row"><button id="create" class="primary">创建房间</button><input id="code" aria-label="六位房间号" type="text" inputmode="numeric" maxlength="6" placeholder="六位房间号"><button id="join">加入房间</button></div>'
         : kind === "rank"
           ? (account
               ? ""
               : '<p class="idTip">排位赛需要绑定手机号或邮箱账号，1v1 与 2v2 共用积分；游客身份仍可玩普通匹配。</p>') +
             '<button class="primary action" id="begin">开始匹配</button>'
           : '<button class="primary action" id="begin">开始匹配</button>';
-  dialog(
-    labels[kind],
-    (play==="boss" ? "<p>双人合作 · 白虎首领</p>" : play==="brawl" ? "<p>四人乱斗 · 各自为战</p>" : formatRow) +
-      '<div class="roster">' +
-      pets
-        .map(
-          (p, i) =>
-            '<button data-pet="' +
-            i +
-            '" class="' +
-            (hero === i ? "pick" : "") +
-            '"><img src="' +
-            w.portraits[i] +
-            '">' +
-            p[0] +
-            "</button>",
-        )
-        .join("") +
-      '</div><div class="story">' +
-      skills(hero) +
-      "</div>" +
-      '<div class="stageLine"><label>场地</label><button id="previousMap" aria-label="上一场地">‹</button><button id="stageName" data-map="' + map + '">' +
-      stages[map] + '　' + (map+1) + ' / ' + stages.length +
-      '</button><button id="nextMap" aria-label="下一场地">›</button></div>' +
-      extras,
+  const title = labels[kind] + (play !== "classic" && play !== "boss" && play !== "brawl" ?
+    '<small> · ' + modeName + '</small>' : "");
+  dialog(title,
+    '<div class="draftFormat">' + formatRow + '</div><div class="matchDraft">' +
+    '<div class="draftTeam">' + fighterSpotlight(hero) + fighterGrid(hero) + '</div>' +
+    '<div class="draftRules"><div class="stageLine">' +
+    '<button id="previousMap" aria-label="上一场地">‹</button>' +
+    '<button id="stageName" title="选择场地"></button>' +
+    '<button id="nextMap" aria-label="下一场地">›</button></div>' +
+    extras + '</div></div>',
+    () => { hide(); homeButton?.focus({preventScroll:true}); }
   );
-  const render = () => select(kind, $("code")?.value);
-  document.querySelectorAll("[data-format]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        format = +b.dataset.format;
-        if (format === 2 && level === 3) level = 1;
-        render();
-      }),
-  );
-  document.querySelectorAll("[data-pet]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        hero = +b.dataset.pet;
-        if (format === 1 && hero === foe) foe = (foe + 1) % pets.length;
-        render();
-      }),
-  );
+  function render(selector, typed = $("code")?.value, scroll = $("panel").scrollTop) {
+    select(kind, typed);
+    $("panel").scrollTop = scroll;
+    $("panel").querySelector(selector).focus({preventScroll:true});
+  }
+  $("panel").querySelector("[data-pet].pick").focus({preventScroll:true});
+  for (const b of document.querySelectorAll("[data-format]")) {
+    b.onclick = () => {
+      format = +b.dataset.format;
+      render("[data-format].pick");
+    };
+  }
+  wireGrid($("panel").querySelector(".draftGrid"), i => {
+    if (kind === "ai") setFighter(0, i);
+    else {
+      if (i === foe) foe = hero;
+      hero = i;
+    }
+    render("[data-pet].pick");
+  });
+
+  // A picker is a child of this draft. Escape, close and confirm all return
+  // to the same seat / stage, without losing a manually entered room code.
+  function choose(title, content, selector, pick) {
+    const typed = $("code")?.value;
+    const scroll = $("panel").scrollTop;
+    const back = () => render(selector, typed, scroll);
+    dialog(title, content, back);
+    const grid = $("panel").querySelector(".draftGrid");
+    wireGrid(grid, i => { pick(i); back(); });
+    grid.querySelector(".pick").focus();
+  }
+
   const cycleMap = n => {
-    map = (map + stages.length + n) % stages.length;
+    map = (map + n + stages.length) % stages.length;
     const button = $("stageName");
-    button.textContent = stages[map] + (hazardOn && play!=="classic" && hazardOf(map)?" · "+["","","","局部冰面","周期加速","熔岩","阵风","弹跳","低重力","风场","增益","聚光"][map]:"") + "　" + (map+1) + " / " + stages.length;
-    button.dataset.map = map;
-    button.style.backgroundImage = "linear-gradient(90deg,#142249aa,#14224944),url("+scenery[map]+")";
+    setStage(button, map);
+    button.insertAdjacentHTML("beforeend", '<span>' + svg("grid") + '选场地　' + (map+1) + ' / ' + stages.length + '</span>');
   };
   cycleMap(0);
   $("previousMap").onclick = () => cycleMap(-1);
-  $("nextMap").onclick = $("stageName").onclick = () => cycleMap(1);
-  document.querySelectorAll("[data-level]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        level = +b.dataset.level;
-        render();
-      }),
-  );
+  $("nextMap").onclick = () => cycleMap(1);
+  $("stageName").onkeydown = e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    cycleMap(e.key === "ArrowLeft" ? -1 : 1);
+  };
+  $("stageName").onclick = () => {
+    const tiles = stages.map((_, i) =>
+      '<button aria-pressed="' + (i === map) + '" class="' + (i === map ? "pick" : "") + '"></button>'
+    ).join("");
+    choose("选择场地", '<div class="draftGrid stageGrid">' + tiles + '</div>',
+      "#stageName", i => { map = i; });
+    $("panel").querySelectorAll(".stageGrid button").forEach(setStage);
+  };
   if (kind === "ai") {
-    if ($("mate"))
-      $("mate").onclick = () => {
-        cycleSlot("mate");
-        render();
+    for (const b of document.querySelectorAll("[data-level]")) {
+      b.onclick = () => {
+        level = +b.dataset.level;
+        render("[data-level].pick");
       };
-    $("foe").onclick = () => {
-      cycleSlot("foe");
-      render();
-    };
-    if ($("foe2"))
-      $("foe2").onclick = () => {
-        cycleSlot("foe2");
-        render();
+    }
+    seats.forEach(([key, role], i) => {
+      $(key).onclick = () => {
+        const taken = [];
+        taken[hero] = "你";
+        seats.forEach(([, otherRole], j) => { taken[ids[j+1]] = otherRole; });
+        choose("选择" + role, fighterGrid(ids[i+1], taken) +
+          '<p class="swapHint">选择已上场的角色可互换位置</p>',
+          "#" + key, id => setFighter(i+1, id));
       };
+    });
     $("begin").onclick = () => {
       pendingSettle = null;
       cpu();
@@ -1781,21 +1913,22 @@ for (let list of [controls.slice(0, 4), controls.slice(4)]) {
       "</span>" +
       '<i class="pad-handle" aria-hidden="true"></i>';
     b.setAttribute("aria-label", label);
+    b.setAttribute("aria-keyshortcuts", key);
     pressed.set(K[name], b);
-    const anchors = new Map();
     b.querySelector(".pad-handle").addEventListener("pointerdown", (e) => {
       if (!editing) return;
       startPadResize(e, b, name);
     });
     b.onpointerdown = (e) => {
       e.preventDefault();
+      if (e.button !== 0) return;
       if (editing) {
         startPadDrag(e, b, name);
         return;
       }
-      b.setPointerCapture(e.pointerId);
-      if (name === "left" || name === "right")
-        anchors.set(e.pointerId, { y: e.clientY, d: K[name] });
+      if (!active || paused || done || !$("shade").hidden) return;
+      const dir = name === "left" || name === "right";
+      capturePad(e, b, dir ? { y: e.clientY, d: K[name] } : null);
       inputs.set(e.pointerId, K[name]);
       updateKeys();
     };
@@ -1806,7 +1939,7 @@ for (let list of [controls.slice(0, 4), controls.slice(4)]) {
       }
       if (!inputs.has(e.pointerId)) return;
       const current = inputs.get(e.pointerId);
-      const origin = anchors.get(e.pointerId);
+      const origin = captures.get(e.pointerId)?.anchor;
       if (origin) {
         const next = slide(
           origin,
@@ -1845,18 +1978,6 @@ for (let list of [controls.slice(0, 4), controls.slice(4)]) {
         }
       }
     };
-    b.onpointerup =
-      b.onpointercancel =
-      b.onlostpointercapture =
-        (e) => {
-          if (editing) {
-            endPad(e);
-            return;
-          }
-          anchors.delete(e.pointerId);
-          inputs.delete(e.pointerId);
-          updateKeys();
-        };
     b.oncontextmenu = (e) => e.preventDefault();
   }
 }
@@ -1880,19 +2001,31 @@ document.addEventListener(
 // 微信 WebView 里抬起事件可能在元素外丢失，导致虚拟按键粘住持续触发。
 // 用 window 捕获阶段兜底清除对应指针，并对窗口尺寸/焦点变化清空全部输入。
 function clearPointer(e) {
+  if (!captures.delete(e.pointerId)) return;
+  endPad(e);
   if (inputs.delete(e.pointerId)) updateKeys();
 }
 addEventListener("pointerup", clearPointer, true);
 addEventListener("pointercancel", clearPointer, true);
 addEventListener("lostpointercapture", clearPointer, true);
-let viewportW = innerWidth;
+let viewportW = innerWidth, portrait = innerWidth <= innerHeight;
 addEventListener("resize", () => {
-  if (viewportW !== innerWidth) reset();
+  if (viewportW !== innerWidth || portrait !== (innerWidth <= innerHeight)) reset();
   viewportW = innerWidth;
-  if (active) applyLayout();
+  portrait = innerWidth <= innerHeight;
+  if (editing) {
+    layoutPads($("controls"), editing.draft, $("pause"));
+    measurePadBase();
+    applyPadOffsets(editing.draft);
+  } else if (active) applyLayout();
 });
 addEventListener("pagehide", reset);
 addEventListener("keydown", (e) => {
+  if (editing && bindings.handle(e)) {
+    if ($("keyEditor").hidden) syncKeys(bindings.keys);
+    e.preventDefault();
+    return;
+  }
   if (e.code === "Escape" && !e.repeat) {
     if (editing) closePadEditor(false);
     else if (preview) closeGallery();
@@ -1905,11 +2038,11 @@ addEventListener("keydown", (e) => {
     paused ||
     done ||
     !$("shade").hidden ||
-    !codes[e.code] ||
-    e.repeat
+    !codes[e.code] || e.altKey || e.ctrlKey || e.metaKey || e.isComposing
   )
     return;
   e.preventDefault();
+  if (e.repeat) return;
   inputs.set(e.code, codes[e.code]);
   updateKeys();
 });
@@ -1953,6 +2086,7 @@ $("training").onclick = () => {
   dialog("训练基地", '<div class="row"><button id="tutorial">新手教学</button><button class="primary" id="drills">自由练习</button></div>');
   $("tutorial").onclick = () => teach(0);
   $("drills").onclick = () => {
+    play = "classic";
     format = 1;
     level = 3;
     select("ai");
@@ -1960,10 +2094,18 @@ $("training").onclick = () => {
 };
 $("skipLesson").onclick = home;
 $("padBtn").onclick = () => openPadEditor("home");
+$("editKeys").onclick = () => {
+  if (!editing) return;
+  reset();
+  const show = $("keyEditor").hidden;
+  bindings.show(show);
+  if (!show) syncKeys(bindings.keys);
+};
 $("adventure").onclick=()=>openPlayMenu(true);
 $("playMode").onclick = () => openPlayMenu();
 $("editReset").onclick = () => {
   if (!editing) return;
+  if (!$("keyEditor").hidden) return bindings.restore();
   editing.draft = layout.normalize(null);
   applyPadOffsets(editing.draft);
   toast("已恢复默认布局，点击保存生效");
@@ -2120,6 +2262,7 @@ for (const [i, p] of pets.entries()) {
 $("galleryClose").onclick = closeGallery;
 $("tryout").onclick = () => {
   closeGallery();
+  play = "classic";
   mode = "ai";
   format = 1;
   level = 3;

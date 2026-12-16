@@ -53,7 +53,8 @@
  </div>
  <div id="controls"></div>
  <button id="pause" aria-label="对局菜单" data-icon="pause"></button>
- <div id="editBar" hidden><span>按住按键拖动位置，拖右下角圆点缩放</span><div><button id="editReset" type="button">恢复默认</button><button id="editCancel" type="button">取消</button><button id="editSave" type="button" class="primary">保存</button></div></div>
+ <section id="keyEditor" aria-label="键盘改键" hidden></section>
+ <div id="editBar" hidden><span>拖动按键调位置，拖右下角圆点缩放</span><div><button id="editKeys" type="button" aria-controls="keyEditor" aria-expanded="false">键盘改键</button><button id="editReset" type="button">恢复默认</button><button id="editCancel" type="button">取消</button><button id="editSave" type="button" class="primary">保存</button></div></div>
 </section>
 <div id="versus" aria-live="polite" hidden></div>
 <div id="shade" hidden><article id="panel"></article></div>

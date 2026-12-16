@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   pixelRatio,
   nextQuality,
+  qualityGovernor,
   shadowsEnabled,
   MIN_QUALITY,
   MIN_RATIO,
@@ -43,4 +44,64 @@ test("阴影只在宽屏且未降档到 1 及以下时开启", () => {
   assert.equal(shadowsEnabled(1280, 1), false);
   assert.equal(shadowsEnabled(1280, 0.8), false);
   assert.equal(shadowsEnabled(760, 1.5), false);
+});
+
+const feed = (q, count, hz = 30, phase = "fight", suspended = false) => {
+  let result;
+  for (let i = 0; i < count; i++) result = q.sample(1 / hz, phase, suspended);
+  return result;
+};
+
+test("真实档位：横屏先关阴影、再降像素，窄屏首个窗口即可省像素", () => {
+  const q = qualityGovernor();
+  assert.equal(q.resize(844), 1.2);
+  assert.equal(feed(q, Q_WINDOW), 1);
+  assert.equal(feed(q, Q_WINDOW), 0.8);
+  assert.equal(feed(q, 2 * Q_WINDOW), MIN_QUALITY);
+  assert.equal(q.sample(1 / 60, null), 1.2, "离开战斗恢复图鉴和首页");
+  assert.equal(q.resize(390), 1);
+  assert.equal(feed(q, Q_WINDOW), 0.8);
+  assert.equal(q.resize(844), 0.8, "旋屏不抹掉已测到的实际压力");
+});
+
+test("孤立长帧、暂停或切回前后台、结算限帧与旋屏不污染采样", () => {
+  const q = qualityGovernor();
+  q.resize(844);
+  for (const pause of [
+    () => q.sample(1 / 30, "fight", true),
+    () => q.sample(0.25, "fight"),
+    () => feed(q, Q_WINDOW, 30, "end"),
+    () => q.resize(844),
+  ]) {
+    assert.equal(feed(q, Q_WINDOW - 1), 1.2);
+    assert.equal(pause(), 1.2);
+  }
+  assert.equal(feed(q, SLOW_BUDGET), 1.2);
+  assert.equal(feed(q, Q_WINDOW - SLOW_BUDGET, 60), 1.2);
+});
+
+test("持续稳定才逐档恢复，120Hz 不提前试探；回退后延长试探间隔", () => {
+  const q = qualityGovernor();
+  q.resize(844);
+  assert.equal(feed(q, 2 * Q_WINDOW), 0.8);
+  assert.equal(feed(q, 4 * Q_WINDOW, 40), 0.8, "只有 40 fps 不升档");
+  assert.equal(feed(q, 5 * Q_WINDOW, 120), 0.8);
+  assert.equal(feed(q, Q_WINDOW, 120), 1);
+  assert.equal(feed(q, Q_WINDOW), 0.8, "试升失败");
+  assert.equal(feed(q, 5 * Q_WINDOW, 60), 0.8);
+  assert.equal(feed(q, Q_WINDOW, 60), 1);
+  assert.equal(feed(q, 3 * Q_WINDOW, 60), 1.2);
+  assert.equal(feed(q, 8 * Q_WINDOW, 60), 1.2);
+});
+
+test("升档需要连续的稳定窗口，窄屏恢复不引入隐形阴影档", () => {
+  const q = qualityGovernor();
+  q.resize(390);
+  assert.equal(feed(q, Q_WINDOW), 0.8);
+  assert.equal(feed(q, 2 * Q_WINDOW, 60), 0.8);
+  feed(q, 6, 30);
+  assert.equal(feed(q, Q_WINDOW - 6, 60), 0.8);
+  assert.equal(feed(q, 2 * Q_WINDOW, 60), 0.8);
+  assert.equal(feed(q, 4 * Q_WINDOW, 60), 1);
+  assert.equal(feed(q, Q_WINDOW), 0.8);
 });

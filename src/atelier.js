@@ -64,7 +64,21 @@ export function material(id){
      .replace("texture2D( bumpMap, vBumpMapUv ).x", "mix(texture2D(bumpMap,vBumpMapUv).x,texture2D(bumpMap,seam.xy).x,seam.z)")
      .replace("texture2D( bumpMap, vBumpMapUv + dSTdx ).x", "mix(texture2D(bumpMap,vBumpMapUv+dSTdx).x,texture2D(bumpMap,seam.xy+sideDx).x,seam.z)")
      .replace("texture2D( bumpMap, vBumpMapUv + dSTdy ).x", "mix(texture2D(bumpMap,vBumpMapUv+dSTdy).x,texture2D(bumpMap,seam.xy+sideDy).x,seam.z)");
-   shader.vertexShader="attribute vec3 profileUv; varying vec3 seam;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nseam=profileUv;");
+   shader.vertexShader="attribute vec3 profileUv; varying vec3 seam;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nseam=profileUv;"+`
+      // The two projected islands are landmarks on the same solid surface.
+      // Follow each bone's local side axis, not the camera's global heading.
+      vec3 localX=vec3(1.,0.,0.);
+      #ifdef USE_SKINNING
+        localX=mat3(skinMatrix)*localX;
+      #endif
+      float edge=normalize(mat3(modelViewMatrix)*localX).z;
+      float sideView=smoothstep(.035,.965,edge*edge);
+      float authored=profileUv.z;
+      if(authored>.001 && authored<.999){
+        float sideOdds=authored*sideView;
+        seam.z=sideOdds/max(1e-5,sideOdds+(1.-authored)*(1.-sideView));
+      }
+   `);
    shader.fragmentShader="varying vec3 seam;\n"+shader.fragmentShader
      .replace("#include <bumpmap_pars_fragment>",reliefShader)
      .replace("#include <map_fragment>","#ifdef USE_MAP\n diffuseColor*=mix(texture2D(map,vMapUv),texture2D(map,seam.xy),seam.z);\n#endif")
