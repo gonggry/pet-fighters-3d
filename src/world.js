@@ -1,9 +1,7 @@
 import { cameraRig } from "./director.js";
 import * as T from "three";
 import { trail, burst, sweep } from "./impact.js";
-import spring from "./art/sun.webp";
-import moon from "./art/moon.webp";
-import coast from "./art/sea.webp";
+import {scenery, palettes, architecture, retire} from "./venues.js";
 import { projectile } from "./shots.js";
 import { animal } from "./pets.js";
 import {
@@ -30,12 +28,7 @@ import {
   shadowsEnabled,
   SLOW_FRAME,
 } from "./quality.js";
-export const scenery = [spring, moon, coast];
-const palettes = [
-  ["#ae4d24", "#dc8743", "#ffce7a", "#ffaca8", "#d53a20"],
-  ["#182953", "#305475", "#4ed1cc", "#74ffef", "#254774"],
-  ["#7d3733", "#c56043", "#ffc259", "#fbd16f", "#982839"],
-];
+export {scenery};
 function canvasMap(w, h, draw) {
   const c = document.createElement("canvas");
   c.width = w;
@@ -52,7 +45,35 @@ function floorMap(id) {
     let [edge, wood, gold] = palettes[id];
     c.fillStyle = edge;
     c.fillRect(0, 0, w, h);
-    for (let j = 0; j < 20; j++) {
+    if(id>=3) {
+      const panel = id===3 ? 154 : id===7 ? 110 : 240;
+      c.fillStyle=wood;
+      c.fillRect(0,0,w,h);
+      c.strokeStyle=edge+"69";
+      c.lineWidth=4;
+      for(let y=0;y<=h+panel;y+=panel) for(let x=0;x<=w+panel;x+=panel) {
+        if(id===7) {
+          c.fillStyle=(x+y)%(panel*2)?gold+"3a":edge+"15";
+          c.fillRect(x,y,panel,panel);
+        } else if(id===3 || id===8 || id===10) {
+          c.beginPath();
+          for(let n=0;n<=6;n++){
+            const t=n*Math.PI/3;
+            c.lineTo(x*1.73+Math.cos(t)*panel*.98+(y/panel%2)*panel*.865,
+              y*1.5+Math.sin(t)*panel*.98);
+          }
+          c.strokeStyle=gold+"55"; c.stroke();
+        } else {
+          c.strokeRect(x+3,y+3,panel-6,panel-6);
+          c.fillStyle=gold+"72";
+          c.fillRect(x+20,y+14,id===4?105:40,5);
+        }
+      }
+      for(let side of [-1,1]){
+        c.fillStyle=gold+"6a";
+        c.fillRect(w/2+side*610,0,10,h);
+      }
+    } else for (let j = 0; j < 20; j++) {
       const y = j * 80;
       for (let i = -1; i < 5; i++) {
         const x = i * 512 + ((j % 3) - 1) * 176;
@@ -144,6 +165,8 @@ function arena(index) {
     24.91,
   );
   floor.receiveShadow = true;
+  architecture(base,index);
+  if(index>=3) return base;
   const fence = group(base);
   for (let i = -12; i <= 12; i++) {
     let x = i * 1.89;
@@ -234,7 +257,7 @@ export function world(canvas) {
     markers = [],
     spare = pets.map(() => []),
     actors = [null, null, null, null],
-    levels = [];
+    levels = new Map();
   const photo = new T.OrthographicCamera(-0.975, 0.975, 0.93, -1.02, 0.01, 20);
   renderer.setSize(172, 172, false);
   renderer.shadowMap.enabled = false;
@@ -448,15 +471,23 @@ export function world(canvas) {
     }
     if (map !== n) {
       if (stage) scene.remove(stage);
-      stage = levels[n] ??= arena(n);
+      stage = levels.get(n) ?? arena(n);
+      levels.delete(n);
+      levels.set(n,stage);
+      if (levels.size>2) {
+        const first = levels.keys().next().value;
+        retire(levels.get(first));
+        levels.delete(first);
+      }
       scene.add(stage);
       map = n;
       bg.style.backgroundImage = "url(" + scenery[n] + ")";
       bits.material.color.set(palettes[n][3]);
-      sky.color.set(n === 1 ? 0xbcdfff : 0xfff8ff);
-      sun.color.set(n === 1 ? 0xe4eaff : 0xffedd5);
-      rim.color.set(n === 1 ? 0x41f3ff : n === 2 ? 0xffb864 : 0xfff3bc);
+      sky.color.set([1,3,6,8,10].includes(n) ? 0xbcdfff : 0xfff8ff);
+      sun.color.set(n === 5 ? 0xffc995 : [1,3,6,8,10].includes(n) ? 0xe4eaff : 0xffedd5);
+      rim.color.set(palettes[n][3]);
     }
+    stage.userData.animate(reduced.matches ? 0 : t);
     const combat = !!g;
     const reset =
       isFight !== combat ||
@@ -826,15 +857,16 @@ export function world(canvas) {
         stream.position.z = z - 0.18;
       }
     }
+    const rising = [5,8,10].includes(n);
     for (let j = 0; j < bits.count; j++) {
       const z = ((j * 11) % 17) * 0.48 - 6;
       dummy.position.set(
         ((j * 3.73 + t * 0.495) % 17) - 8.5,
-        6 - ((j * 3.436 + t * (0.38 + (j % 5) * 0.082)) % 6),
+        (rising ? 0 : 6) + (rising ? 1 : -1) * ((j * 3.436 + t * (0.38 + (j % 5) * 0.082)) % 6),
         z,
       );
       dummy.rotation.set(t + j * 1.14, j * 2.71, t * 0.93 + j);
-      dummy.scale.set(0.049, 0.022, 0.011);
+      dummy.scale.set(n === 3 ? .025 : .049, n === 4 ? .09 : .022, .014);
       dummy.updateMatrix();
       bits.setMatrixAt(j, dummy.matrix);
     }

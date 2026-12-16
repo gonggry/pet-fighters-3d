@@ -76,3 +76,7 @@ WorkBuddy 的具体项目能否执行自定义 SQL、访问公开客户端密钥
 保留当前工作区，另取上一个验证通过的提交，用其锁文件执行 npm ci、npm run build 和 npm test。在预览环境验证，再按用户授权更新发布版本。切换到 Node 需清空 cloudEnv 并重建。保留已有档案、战绩及结算记录，核对授权与回退版本兼容性。记录项目绑定的发布目录与应用标识，避免误建新站。
 
 参考 [WorkBuddy 网站应用](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/App-Publishing/Web-App)、[CloudBase 后端说明](https://tcb.cloud.tencent.com/blog/2026/09/18/workbuddy-cloudbase-case)、[PostgreSQL 接入](https://docs.cloudbase.net/database/postgresql/connecting-to-postgresql) 和 [RPC 调用](https://docs.cloudbase.net/database/postgresql/http/rpc)。
+
+### ai10 起的场景资源
+
+Node 启动时从单页分离出按内容寻址的 WebP。网关须向同一实例透传 /assets/ 下的带查询参数 GET 与 HEAD。发布前用测试环境核对首页、资源状态码与 Content-Type，至少选两张不同场地。线上页面与单文件的字节数和哈希将不同。单文件发布不走这条路径。

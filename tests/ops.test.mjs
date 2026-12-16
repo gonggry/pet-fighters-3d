@@ -5,9 +5,10 @@ import { request } from "node:http";
 import { gunzipSync, brotliDecompressSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { WebSocket } from "ws";
-import { arena } from "../server.mjs";
+import { arena, webBundle } from "../server.mjs";
 
-const DIST = readFileSync(new URL("../dist/index.html", import.meta.url));
+const OFFLINE = readFileSync(new URL("../dist/index.html", import.meta.url));
+const {home:DIST,assets} = webBundle(OFFLINE);
 
 async function boot(t, options = {}) {
   const server = arena(options);
@@ -301,4 +302,17 @@ test("新版快速对战有开赛时钟，单挑退出判负，组队退出由�
     }
     for(const seat of seats) seat.ws.close();
   }
+});
+
+test("在线页面按需请求所有场景的原始贴图，离线页自包含",async t=>{
+ const {port}=await boot(t);
+ assert.ok(assets.size>=6);
+ assert.ok(DIST.length<OFFLINE.length/2);
+ assert(!DIST.includes("data:image/webp;base64,"));
+ for(const [path,bytes] of assets) {
+   const res=await rawRequest(port,path+"?sharecode=test");
+   assert.equal(res.headers["content-type"],"image/webp");
+   assert.deepEqual(bytes,res.body);
+   assert(OFFLINE.includes(bytes.toString("base64")));
+ }
 });

@@ -1,5 +1,5 @@
 let ctx,
-  master,
+  master, musicBus, effectsBus, composing = false,
   air,
   timer,
   idx = 0;
@@ -7,6 +7,27 @@ export let enabled = true;
 try {
   enabled = localStorage.getItem("paw.sound") !== "0";
 } catch {}
+let venue = -1, finale = false;
+export const mix = { music: 64, effects: 85 };
+try {
+  for (const k of Object.keys(mix)) {
+    const raw = localStorage.getItem("paw."+k);
+    if (raw!==null && Number.isFinite(+raw)) mix[k] = Math.min(100,Math.max(0,+raw));
+  }
+} catch {}
+export function volume(k,n) {
+  mix[k]=Math.max(0, Math.min(100,n));
+  const bus = k==="music" ? musicBus : effectsBus;
+  if(bus) bus.gain.setTargetAtTime(mix[k]/100,ctx.currentTime,.025);
+  try {localStorage.setItem("paw."+k,mix[k])} catch {}
+}
+export function musicScene(g) {
+  const next = g?.map ?? -1;
+  const intense = !!g && !g.drill && (g.round>=3 || g.clock<=600);
+  if(venue!==next || intense!==finale) {
+    idx=0;venue=next;finale=intense;
+  }
+}
 function contour(o, d, v, delay = 0) {
   const start = ctx.currentTime + delay,
     g = ctx.createGain();
@@ -14,7 +35,7 @@ function contour(o, d, v, delay = 0) {
   g.gain.exponentialRampToValueAtTime(v, start + 0.005);
   g.gain.exponentialRampToValueAtTime(0.0001, start + d);
   o.connect(g);
-  g.connect(master);
+  g.connect(composing ? musicBus : effectsBus);
   return start;
 }
 function tone(a, b, d, v = 0.08, type = "sine", delay = 0) {
@@ -47,18 +68,33 @@ const chords = [
 ];
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 function music() {
+  composing=true;
+  try { phraseStep() } finally { composing=false }
+}
+function phraseStep() {
   if (document.hidden || !enabled || ctx.state !== "running") return;
-  const i = idx++ % 128,
+  const i = idx++ % 512,
     bar = i >> 4,
     beat = i % 16,
-    ch = chords[[0, 1, 2, 3, 0, 1, 2, 2][bar]];
+    movement = bar >> 3,
+    theme = venue < 0 ? 0 : 1 + venue % 4,
+    transpose = [0,2,-2,3,-3,1,5,-1,2,4,-4,0,3][venue+1] + (finale ? 2 : 0),
+    pattern = ["01230122","03021232","12032301","03210123","30120231"][theme],
+    ch = chords[+pattern[(bar+movement)%8]].map(n=>n+transpose);
+  if (beat===0 && venue>=0) {
+    if ([1,3,8,10].includes(venue)) noise(2100,510,1.6,.025);
+    if ([4,5,6,11].includes(venue)) tone(88,37,1.2,.09,"triangle");
+    if ([0,2,7,9].includes(venue)) tone(hz(ch[2]+12),hz(ch[2]+12),1.45,.035);
+  }
+  if (finale && beat%2===0) tone(hz(ch[0]),hz(ch[1]-12),.16,.06,"triangle");
+  if (movement===2 && beat%4===0) tone(hz(ch[2]),hz(ch[2]),.78,.037,"sine");
   if ([0, 3, 6, 10, 12].includes(beat)) {
     const bass = hz(ch[0] - 12 + (beat === 6 ? 7 : 0));
     tone(bass, bass, 0.46, 0.083, "triangle");
-    if (beat !== 3) tone(128, 35, 0.21, 0.116);
+    if (beat !== 3 && venue!==-1) tone(128, 35, 0.21, 0.116);
   }
   if (beat % 4 === 2) noise(6800, 2300, 0.085, 0.058);
-  if (beat % 8 === 4) {
+  if (beat % 8 === 4 && venue!==-1) {
     noise(2800, 370, 0.152, 0.133);
     tone(216, 119, 0.095, 0.048);
   }
@@ -68,10 +104,10 @@ function music() {
   const phrase = (bar % 2 ? [2, 5, 8, 10, 15] : [0, 3, 6, 9, 12]).indexOf(beat);
   if (phrase !== -1) {
     const pitch = hz(
-      ch[(bar % 2 ? [3, 2, 1, 2, 1] : [1, 2, 3, 2, 1])[phrase]] +
-        (bar >= 4 ? 12 : 0),
+      ch[(bar % 2 ? [3, 2, 1, 2, 1] : [1, 2, 3, 2, 1])[(phrase+theme+movement)%5]] +
+        (bar % 8 >= 4 ? 12 : 0),
     );
-    tone(pitch, pitch, 0.43, 0.031, "triangle");
+    tone(pitch, pitch, 0.43, 0.031, theme===2 || theme===0 ? "sine" : "triangle");
     tone(pitch * 2, pitch * 2, 0.13, 0.016);
     tone(pitch, pitch, 0.41, 0.012, "sine", 0.25);
   }
@@ -84,6 +120,10 @@ export function unlock() {
   if (!window.AudioContext) return;
   ctx = new AudioContext();
   master = ctx.createGain();
+  musicBus=ctx.createGain(); effectsBus=ctx.createGain();
+  musicBus.gain.value=mix.music/100;
+  effectsBus.gain.value=mix.effects/100;
+  musicBus.connect(master); effectsBus.connect(master);
   master.gain.value = enabled ? 0.53 : 0;
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -13;

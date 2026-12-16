@@ -415,7 +415,9 @@ export function rig({
       (1 - 0.64 * ease((t - 2) / 11) + reaction * 0.35);
     const brace = p.parry ? sin((p.parry * pi) / 6) : 0;
     const recoil = stagger * 0.212 + brace * 0.122;
-    const hop = win * 0.134 * abs(sin(time * 5));
+    const flourish = menu || a === "idle" ? still * (.5 + .5 * sin(clock * .42)) ** 5 : 0;
+    const hop = win * [.09,.22,.062,.16,.12,.165,.135,.084][id] *
+      abs(sin(time * [3.5,6,3,5.4,5.7,4,5.2,3.8][id]));
     const prep = ult || skill ? wind : 0;
     const coil = prep * (ult ? sin(pi * clamp(t / 24)) : 0.52);
     const drive = force * (heavy ? 1.1 : 0.94);
@@ -516,7 +518,7 @@ export function rig({
         0.072 * force -
         0.042 * run -
         0.089 * chamber,
-      0.027 - 0.042 * swing,
+      0.027 - 0.042 * swing + flourish * .042 * sin(clock*.97),
     );
     head.position.x *= headingLocal;
     moveHead(
@@ -759,6 +761,12 @@ export function rig({
         }
         B.x -= (1 - hit) * follow * 0.14;
       }
+      if (flourish) {
+        const tip = id===1 || id===4 ? .19 : .09;
+        B.y += tip * flourish * sin(clock + s * 1.45);
+        B.x += flourish * (heavy ? .05 : .09) * cos(clock+s*.54);
+      }
+      if (win && id % 2 === 0) B.z += win * s * .18 * sin(clock*1.5);
       B.lerp(V(-0.104 + s * 0.329, 0.371, -s * 0.371), ko);
       B.x = B.x * headingLocal + front * s * 0.39;
       B.z += front * 0.41;

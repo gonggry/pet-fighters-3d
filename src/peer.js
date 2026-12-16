@@ -1,4 +1,4 @@
-import { match, step, pets } from "./game.js";
+import { match, step, pets, validStage } from "./game.js";
 // CloudBase coordinates pairing only. Player one runs the simulation over an ordered data channel.
 export function cloud(config, options, recv) {
   const ticket = crypto.randomUUID(),
@@ -102,7 +102,7 @@ export function cloud(config, options, recv) {
         } else if (
           m.g?.p?.length === 2 &&
           m.g.p.every((p) => petsValid(p.id)) &&
-          [0, 1, 2].includes(m.g.map)
+          validStage(m.g.map)
         )
           recv({ g: m.g, i: 1, ack: m.ack });
       } catch {

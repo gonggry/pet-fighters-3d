@@ -36,7 +36,8 @@ export const pets = [
   ["小满", "水獭", "灵巧", "#23d6dc", "潮汐弹", "游龙双击", "碧海叠浪", 1.12],
   ["凛风", "白虎", "强攻", "#aca0ff", "破风啸", "穿云掌", "天雷震岳", 0.95],
 ];
-export const stages = ["云上春庭", "月影竹林", "珊瑚海湾"];
+export const stages = ["云上春庭", "月影竹林", "珊瑚海湾", "极光雪原", "霓虹天台", "熔岩工坊", "星空列车", "糖果王国", "深海遗迹", "云端神殿", "萤火森林", "冠军竞技场"];
+export const validStage = n => Number.isInteger(n) && n >= 0 && n < stages.length;
 export const K = {
   left: 1,
   right: 2,

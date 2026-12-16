@@ -192,7 +192,8 @@ try {
   await click(tablet, "[data-mode=ai]");
   assert.equal(await tablet.locator("[data-pet]").count(), 8);
   await click(tablet, '[data-level="3"]');
-  await click(tablet, '[data-map="1"]');
+  await click(tablet, '#nextMap');
+  assert.equal(await tablet.locator("#stageName").getAttribute("data-map"),"1");
   await click(tablet, "#begin");
   await tablet.waitForFunction(
     () => document.querySelector("#timer small").textContent === "练习",

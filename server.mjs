@@ -3,7 +3,7 @@ import { createHash, randomInt, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zlib } from "node:zlib";
 import { WebSocketServer } from "ws";
-import { match, step, bot, pets } from "./src/game.js";
+import { match, step, bot, pets, validStage } from "./src/game.js";
 import { ticketInfo, resultReceipt, rankedGroups, band } from "./src/ranked.mjs";
 import { fileURLToPath } from "node:url";
 const version = JSON.parse(
@@ -11,7 +11,19 @@ const version = JSON.parse(
 ).version;
 if (!existsSync(new URL("dist/index.html", import.meta.url)))
   await import("./build.mjs");
-const home = readFileSync(new URL("dist/index.html", import.meta.url));
+// The same self-contained build is the offline deliverable. Split textures once on boot.
+export function webBundle(html) {
+  const assets = new Map();
+  const online = html.toString("utf8").replace(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/g, (_,data) => {
+    const buf = Buffer.from(data,"base64");
+    const id = createHash("sha256").update(buf).digest("hex").slice(0,20);
+    const path = "/assets/" + id + ".webp";
+    assets.set(path,buf);
+    return "."+path;
+  });
+  return {home:Buffer.from(online),assets};
+}
+const { home, assets } = webBundle(readFileSync(new URL("dist/index.html", import.meta.url)));
 const homeHash = createHash("sha1").update(home).digest("hex").slice(0, 16);
 // 压缩结果进程内只算一次；br(q5) 对已内联 base64 贴图的页面仍有收益且首包可省数百 KB。
 let encodedHome;
@@ -425,7 +437,7 @@ export function arena(options = {}) {
       !Number.isInteger(msg.id) ||
       msg.id < 0 ||
       msg.id >= pets.length ||
-      ![0, 1, 2].includes(msg.map)
+      !validStage(msg.map)
     )
       return u.send({ error: "角色或场地无效" });
     u.quick = msg.mode === "random";
@@ -600,6 +612,15 @@ export function arena(options = {}) {
       res.end(JSON.stringify(obj));
     };
     const path = req.url.split("?")[0];
+    if (["GET","HEAD"].includes(req.method) && assets.has(path)) {
+      const asset = assets.get(path);
+      res.writeHead(200, {
+        "Content-Type":"image/webp",
+        "Content-Length":asset.length,
+        "Cache-Control":"public, max-age=31536000, immutable",
+      });
+      return res.end(req.method === "HEAD" ? undefined : asset);
+    }
     if (path === "/api/health") return json({ ok: true, version });
     if (path === "/api/stats") {
       const given =

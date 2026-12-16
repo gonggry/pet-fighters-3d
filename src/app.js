@@ -1,9 +1,9 @@
 import { scorebook, entrance, resultCard } from "./showdown.js";
 import qrcode from "qrcode-generator";
-import { world } from "./world.js";
+import { world, scenery } from "./world.js";
 import { localSampler } from "./predict.js";
 import { pets, stages, K, match, bot, step, training, teamOf } from "./game.js";
-import { sound, unlock, toggle, enabled } from "./audio.js";
+import { sound, unlock, toggle, enabled, musicScene, mix, volume } from "./audio.js";
 import { connect } from "./net.js";
 import { lessons, lessonGame, passed } from "./lesson.js";
 import * as identity from "./identity.js";
@@ -1027,7 +1027,9 @@ function select(kind, code = "") {
       '</div><div class="story">' +
       skills(hero) +
       "</div>" +
-      buttons("场地", stages, map, "map") +
+      '<div class="stageLine"><label>场地</label><button id="previousMap" aria-label="上一场地">‹</button><button id="stageName" data-map="' + map + '">' +
+      stages[map] + '　' + (map+1) + ' / ' + stages.length +
+      '</button><button id="nextMap" aria-label="下一场地">›</button></div>' +
       extras,
   );
   const render = () => select(kind, $("code")?.value);
@@ -1047,13 +1049,16 @@ function select(kind, code = "") {
         render();
       }),
   );
-  document.querySelectorAll("[data-map]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        map = +b.dataset.map;
-        render();
-      }),
-  );
+  const cycleMap = n => {
+    map = (map + stages.length + n) % stages.length;
+    const button = $("stageName");
+    button.textContent = stages[map] + "　" + (map+1) + " / " + stages.length;
+    button.dataset.map = map;
+    button.style.backgroundImage = "linear-gradient(90deg,#142249aa,#14224944),url("+scenery[map]+")";
+  };
+  cycleMap(0);
+  $("previousMap").onclick = () => cycleMap(-1);
+  $("nextMap").onclick = $("stageName").onclick = () => cycleMap(1);
   document.querySelectorAll("[data-level]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -1693,8 +1698,19 @@ document
   .querySelectorAll("[data-mode]")
   .forEach((b) => (b.onclick = () => select(b.dataset.mode)));
 $("audio").innerHTML = svg(enabled ? "sound" : "mute");
-$("audio").onclick = () =>
-  ($("audio").innerHTML = svg(toggle() ? "sound" : "mute"));
+$("audio").onclick = () => {
+  dialog("声音设置",["music","effects"].map((key,i)=>
+    '<label class="mixer">'+(i?"音效":"音乐")+'<input type="range" min="0" max="100" id="'+key+'" value="'+mix[key]+'"><output>'+mix[key]+'</output></label>'
+  ).join("")+'<button id="mute" class="action">'+(enabled?"全部静音":"恢复声音")+'</button>');
+  for(const k of Object.keys(mix)) $(k).oninput = e=>{
+    volume(k,+e.target.value);
+    e.target.nextElementSibling.textContent = mix[k];
+  };
+  $("mute").onclick=()=>{
+    $("audio").innerHTML=svg(toggle() ? "sound" : "mute");
+    $("mute").textContent=enabled?"全部静音":"恢复声音";
+  };
+};
 $("guide").onclick = guide;
 $("learn").onclick = () => teach(0);
 $("training").onclick = () => {
@@ -1750,7 +1766,7 @@ $("switch").onclick = () => {
   ];
   [hero, foe] =
     pairs[(pairs.findIndex((a) => a[0] === hero) + 1) % pairs.length];
-  map = (map + 1) % 3;
+  map = (map + 1) % stages.length;
 };
 function showPet(id) {
   hero = id;
@@ -1839,6 +1855,7 @@ function loop(now) {
       if (lesson) checkLesson();
     }
   }
+  musicScene(g);
   if (g && !paused) hud();
   if (!paused || g !== shownGame || g?.tick !== shownTick) {
     shownSub =

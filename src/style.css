@@ -2152,3 +2152,10 @@ textarea,
 #fight:has(+ #versus:not([hidden])) {opacity:0;pointer-events:none}
 #versus section>div {background:repeating-linear-gradient(115deg,transparent 0 1.7em,#f7b84b12 1.7em 2.5em),linear-gradient(110deg,#ffd87b,#fffbef 58%,#ffe7b5)}
 #versus em {position:relative;z-index:1}
+
+.stageLine {display:grid;grid-template-columns:auto 3em minmax(0,1fr) 3em;gap:.55em;align-items:center;margin-top:.85em}
+.stageLine button {height:3em;padding:0;font-weight:900}
+#stageName {background:#2a3975 center 36%/cover;color:white;box-shadow:0 .14em #192346;text-shadow:0 1px 3px #07143d}
+body.playing #land {filter:saturate(.89) blur(1.6px)}
+@media(orientation:portrait){#land{background-position:58% top}}
+.mixer {display:grid;grid-template-columns:4em 1fr 3em;align-items:center;gap:.65em;margin:1.5em 0}.mixer input{width:100%;accent-color:#e47b2e}
