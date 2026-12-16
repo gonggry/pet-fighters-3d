@@ -2099,13 +2099,20 @@ textarea,
 }
 @keyframes gleam {from{translate:-100%} 25%,to{translate:100%}}
 @media (orientation: portrait) {
-  #home nav {top:auto;width:min(86vw,49dvh);gap:1.1dvh 2.3vw}
-  #home nav button {font-size:min(4vw,2dvh);height:6.8dvh}
-  #home nav button:first-child {font-size:min(5.5vw,2.94dvh);height:8.9dvh}
+  /* ai11: 5 个入口压缩高度，避免 nav 上顶遮住工具栏 */
+  #home nav {top:auto;width:min(86vw,49dvh);gap:0.5dvh 2.3vw}
+  #home nav button {font-size:min(4vw,2dvh);height:5.2dvh}
+  #home nav button:first-child {font-size:min(5.5vw,2.94dvh);height:6.5dvh}
   #home #browse {bottom:calc(30% + var(--b))}
 }
 @media (orientation:landscape) and (max-aspect-ratio:1.45) {
   #home nav {top:46%;font-size:.98em}
+}
+/* ai11: 矮横屏 5 入口压缩，避免 nav 超出屏幕底部 */
+@media (orientation:landscape) and (max-height:420px) {
+  #home nav {top:42%;gap:0.5em 1.28em}
+  #home nav button {height:2.5em;font-size:1.5em}
+  #home nav button:first-child {height:2.3em;font-size:1.9em}
 }
 .searchRing {width:6em;aspect-ratio:1;margin:.8em auto;position:relative;}
 .searchRing img {width:100%;border-radius:50%;background:#ffe6a1;}
@@ -2161,3 +2168,11 @@ textarea,
 body.playing #land {filter:saturate(.89) blur(1.6px)}
 @media(orientation:portrait){#land{background-position:58% top}}
 .mixer {display:grid;grid-template-columns:4em 1fr 3em;align-items:center;gap:.65em;margin:1.5em 0}.mixer input{width:100%;accent-color:#e47b2e}
+
+/* ai11 娱乐玩法入口 */
+.playList {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em;margin:.9em 0}
+.playList button {display:grid;gap:.2em;text-align:left;padding:.6em .8em;font-weight:800}
+.playList button small {font-weight:400;opacity:.72;font-size:.82em}
+.playHazard {display:flex;align-items:center;gap:.5em;margin:.4em 0 1em;font-weight:700}
+.playHazard input {width:1.3em;height:1.3em;accent-color:#e47b2e}
+@media (orientation:portrait){.playList{grid-template-columns:1fr}}

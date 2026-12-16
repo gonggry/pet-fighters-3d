@@ -38,6 +38,20 @@ export const pets = [
 ];
 export const stages = ["云上春庭", "月影竹林", "珊瑚海湾", "极光雪原", "霓虹天台", "熔岩工坊", "星空列车", "糖果王国", "深海遗迹", "云端神殿", "萤火森林", "冠军竞技场"];
 export const validStage = n => Number.isInteger(n) && n >= 0 && n < stages.length;
+// ai11 娱乐玩法：竞技默认 classic，娱乐模式各自独立规则。排位赛强制 classic 且关闭机关。
+export const modes = [
+  { id: "classic", name: "经典对战", hint: "先赢两局，标准竞技规则" },
+  { id: "brawl", name: "四人乱斗", hint: "各自为战，最后存活者获胜" },
+  { id: "control", name: "据点争夺", hint: "占据中央擂台累积占领值" },
+  { id: "items", name: "道具大乱斗", hint: "随机道具与机关齐飞" },
+  { id: "mayhem", name: "无限火力", hint: "技能冷却极短、能量飞涨" },
+  { id: "morph", name: "随机变身", hint: "每隔数秒随机更换角色" },
+];
+export const validMode = m => modes.some(x => x.id === m);
+// 每张地图的机关类型；前 3 张竞技地图无机关。
+export const hazards = [null, null, null, "ice", "boost", "lava", "wind",
+  "bounce", "lowgrav", "updraft", "buff", "finale"];
+export const hazardOf = map => hazards[map] || null;
 export const K = {
   left: 1,
   right: 2,
@@ -111,9 +125,12 @@ const fighter = (id, i, size) => {
     inv: 0,
   };
 };
-export function match(ids, map = 0) {
-  return {
+export function match(ids, map = 0, opts = {}) {
+  const mode = validMode(opts.mode) ? opts.mode : "classic";
+  const hazard = opts.hazard === true && mode !== "classic" ? hazardOf(map) : null;
+  const g = {
     p: ids.map((id, i) => fighter(id, i, ids.length)),
+    mode, hazard,
     map,
     score: [0, 0],
     phase: "ready",
@@ -127,7 +144,16 @@ export function match(ids, map = 0) {
     fx: [],
     serial: 0,
     ot: false,
+    // 娱乐模式状态
+    ...(mode === "control" ? { hold: -1, cap: 0, capScore: [0, 0] } : {}),
+    ...(mode === "items" ? { drops: [] } : {}),
+    ...(mode === "morph" ? { morphAt: 360 } : {}),
   };
+  // 经典模式保持与原版完全一致的对象结构，回放基线逐字节不变。
+  if (mode === "classic" || !hazard) delete g.hazard;
+  if (mode === "classic") delete g.mode;
+  if (mode === "brawl") g.p.forEach((p, i) => (p.team = i));
+  return g;
 }
 // Created only by the offline client. Live matches never inherit a training flag.
 export function training(ids, map = 0) {
@@ -245,13 +271,80 @@ function impact(g, i, j, damage, push, lift = 0, ice = 0) {
     g.drill.damage = (a.combo === 1 ? 0 : g.drill.damage) + damage;
     g.drill.chain = a.combo;
   }
-  if (a.act !== "super") energy(a, damage + 4);
-  energy(b, damage * 0.68);
+  const gain = g.mode === "mayhem" ? 2 : 1;
+  if (a.act !== "super") energy(a, (damage + 4) * gain);
+  energy(b, damage * 0.68 * gain);
   effect(g, broken ? "break" : "hit", i, tx, b.y + 1.24, damage, j);
   g.freeze = Math.max(
     g.freeze,
     broken ? 9 : damage >= 15 ? 7 : damage >= 10 ? 5 : damage <= 4 ? 2 : 3,
   );
+}
+// ---- ai11 地图机关：全部基于 g.tick 计算，保证联机两端确定性同步 ----
+const hazardPhase = (g, period) => g.tick % period;
+// 影响水平位移倍率：加速带/阵风/冰面滑行/风场
+function hazardWalk(g, p) {
+  if (!g.hazard) return 1;
+  switch (g.hazard) {
+    case "boost":
+      // 霓虹天台：位于中央加速带时提速
+      return Math.abs(p.x) < 1.7 ? 1.42 : 1;
+    case "wind":
+      // 星空列车：周期性横风，方向由 tick 决定
+      return 1 + 0.24 * Math.sin(hazardPhase(g, 240) / 240 * Math.PI * 2);
+    case "ice":
+      // 极光雪原：冰面更难急停（惯性更大），位移本身略增
+      return 1.1;
+    case "updraft":
+      // 云端神殿：浮空区域水平阻力更小
+      return p.y > 0 ? 1.16 : 1;
+    default:
+      return 1;
+  }
+}
+// 落地反弹与重力修正
+function hazardVertical(g, p) {
+  if (!g.hazard) return null;
+  if (g.hazard === "lowgrav" && p.y > 0) return 0.0062; // 深海遗迹低重力
+  if (g.hazard === "bounce" && p.landed === 7 && !p.y) {
+    // 糖果王国弹跳软糖：落地瞬间弹起
+    p.vy = 0.128;
+    p.landed = 0;
+    effect(g, "dust", p.id, p.x, 0.1);
+  }
+  return null;
+}
+// 持续区域伤害/增益：熔岩喷发、萤火增益
+function hazardArea(g) {
+  if (!g.hazard) return;
+  if (g.hazard === "lava") {
+    // 熔岩工坊：每 300 tick 一轮，喷射期 60 tick 站在中央受击
+    const ph = hazardPhase(g, 300);
+    if (ph >= 210 && ph < 270 && ph % 6 === 0) {
+      for (let i = 0; i < g.p.length; i++) {
+        const p = g.p[i];
+        if (p.hp > 0 && p.y < 0.6 && Math.abs(p.x) < 3.2 && p.inv <= 0) {
+          p.hp = Math.max(0, p.hp - 4);
+          p.vy = Math.max(p.vy, 0.09);
+          p.inv = 18;
+          pose(p, "hurt", 14);
+          effect(g, "hit", i, p.x, 1.1, 4);
+        }
+      }
+    }
+  }
+  if (g.hazard === "buff") {
+    // 萤火森林：每 360 tick 在中央降下增益，站在光环内的角色回血并充能
+    if (hazardPhase(g, 360) < 90) {
+      for (let i = 0; i < g.p.length; i++) {
+        const p = g.p[i];
+        if (p.hp > 0 && Math.abs(p.x) < 1.6) {
+          p.hp = Math.min(100, p.hp + 0.25);
+          energy(p, 0.4);
+        }
+      }
+    }
+  }
 }
 // A direction is continuous. Presses are retained individually until consumed or expired.
 function move(g, i, mask) {
@@ -260,7 +353,8 @@ function move(g, i, mask) {
   const edge = mask & ~p.prev;
   p.prev = mask;
   const run = (p.run = Number(!!(mask & K.right)) - Number(!!(mask & K.left)));
-  for (let k = 0; k < 3; k++) p.cd[k] = Math.max(0, p.cd[k] - 1);
+  const mayhem = g.mode === "mayhem";
+  for (let k = 0; k < 3; k++) p.cd[k] = Math.max(0, p.cd[k] - (mayhem ? 3 : 1));
   for (const k of ["grace", "inv", "slow", "landed", "parry"]) if (p[k]) p[k]--;
   if (p.precise) p.precise--;
   if (p.guardLock) p.guardLock--;
@@ -349,7 +443,8 @@ function move(g, i, mask) {
     } else if (!p.left) p.act = air ? "jump" : run ? "run" : "idle";
   }
   const t = p.len - p.left;
-  if (p.act !== "guard") p.shield = Math.min(100, p.shield + 0.225);
+  if (p.act !== "guard") p.shield = Math.min(100, p.shield + (mayhem ? 0.5 : 0.225));
+  if (mayhem && p.hp > 0) energy(p, 0.32);
   const mobility =
     {
       guard: 0.28,
@@ -360,7 +455,7 @@ function move(g, i, mask) {
       one: 0.34,
       two: 0.22,
     }[p.act] ?? 1;
-  const walk = run * mobility * 0.082 * pets[p.id][7] * (p.slow ? 0.55 : 1);
+  const walk = run * mobility * 0.082 * pets[p.id][7] * (p.slow ? 0.55 : 1) * hazardWalk(g, p);
   p.x += walk;
   const target = p.act === "super" ? nearestEnemy(g, p, i) : null;
 
@@ -375,8 +470,9 @@ function move(g, i, mask) {
   p.x = clamp(p.x + p.vx, -5.65, 5.65);
   p.vx *= p.act === "dash" ? 0.978 : 0.72;
   const wasAir = p.y > 0;
+  const grav = hazardVertical(g, p);
   p.y = Math.max(0, p.y + p.vy);
-  p.vy = p.y ? p.vy - 0.012 : 0;
+  p.vy = p.y ? p.vy - (grav ?? 0.012) : 0;
   if (wasAir && !p.y) {
     p.landed = 7;
     if (p.act === "jump") p.act = run ? "run" : "idle";
@@ -497,6 +593,71 @@ function separate(g) {
   // Clamp after any chain push so bodies never leave the arena.
   for (const p of g.p) p.x = clamp(p.x, -5.65, 5.65);
 }
+// 娱乐模式的逐帧逻辑：随机变身、道具、据点、机关区域效果。
+function modeTick(g) {
+  if (g.hazard) hazardArea(g);
+  if (g.mode === "morph" && --g.morphAt <= 0) {
+    g.morphAt = 360;
+    for (let i = 0; i < g.p.length; i++) {
+      const p = g.p[i];
+      const before = p.id;
+      while (p.id === before) p.id = (g.tick * 7 + i * 3) % pets.length;
+      pose(p, "idle", 12);
+      p.cd = [0, 0, 0];
+      energy(p, 30);
+      effect(g, "power", i, p.x, 1.2);
+    }
+  }
+  if (g.mode === "items" && g.tick % 180 === 0 && g.drops.length < 4) {
+    // 道具落点由 tick 决定，两端一致。kind: 0 治疗 1 能量 2 冲击波 3 护盾
+    g.drops.push({ x: ((g.tick * 37) % 90) / 10 - 4.5, kind: (g.tick / 180 | 0) % 4, born: g.tick });
+  }
+  if (g.mode === "items") {
+    const kinds = ["heal", "energy", "burst", "shield"];
+    g.drops = g.drops.filter((d) => {
+      if (g.tick - d.born > 600) return false;
+      for (let i = 0; i < g.p.length; i++) {
+        const p = g.p[i];
+        if (p.hp > 0 && Math.abs(p.x - d.x) < 0.62 && p.y < 1.2) {
+          if (d.kind === 0) p.hp = Math.min(100, p.hp + 22);
+          else if (d.kind === 1) energy(p, 55);
+          else if (d.kind === 2) {
+            // 冲击波：击退附近对手
+            for (let j = 0; j < g.p.length; j++)
+              if (g.p[j].team !== p.team && g.p[j].hp > 0 && Math.abs(g.p[j].x - p.x) < 2)
+                impact(g, i, j, 7, 0.2, 0.06);
+          } else p.shield = 100;
+          effect(g, "power", i, p.x, 1.4, d.kind);
+          d.x = NaN;
+          return false;
+        }
+      }
+      return true;
+    });
+  }
+  if (g.mode === "control" && g.phase === "fight") {
+    // 据点争夺：站在中央擂台（|x|<1.4）的队伍累积占领值，先达 100 得一分。
+    let holder = -1, count = 0;
+    for (let i = 0; i < g.p.length; i++) {
+      const p = g.p[i];
+      if (p.hp > 0 && Math.abs(p.x) < 1.4) {
+        if (holder === -1 || holder === p.team) { holder = p.team; count++; }
+        else { holder = -2; break; } // 双方混战，暂停占领
+      }
+    }
+    if (holder >= 0 && count > 0) {
+      if (g.hold !== holder) g.hold = holder;
+      g.cap = Math.min(100, g.cap + 1);
+      if (g.cap >= 100) {
+        g.capScore[holder]++;
+        g.cap = 0;
+        g.hold = -1;
+        for (const p of g.p) if (p.team === holder) energy(p, 20);
+        effect(g, "ko", g.p.findIndex((p) => p.team === holder), 0, 1);
+      }
+    }
+  }
+}
 export function step(g, keys) {
   g.tick++;
   if (g.phase === "end") return;
@@ -533,6 +694,7 @@ export function step(g, keys) {
     delete g.held;
   }
   if (!g.ot && !g.drill) g.clock--;
+  if (g.mode && g.mode !== "classic") modeTick(g);
   if (g.drill) {
     const fire = g.drill.returnFire && g.tick % 150 === 48;
     keys = [keys[0], g.drill.block ? K.guard : fire ? K.one : 0];
@@ -606,6 +768,32 @@ export function step(g, keys) {
       pose(p, "ko", 0);
       p.inputs.length = 0;
       p.vx = p.vy = p.y = p.run = p.gait = p.prev = p.combo = p.chain = 0;
+    }
+  }
+  // 四人乱斗：各自为战，存活人数 <=1 或时间耗尽时按剩余血量裁决。
+  if (g.mode === "brawl") {
+    const alive = g.p.filter((p) => p.hp > 0);
+    if (alive.length <= 1 || !g.clock) {
+      const top = alive.sort((a, b) => b.hp - a.hp)[0];
+      g.phase = "end";
+      g.winner = top ? top.team : -1;
+      g.timeout = alive.length > 1;
+      if (top) {
+        g.score[top.team]++;
+        effect(g, "ko", g.p.indexOf(top), top.x, 1);
+      }
+      return;
+    }
+  }
+  // 据点争夺：占领值满 2 分或时间耗尽时按占领分裁决，血量作平局裁决。
+  if (g.mode === "control") {
+    const decided = g.capScore[0] >= 2 || g.capScore[1] >= 2;
+    if (decided || !g.clock) {
+      g.phase = "end";
+      g.winner = g.capScore[0] === g.capScore[1] ? -1
+        : g.capScore[0] > g.capScore[1] ? 0 : 1;
+      g.timeout = !decided;
+      return;
     }
   }
   if (!g.p.some((p) => p.team === 0 && p.hp > 0) || !g.p.some((p) => p.team === 1 && p.hp > 0) || !g.clock) {

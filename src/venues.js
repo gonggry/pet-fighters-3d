@@ -105,7 +105,73 @@ export function architecture(base,id) {
       sparks.push(t=>lamp.rotation.y=t*side*.75);
     }
   }
+  // ai11 机关主题装置：每张地图的机关在画面上有可辨识的动态表现。
+  if (id >= 3) hazardDeco(base, id, [dark, body, gold, light, post], sparks);
   base.userData.animate=t=>sparks.forEach(update=>update(t));
+}
+
+// 机关视觉装置：随时间驱动的轻量装饰。玩法判定在 game.js，这里只做辨识性表现。
+function hazardDeco(base, id, c, sparks) {
+  const [dark, body, gold, light, post] = c;
+  const deco = group(base, 0, 0, -1.5);
+  const glow = finish(light, "light");
+  const add = (geo, mat, x, y, z = 0) => mesh(deco, geo, mat, x, y, z);
+  if (id === 3) {
+    // 极光雪原：冰面反光条
+    for (let n = -4; n <= 4; n++) {
+      const s = add(new T.BoxGeometry(.72, .02, .07), glow, n * 1.15, .03);
+      sparks.push(t => (s.scale.x = .7 + .5 * Math.abs(Math.sin(t * 1.1 + n))));
+    }
+  } else if (id === 4) {
+    // 霓虹天台：中央加速带流动箭头
+    for (let n = -3; n <= 3; n++) {
+      const a = add(new T.ConeGeometry(.16, .42, 3), glow, n * 1.05, .18);
+      a.rotation.z = -Math.PI / 2;
+      sparks.push(t => (a.position.x = n * 1.05 + ((t * 1.4 + n) % 2.1) - 1.05));
+    }
+  } else if (id === 5) {
+    // 熔岩工坊：地面裂纹喷发预警
+    for (let n = -3; n <= 3; n++) {
+      const v = add(new T.ConeGeometry(.2, .5, 4), finish("#ff7a2a", "light"), n * 1.3, .25);
+      sparks.push(t => (v.scale.y = .4 + .9 * Math.max(0, Math.sin(t * 2 + n))));
+    }
+  } else if (id === 6) {
+    // 星空列车：横向流动风线
+    for (let n = -2; n <= 2; n++) {
+      const w = add(new T.BoxGeometry(.9, .025, .025), glow, 0, .5 + n * .34);
+      sparks.push(t => (w.position.x = ((t * 1.6 + n * 1.3) % 11) - 5.5));
+    }
+  } else if (id === 7) {
+    // 糖果王国：弹跳软糖
+    for (let n = -3; n <= 3; n++) {
+      const j = add(new T.SphereGeometry(.18, 8, 6), finish(n % 2 ? "#ff8fbf" : "#ffe27a", "light"), n * 1.25, .2);
+      sparks.push(t => (j.position.y = .2 + .16 * Math.abs(Math.sin(t * 2.2 + n))));
+    }
+  } else if (id === 8) {
+    // 深海遗迹：低重力上浮气泡
+    for (let n = -4; n <= 4; n++) {
+      const b = add(new T.SphereGeometry(.09, 6, 5), glow, n * 1.05, 0);
+      sparks.push(t => (b.position.y = .15 + ((t * .5 + n * .4) % 2.4)));
+    }
+  } else if (id === 9) {
+    // 云端神殿：竖直上升气流
+    for (let n = -2; n <= 2; n++) {
+      const u = add(new T.ConeGeometry(.1, .6, 5), glow, n * 1.6, 0);
+      sparks.push(t => (u.position.y = .4 + ((t * .8 + n * .5) % 2.2)));
+    }
+  } else if (id === 10) {
+    // 萤火森林：中央增益光环
+    const ring = add(new T.TorusGeometry(.9, .06, 8, 28), glow, 0, .12);
+    ring.rotation.x = -Math.PI / 2;
+    sparks.push(t => { ring.rotation.z = t * .6; ring.scale.setScalar(.9 + .1 * Math.sin(t * 2)); });
+  } else if (id === 11) {
+    // 冠军竞技场：决胜聚光扫动
+    for (const side of [-1, 1]) {
+      const beam = add(new T.CylinderGeometry(.05, .5, 3.4, 8, 1, true), glow, side * 2.6, 1.7, -1);
+      sparks.push(t => (beam.rotation.z = side * (.3 + .22 * Math.sin(t * .9))));
+    }
+  }
+  weld(deco);
 }
 
 export function retire(stage) {

@@ -3,7 +3,7 @@ import { createHash, randomInt, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { gzipSync, brotliCompressSync, constants as zlib } from "node:zlib";
 import { WebSocketServer } from "ws";
-import { match, step, bot, pets, validStage } from "./src/game.js";
+import { match, step, bot, pets, validStage, validMode } from "./src/game.js";
 import { ticketInfo, resultReceipt, rankedGroups, band } from "./src/ranked.mjs";
 import { fileURLToPath } from "node:url";
 const version = JSON.parse(
@@ -305,7 +305,10 @@ export function arena(options = {}) {
       p.rematch = false;
       if (p.bot) p.send = () => {};
     });
-    const m = { players: seats, map, game: match(seats.map((p) => p.id), map) };
+    const host = seats.find((p) => !p.bot) || seats[0];
+    const play = host?.ranked ? "classic" : (validMode(host?.play) ? host.play : "classic");
+    const hazard = play !== "classic" && host?.hazard === true;
+    const m = { players: seats, map, game: match(seats.map((p) => p.id), map, { mode: play, hazard }) };
     if (seats.every(p => p.bot || p.cinematic)) m.game.wait = seats.every(p => p.bot || p.requeue) ? 168 : 240;
     active.add(m);
     stats.matchesStarted++;
@@ -458,6 +461,9 @@ export function arena(options = {}) {
       return u.send({ error: "角色或场地无效" });
     u.quick = msg.mode === "random";
     u.ranked = u.quick && msg.ranked === true;
+    // ai11 娱乐玩法：仅好友房/本地可用；排位强制经典。
+    u.play = u.quick || u.ranked ? "classic" : (validMode(msg.play) && msg.play !== "classic" ? msg.play : "classic");
+    u.hazard = u.play !== "classic" && msg.hazard === true;
     u.cinematic = msg.cinematic === true;
     u.requeue = msg.requeue === true;
     u.canResume = !!u.ws && msg.recover === true;
@@ -608,6 +614,8 @@ export function arena(options = {}) {
       i: p.i,
       ack: p.ack,
       peers: p.m.players.map(identity),
+      play: p.m.game.mode || "classic",
+      ...(p.m.game.hazard ? { hazard: p.m.game.hazard } : {}),
       ...(p.m.game.phase === "end" ? { canRematch: true } : {}),
       ...(p.rematch ? { rematchReady: true } : {}),
       ...(offline.length ? { offline } : {}),

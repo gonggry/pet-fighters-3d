@@ -2,7 +2,7 @@ import { scorebook, entrance, resultCard } from "./showdown.js";
 import qrcode from "qrcode-generator";
 import { world, scenery } from "./world.js";
 import { localSampler } from "./predict.js";
-import { pets, stages, K, match, bot, step, training, teamOf } from "./game.js";
+import { pets, stages, K, match, bot, step, training, teamOf, modes, hazardOf } from "./game.js";
 import { sound, unlock, toggle, enabled, musicScene, mix, volume } from "./audio.js";
 import { connect } from "./net.js";
 import { lessons, lessonGame, passed } from "./lesson.js";
@@ -64,6 +64,8 @@ let hero = 3,
   map = 0,
   level = 1,
   mode = "ai",
+  play = "classic",
+  hazardOn = true,
   g = null,
   me = 0,
   net = null,
@@ -275,7 +277,8 @@ function cpu() {
   me = 0;
   ai = {};
   const ids = lineupIds();
-  g = level === 3 && format === 1 ? training(ids, map) : match(ids, map);
+  const solo = play !== "classic" ? match(ids, map, { mode: play, hazard: hazardOn }) : null;
+  g = level === 3 && format === 1 ? training(ids, map) : (solo || match(ids, map));
   openGame();
 }
 function clearLesson() {
@@ -501,7 +504,13 @@ function applyPadOffsets(cfg, useCache = true) {
   const btns = [...c.querySelectorAll(".pad button")];
   if (!btns.length) return;
   const margin = 6;
-  if (!useCache) editBase = {};
+  // 实战态实时测量：先禁用缩放过渡并强制重排，避免读到动画中间态导致基准偏移。
+  // 这样编辑态与实战态使用同一套准确的零变换基准，设置的位置/大小才不会错位。
+  if (!useCache) {
+    editBase = {};
+    for (const b of btns) b.style.transition = "none";
+    void c.offsetWidth; // 强制同步重排，令 transition:none 立即生效
+  }
   for (const b of btns) {
     const name = b.dataset.action,
       k = cfg.keys?.[name];
@@ -532,6 +541,7 @@ function applyPadOffsets(cfg, useCache = true) {
     b.style.setProperty("--dx", cx - base.cx + "px");
     b.style.setProperty("--dy", cy - base.cy + "px");
   }
+  if (!useCache) for (const b of btns) b.style.removeProperty("transition");
 }
 function openPadEditor(from) {
   if (editing) return;
@@ -960,8 +970,28 @@ function identityPanel() {
     else refreshAccount();
   };
 }
+// ai11 娱乐玩法入口：选择玩法与机关后进入好友房（联机）或人机。
+function openPlayMenu() {
+  const rows = modes.map((m, i) =>
+    '<button data-play="' + m.id + '" class="' + (play === m.id ? "pick" : "") +
+    '">' + m.name + '<small>' + m.hint + '</small></button>').join("");
+  dialog("娱乐玩法",
+    '<p class="idTip">竞技排位不含机关；娱乐玩法可使用地图机关。好友房与好友同玩法即可开战。</p>' +
+    '<div class="playList">' + rows + '</div>' +
+    '<label class="playHazard"><input type="checkbox" id="hazardToggle"' + (hazardOn ? " checked" : "") +
+    '> 启用地图机关</label>' +
+    '<div class="row"><button id="playFriend" class="primary">好友房开战</button><button id="playSolo">人机练习</button></div>',
+    home);
+  document.querySelectorAll("[data-play]").forEach((b) =>
+    (b.onclick = () => { play = b.dataset.play; openPlayMenu(); }));
+  $("hazardToggle").onchange = (e) => { hazardOn = e.target.checked; };
+  $("playFriend").onclick = () => select("friend");
+  $("playSolo").onclick = () => { mode = "ai"; format = 1; level = 2; select("ai"); };
+}
 function select(kind, code = "") {
   mode = kind;
+  // 快速/排位匹配强制经典无机关，保证竞技公平；娱乐玩法仅好友房与人机可用。
+  if (kind === "random" || kind === "rank") { play = "classic"; hazardOn = false; }
   if (format === 2 && level === 3) level = 1;
   const ids = lineupIds();
   const labels = {
@@ -1029,9 +1059,11 @@ function select(kind, code = "") {
       ? aiExtra
       : kind === "friend"
         ? '<p class="idTip">' +
-          (format === 2
-            ? "2–4 人都能玩。进房后可换队，房主确认开局，空位由电脑补齐。"
-            : "可直接创建（随机房号），或填 6 位数字自设房号；把链接或房号发给好友加入。") +
+          (play !== "classic"
+            ? "娱乐玩法 · " + (modes.find((m) => m.id === play)?.name || play) + "，好友需选相同玩法。创建房间后分享房号。"
+            : format === 2
+              ? "2–4 人都能玩。进房后可换队，房主确认开局，空位由电脑补齐。"
+              : "可直接创建（随机房号），或填 6 位数字自设房号；把链接或房号发给好友加入。") +
           '</p><div class="row"><button id="create" class="primary">创建房间</button><input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="六位房间号"><button id="join">加入房间</button></div>'
         : kind === "rank"
           ? (account
@@ -1348,6 +1380,7 @@ function online(type, code, requeue = false) {
   net = connect(
     {
       mode: type,
+      play, hazard: hazardOn,
       cinematic: true, requeue,
       code,
       id: hero,
@@ -1532,7 +1565,7 @@ function hud() {
     g.phase === "ready"
       ? g.wait > 32
         ? "第 " + g.round + " 回合"
-        : "开战！"
+        : (g.mode && g.mode !== "classic" ? (modes.find((m) => m.id === g.mode)?.name || "娱乐") + " · 开战！" : "开战！")
       : g.phase === "round" && g.wait < 108
         ? g.winner === myTeam
           ? "回合胜利"
@@ -1764,6 +1797,7 @@ $("training").onclick = () => {
 };
 $("skipLesson").onclick = home;
 $("padBtn").onclick = () => openPadEditor("home");
+$("playMode").onclick = () => openPlayMenu();
 $("editReset").onclick = () => {
   if (!editing) return;
   editing.draft = layout.normalize(null);

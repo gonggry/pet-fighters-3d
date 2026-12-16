@@ -168,6 +168,11 @@ try {
     steps: 6,
   });
   await tablet.mouse.up();
+  // ai11: 记录编辑态最终中心，用于验证实战态位置不错位
+  const editedCenter = await hitBtn.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
   await click(tablet, "#editSave");
   await tablet.waitForSelector("#editBar", { state: "hidden" });
   const savedLayout = await tablet.evaluate(() =>
@@ -204,6 +209,15 @@ try {
       .evaluate((b) => b.getBoundingClientRect().width);
   const large = await hitArea();
   assert(large > before.w * 1.04, "保存的缩放没有在实战中生效");
+  // ai11 回归：实战态位置应与编辑态一致（基准测量未被缩放过渡污染）
+  const liveCenter = await hitBtn.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  assert(
+    Math.abs(liveCenter.x - editedCenter.x) < 6 && Math.abs(liveCenter.y - editedCenter.y) < 6,
+    "实战按键位置与设置不符（错位）: " + JSON.stringify({ editedCenter, liveCenter }),
+  );
   // 从暂停菜单进入同一套直接编辑，恢复默认后再回归 13 组尺寸检查
   await click(tablet, "#pause");
   await click(tablet, "#battlePads");
