@@ -47,9 +47,51 @@ export function load(owner){
  let c=cache.get(owner);
  try{c=JSON.parse(localStorage.getItem("arena-career-2:"+owner))??c}catch{}
  if(!c || !Array.isArray(c.mastery)||c.mastery.length!==8||!Array.isArray(c.wear)||!Array.isArray(c.medals)||!Number.isFinite(c.xp))return rookie();
- return c;
+ return safeProfile(c)??rookie();
 }
 export function save(owner,c){
  cache.set(owner,c);
  try{localStorage.setItem("arena-career-2:"+owner,JSON.stringify(c));return true}catch{return false}
+}
+export function seasonAt(t=Date.now()){
+ const d=new Date(t+28800000);
+ const quarter=Math.floor(d.getUTCMonth()/3);
+ return {name:["春庭花信","珊瑚浪潮","萤火长夜","极光之巅"][quarter],id:d.getUTCFullYear()+"-Q"+(quarter+1)};
+}
+export function remember(c,event){
+ const next=structuredClone(c);
+ next.records=[event,...(c.records||[])].slice(0,50);
+ next.usage??=Array(8).fill(0);
+next.usage[event.id]++;
+ next.damage=(next.damage||0)+event.damage;
+ next.combo=Math.max(next.combo||0,event.combo);
+ return next;
+}
+export function usable(c){
+ return c && Array.isArray(c.mastery) && c.mastery.length===8 &&
+ c.mastery.every(Number.isSafeInteger) && Number.isSafeInteger(c.xp) &&
+ Array.isArray(c.medals)&&Array.isArray(c.wear)&&c.day&&c.week&&
+ Number.isSafeInteger(c.total)&&Number.isSafeInteger(c.wins)&&
+ (!c.records || Array.isArray(c.records)&&c.records.every(e=>e&&Number.isInteger(e.id)&&e.id>=0&&e.id<8&&Number.isFinite(e.time)));
+}
+export function resolution(local,remote,dirty){
+ if(!remote.data)return "upload";
+ if(!usable(remote.data))return "invalid";
+ if(!dirty)return "download";
+ if(JSON.stringify(local)===JSON.stringify(remote.data))return "download";
+ return "conflict";
+}
+
+export function safeProfile(input){
+ if(!usable(input))return null;
+ const c=rookie();
+ for(const k of ["xp","total","wins","streak","damage","combo","revision"])c[k]=Number.isSafeInteger(input[k])?input[k]:0;
+ for(const key of ["mastery","usage"]) c[key]=Array.from({length:8},(_,i)=>Number.isSafeInteger(input[key]?.[i])?input[key][i]:0);
+ c.day={key:Number(input.day.key),games:Number(input.day.games)||0};
+ c.week={key:Number(input.week.key),wins:Number(input.week.wins)||0};
+ c.wear=outfits.filter(([key,,threshold])=>input.wear.includes(key)&&threshold<=c.xp).map(([key])=>key);
+ c.medals=input.medals.filter(v=>typeof v==="string");
+ c.records=(input.records||[]).slice(0,50).map(({id,time,win,damage,combo,rank,draw})=>({id,time,win:!!win,damage:Number(damage)||0,combo:Number(combo)||0,rank:!!rank,draw:!!draw}));
+ c.dirty=!!input.dirty;
+ return c;
 }

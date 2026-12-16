@@ -143,3 +143,9 @@ export async function settleReceipt({ body, mac }) {
     }
   }
 }
+
+export async function syncCareer(owner,revision=0,profile=null){
+ const {data,error}=await cloud.database.rpc("arena_career",{p_owner:owner,p_revision:revision,p_data:profile});
+ if(error||!data)throw error||Error("成长同步暂不可用");
+ return data;
+}

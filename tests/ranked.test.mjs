@@ -48,6 +48,7 @@ test("本地 PostgreSQL 签发排位凭证，Node 校验及匹配，1v1 / 2v2 �
   await db.exec(
     await readFile(new URL("../cloud/ranked.sql", import.meta.url), "utf8"),
   );
+  await db.exec(await readFile(new URL("../cloud/career.sql",import.meta.url),"utf8"));
   await db.query("insert into arena_private.signing_key(secret) values ($1)", [
     key,
   ]);
@@ -143,6 +144,19 @@ test("本地 PostgreSQL 签发排位凭证，Node 校验及匹配，1v1 / 2v2 �
   assert.equal((await settle(single)).delta, 17);
   await login("甲");
   assert.equal((await settle(single)).delta, -17);
+  const save=async(uid,rev,data)=>(await db.query("select arena_career($1,$2,$3) as state",[uid,rev,data?JSON.stringify(data):null])).rows[0].state;
+  const data={xp:45,mastery:Array(8).fill(0)};
+  const state=await save("甲",0,data);
+  assert.equal(state.wrote,true);
+  assert.equal(state.revision,1);
+  assert.equal(state.seasons[0].games,2);
+  assert.equal(state.seasons[0].peak,1016);
+  assert.equal((await save("甲",0,data)).wrote,false);
+  assert.equal((await save("甲",1,{...data,xp:90})).revision,2);
+  assert.equal((await save("甲",1,data)).data.xp,90);
+  await assert.rejects(save("乙",0,data),/account mismatch/);
+  await login("乙");
+  assert.equal((await save("乙",0,null)).data,null);
   await db.exec("reset role");
   const { rows } = await db.query(
     "select rating,wins,losses from players order by rating",

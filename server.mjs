@@ -407,7 +407,7 @@ export function arena(options = {}) {
     }
     if (u.m) {
       // 原地再来一局：仅对局结束后有效，所有真人玩家都投票才重开同一批座位。
-      if (msg.rematch === true && u.m.game.phase === "end") {
+      if (msg.rematch === true && !u.quick && !u.ranked && u.m.game.phase === "end") {
         const m = u.m;
         u.rematch = true;
         const humans = m.players.filter((p) => !p.bot && users.has(p.token));

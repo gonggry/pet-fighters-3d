@@ -14,7 +14,7 @@ try{
  await p.evaluate(c=>localStorage.setItem("arena-career-2:guest",JSON.stringify(c)),{...rookie(),xp:420});
  await p.reload();
  await p.click("#career");
- for(const tab of ["任务","熟练度","成就","背包"])await p.click("[data-tab="+tab+"]");
+ for(const tab of ["任务","熟练度","成就","战绩","赛季","背包"])await p.click("[data-tab="+tab+"]");
  for(const key of ["skin","frame","gloves","intro","pose"])await p.click("[data-wear="+key+"]");
  await p.reload();await p.click("#career");await p.click("[data-tab=背包]");
  assert.equal(await p.locator("[data-wear]").filter({hasText:"已装备"}).count(),5);

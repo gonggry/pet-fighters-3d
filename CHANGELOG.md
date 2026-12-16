@@ -1,5 +1,11 @@
 # 变更记录
 
+## 20261216-ai15 · 赛季荣誉、战绩统计与账号存档同步
+
+- 动了　src/career.js、app.js、cloud.js 加入 50 场战绩、胜率、常用宠物、伤害与连击、季度主题、历史峰值和纪念章。cloud/career.sql 以账号隔离、版本比较同步本机成长存档，赛季从已签名 results 聚合。server.mjs 限制原地重开仅好友房。
+- 为什么　避免将客户端统计用于正式排位，避免过期设备直接覆盖新存档。赛季按北京时间自然季度，不清空长期积分。
+- 验证　102 项通过，本地 PGlite 执行迁移，测试跨账号隔离、并发冲突、签名结算与赛季峰值。node tests/locker.mjs、node tests/journey.mjs 通过。 [交接](docs/HANDOFF-20261216-ai15.md)
+
 ## 20261216-ai14 · 成长档案、宠物熟练度、任务成就与可装备外观
 
 - 动了　src/career.js 新增按账号和游客分区的本地成长、角色称号、日周任务、成就与外观。app.js、page.html、style.css 加入成长背包和结算反馈。atelier.js、pets.js、world.js 在绘制时应用外观。

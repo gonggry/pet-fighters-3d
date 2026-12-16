@@ -60,7 +60,52 @@ let meters = [];
 let owner="guest", profile=career.load(owner), starter,lowLife=false,behind=false,perfect=false;
 function useAccount(){
   const key=account?.user?.id||"guest";
-  if(owner!==key){owner=key;profile=career.load(owner);}
+  if(owner!==key){
+    owner=key;profile=career.load(owner);seasons=[];syncText="本机存档";
+    if(owner!=="guest")syncSave();
+  }
+}
+let seasons=[],syncText="本机存档",generation=0;
+async function syncSave(force=null){
+  if(owner==="guest")return;
+  const uid=owner,local=profile,job=++generation;
+  const stale=()=>uid!==owner||profile!==local||job!==generation;
+  syncText="正在同步…";
+  try{
+    const current=await cloudApp.syncCareer(uid);
+    if(stale())return;
+    seasons=current.seasons||[];
+    const dirty=local.dirty||(!local.revision&&local.total>0);
+    let choice=force||career.resolution(local,current,dirty);
+    if(choice==="conflict" && local.revision===current.revision)choice="upload";
+    if(choice==="conflict"){
+      syncText="两端都有新进度，请选择存档";
+      return;
+    }
+    if(choice==="invalid")throw Error();
+    if(choice==="download"){
+      const data=career.safeProfile(current.data);
+      if(!data)throw Error();
+      if(dirty)career.save(uid+"-backup",local);
+      profile={...data,revision:current.revision,dirty:false};
+    }else{
+      if(force==="upload" && current.data)career.save(uid+"-backup",current.data);
+      const saved=await cloudApp.syncCareer(uid,current.revision,{...local,dirty:false});
+      if(stale())return;
+      if(!saved.wrote){syncText="存档已更新，请重新同步";return}
+      profile={...local,revision:saved.revision,dirty:false};
+    }
+    career.save(uid,profile);syncText="已同步";
+  }catch{if(!stale())syncText="同步不可用，已保留本机存档"}
+  finally{if(job===generation&&owner===uid&&$("syncSave")&&!$("shade").hidden)cabinet("赛季")}
+}
+function seasonPage(){
+ const {id,name}=career.seasonAt();
+ const medals=seasons.map(s=>'<p>'+s.season+' · '+Number(s.games)+' 场 · 最高 '+rankTier(s.peak)+' '+Number(s.peak)+(s.season<id?' · 已获得「'+rankTier(s.peak)+'纪念章」':' · 进行中')+'</p>').join("");
+ return '<h3>'+id+'　'+name+'</h3><p>每季度按北京时间结算，以已签名排位最高分授予纪念章，保留长期积分。</p>'+
+ (medals||'<p>本机尚无已同步的赛季记录</p>')+(owner==="guest"?"登录后可同步成长和赛季荣誉。":
+ '<div class="row"><span>'+syncText+'</span><button id="syncSave">同步</button></div>'+
+ (syncText.includes("两端")?'<div class="row"><button id="pullSave">采用账号存档</button><button id="pushSave">采用本机存档</button></div>':""));
 }
 let run=null;
 const quests={
@@ -417,6 +462,7 @@ function finish(receipt = null) {
                 " 分",
             );
           refreshAccount();
+          syncSave();
         })
         .catch(() => toast("积分结算失败，请确认云端已更新结算函数或稍后查看排行"));
   }
@@ -433,7 +479,9 @@ function finish(receipt = null) {
   if(!g.drill && !lesson){
     const previous=profile;
     const result=career.award(previous,{id:starter,win,perfect,comeback:behind,low:lowLife});
-    profile=result.c;
+    profile=career.remember(result.c,{id:starter,win,draw:g.winner<0,damage:book.stats[me].damage,combo:book.stats[me].best,time:Date.now(),rank:doSettle});
+    profile.dirty=true;
+    syncSave();
     const kept=career.save(owner,profile);
     const summary=document.createElement("div");
     summary.className="reward";
@@ -1904,9 +1952,13 @@ $("accountBtn").onclick = () => accountPanel();
 })();
 $("pause").onclick = menu;
 function cabinet(page="任务",id=hero){
- const c=profile, tabs=["任务","熟练度","成就","背包"];
+ const c=profile, tabs=["任务","熟练度","成就","背包","战绩","赛季"];
  const meter=(name,n,max,extra)=>'<div class="xpLine"><b>'+name+'</b><span>'+Math.min(n,max)+' / '+max+' · '+extra+'</span><progress max="'+max+'" value="'+n+'"></progress></div>';
  const content={
+  赛季:seasonPage,
+  战绩:()=>'<p>胜率 '+(c.total?(100*c.wins/c.total).toFixed(1)+"%":"—")+"　常用 "+(c.usage?.some(Boolean)?pets[c.usage.indexOf(Math.max(...c.usage))][0]:"—")+
+   "　总伤害 "+(c.damage||0)+"　最高连击 "+(c.combo||0)+"</p>"+
+   ((c.records||[]).map(r=>'<p class="record"><b>'+(r.draw?"平局":r.win?"胜":"负")+'</b> '+pets[r.id][0]+(r.rank?" · 排位":"")+"　"+r.damage+" 伤害 · "+r.combo+" 连击　"+new Date(r.time).toLocaleDateString()+"</p>").join("")||"完成对局后显示最近 50 场"),
   任务:()=>career.tasks(c,id).map(([label,n,goal,xp])=>meter(label,n,goal,n>=goal?"已领取":"+"+xp+" 经验")).join("")+'<p>每日零点、每周一按北京时间刷新。完成后自动领取。</p>',
   熟练度:()=>pets.map(([name],i)=>meter(name+" Lv."+career.level(c.mastery[i]),c.mastery[i],200,c.mastery[i]>=200?career.titles[i]:"称号待解锁")).join(""),
   成就:()=>["三连胜","逆风翻盘","完美格挡","极限反击"].map((m,i)=>'<p>'+(c.medals.includes(m)?"★ ":"◇ ")+m+" · "+["连赢三场","落后再取胜","成功精准格挡","低至 10 生命并完成精准格挡后取胜"][i]+"</p>").join(""),
@@ -1919,8 +1971,11 @@ function cabinet(page="任务",id=hero){
  for(const el of document.querySelectorAll("[data-wear]"))el.onclick=()=>{
    const key=el.dataset.wear;
    c.wear=c.wear.includes(key)?c.wear.filter(k=>k!==key):[...c.wear,key];
-   career.save(owner,c);cabinet(page,id);
+   c.dirty=true;career.save(owner,c);syncSave();cabinet(page,id);
  };
+ if($("syncSave"))$("syncSave").onclick=()=>syncSave();
+ if($("pullSave"))$("pullSave").onclick=()=>syncSave("download");
+ if($("pushSave"))$("pushSave").onclick=()=>syncSave("upload");
  $("switch").onclick=()=>{switchPair();hide()};
 }
 $("career").onclick=()=>cabinet();
