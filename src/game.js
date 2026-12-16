@@ -448,6 +448,7 @@ function separate(g) {
     for (let b = a + 1; b < n; b++) {
       const p = g.p[a],
         q = g.p[b];
+      if (p.team === q.team || p.hp <= 0 || q.hp <= 0) continue;
       if (Math.abs(p.y - q.y) >= 1.32) continue;
       const radius = (reach[p.id] + reach[q.id] + 0.17) / 2;
       let gap = q.x - p.x;
@@ -501,7 +502,8 @@ export function step(g, keys) {
     keys = [keys[0], g.drill.block ? K.guard : fire ? K.one : 0];
   }
   const starts = g.p.map((p) => p.x);
-  for (let i = 0; i < g.p.length; i++) move(g, i, keys[i] | 0);
+  for (let i = 0; i < g.p.length; i++)
+    if (g.p[i].hp > 0) move(g, i, keys[i] | 0);
   separate(g);
   // Drive the foot cycle from distance actually travelled after separation and stage limits.
   for (const [i, p] of g.p.entries()) {
@@ -516,7 +518,8 @@ export function step(g, keys) {
   }
   // Collect simultaneous hits before any fighter's hurt state can erase another attack.
   const snaps = g.p.map((p) => ({ ...p }));
-  for (let i = 0; i < g.p.length; i++) strike(g, i, snaps[i]);
+  for (let i = 0; i < g.p.length; i++)
+    if (snaps[i].hp > 0) strike(g, i, snaps[i]);
   g.shots = g.shots.filter((s) => {
     s.x += s.v;
     let hit = -1,
@@ -560,6 +563,15 @@ export function step(g, keys) {
     if (a.act !== "super") a.sp = 100;
     return;
   }
+  // 同帧交手和已发射的道具先结算。之后倒下的角色不再出招、挡路或自动起身。
+  if (g.p.length > 2) {
+    for (const p of g.p) {
+      if (p.hp > 0 || p.act === "ko") continue;
+      pose(p, "ko", 0);
+      p.inputs.length = 0;
+      p.vx = p.vy = p.y = p.run = p.gait = p.prev = p.combo = p.chain = 0;
+    }
+  }
   if (!g.p.some((p) => p.team === 0 && p.hp > 0) || !g.p.some((p) => p.team === 1 && p.hp > 0) || !g.clock) {
     const left = [0, 0];
     for (const p of g.p) left[p.team] += p.hp;
@@ -570,7 +582,10 @@ export function step(g, keys) {
         // Both teams down to the last fighter: revive one representative each.
         for (const team of [0, 1]) {
           const alive = g.p.find((p) => p.team === team);
-          if (alive) alive.hp = 1;
+          if (alive) {
+            alive.hp = 1;
+            if (alive.act === "ko") pose(alive, "idle", 0);
+          }
         }
       }
       return;
@@ -582,15 +597,15 @@ export function step(g, keys) {
     g.shots = [];
     g.p.forEach((p) => {
       p.y = 0;
-      pose(p, p.team === g.winner ? "win" : "ko", 0);
+      pose(p, p.hp > 0 && p.team === g.winner ? "win" : "ko", 0);
     });
-    const star = g.p.findIndex((p) => p.team === g.winner);
+    const star = g.p.findIndex((p) => p.team === g.winner && p.hp > 0);
     effect(g, "ko", star < 0 ? 0 : star, 0, 1);
   }
 }
 export function bot(g, level, mem, rng = Math.random, index = 1) {
   let a = g.p[index];
-  if (!a) return 0;
+  if (!a || (g.phase === "fight" && a.hp <= 0)) return 0;
   let b = nearestEnemy(g, a, index);
   if (!b) return (mem.keys = 0);
   let d = Math.abs(a.x - b.x),

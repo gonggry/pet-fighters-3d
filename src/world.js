@@ -1,5 +1,6 @@
+import { cameraRig } from "./director.js";
 import * as T from "three";
-import { trail, burst } from "./impact.js";
+import { trail, burst, sweep } from "./impact.js";
 import spring from "./art/sun.webp";
 import moon from "./art/moon.webp";
 import coast from "./art/sea.webp";
@@ -205,7 +206,7 @@ export function world(canvas) {
     powerPreference: "high-performance",
   });
   const scene = new T.Scene(),
-    cam = new T.OrthographicCamera(-3, 3, 2, -2, 0.1, 80);
+    cam = new T.OrthographicCamera(-3, 3, 2, -2, 0.1, 130);
   const sky = new T.HemisphereLight(0xfff8ff, 0xffdaeb, 1.61),
     sun = new T.DirectionalLight(0xffedd5, 2.24),
     rim = new T.DirectionalLight(0xfff7d7, 3.01);
@@ -230,6 +231,8 @@ export function world(canvas) {
   sun.shadow.bias = -0.0005;
   sun.shadow.intensity = 0.48;
   const portraits = [],
+    markers = [],
+    spare = pets.map(() => []),
     actors = [null, null, null, null],
     levels = [];
   const photo = new T.OrthographicCamera(-0.975, 0.975, 0.93, -1.02, 0.01, 20);
@@ -244,7 +247,22 @@ export function world(canvas) {
     photo.lookAt(0, h, 0);
     renderer.render(scene, photo);
     portraits.push(canvas.toDataURL());
+    markers.push(
+      canvasMap(96, 96, (c) => {
+        c.beginPath();
+        c.arc(48, 48, 46, 0, 2 * pi);
+        c.fillStyle = "#14213b";
+        c.fill();
+        c.beginPath();
+        c.arc(48, 48, 40, 0, 2 * pi);
+        c.clip();
+        c.fillStyle = "#fff0cf";
+        c.fill();
+        c.drawImage(canvas, 3, 6, 90, 90);
+      }),
+    );
     scene.remove(a.root);
+    spare[id].push(a);
   }
   const orb = redGlow();
   function sprite(x, y, z, c, size) {
@@ -261,6 +279,7 @@ export function world(canvas) {
     scene.add(o);
     return o;
   }
+  const curve = sweep();
   const slots = [0, 1, 2, 3].map(() => {
     const shadow = plane(
       scene,
@@ -280,24 +299,60 @@ export function world(canvas) {
         transparent: true,
         depthWrite: false,
         blending: T.AdditiveBlending,
+        uniforms: { power: { value: 0 } },
         vertexShader:
           "varying vec3 n;void main(){n=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
         fragmentShader:
-          "varying vec3 n;void main(){float t=pow(1.-abs(normalize(n).z),2.);gl_FragColor=vec4(.22,.88,1.,.13+t*1.74);}",
+          "uniform float power;varying vec3 n;void main(){float t=pow(1.-abs(normalize(n).z),2.);gl_FragColor=vec4(.22,.88,1.,power*(.09+t*1.57));}",
       }),
     );
     shield.scale.set(0.976, 1.336, 0.98);
     const aura = sprite(0, 0, 0, 0xffea40, 1);
     const arc = mesh(
       scene,
-      new T.TorusGeometry(0.56, 0.058, 6, 36, 2.75),
+      curve,
       new T.MeshBasicMaterial({
+        vertexColors: true,
+        side: T.DoubleSide,
+        forceSinglePass: true,
         transparent: true,
         blending: T.AdditiveBlending,
         depthWrite: false,
       }),
     );
-    return { shadow, shield, aura, arc, trace: trail(scene), flash: 0 };
+    const badge = mesh(
+      scene,
+      new T.ConeGeometry(0.116, 0.176, 4).rotateZ(pi),
+      new T.MeshBasicMaterial({
+        color: 0xffef61,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+      }),
+    );
+    badge.renderOrder = 6;
+    const tag = new T.Sprite(
+      new T.SpriteMaterial({
+        map: markers[0],
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    tag.renderOrder = 7;
+    scene.add(tag);
+    return {
+      shadow,
+      shield,
+      aura,
+      arc,
+      badge,
+      tag,
+      trace: trail(scene),
+      flash: 0,
+      cover: 0,
+      recoil: 0,
+    };
   });
   const shapes = pets.map((_, i) => projectile(i));
   const missiles = Array.from({ length: 6 }, () => {
@@ -342,14 +397,15 @@ export function world(canvas) {
     then = 0,
     focus = 0,
     zoom = 5,
-    impulse = 0,
+    sceneTime = 0,
+    lastTick = -1,
+    lastRound = -1,
     frameIndex = 0,
     stage = null,
     isFight = false,
     frameCounter = 0,
     slowFrames = 0;
-  let pushDir = 1,
-    punch = 0;
+  const direct = cameraRig();
   const reduced = matchMedia("(prefers-reduced-motion:reduce)");
   const bg = document.getElementById("land");
   function rescale() {
@@ -364,10 +420,21 @@ export function world(canvas) {
   rescale();
   addEventListener("resize", rescale);
 
-  function draw(g, ids, n, t, sound, paused = false, preview = null, sub = 0) {
+  function draw(
+    g,
+    ids,
+    n,
+    t,
+    sound,
+    paused = false,
+    preview = null,
+    sub = 0,
+    self = 0,
+  ) {
     const dt = paused ? 0 : min(0.1, clamp(t - then));
     then = t;
-    if (paused && g) t = g.tick / 60;
+    sceneTime += dt;
+    t = sceneTime;
     if (dt > 0 && dt < 0.25 && !document.hidden) {
       slowFrames += dt > SLOW_FRAME ? 1 : 0;
       if (++frameCounter === 100) {
@@ -391,164 +458,207 @@ export function world(canvas) {
       rim.color.set(n === 1 ? 0x41f3ff : n === 2 ? 0xffb864 : 0xfff3bc);
     }
     const combat = !!g;
-    if (!combat || g.serial < lastSerial || isFight !== combat) {
+    const reset =
+      isFight !== combat ||
+      (combat &&
+        (g.serial < lastSerial || g.tick < lastTick || g.round !== lastRound));
+    if (reset) {
       lastSerial = 0;
-      impulse = punch = 0;
-      for (let o of slots) o.flash = 0;
-      for (let f of pool) f.age = 999;
+      for (const o of slots) o.flash = o.cover = o.recoil = 0;
+      for (const f of pool) f.age = 999;
     }
-    const ult = g?.p.find((p) => p.act === "super" && p.left >= 44);
-    const energy = ult ? sin(((66 - ult.left) / 23) * pi) : 0;
-    const zoomLight = 1 + energy * 0.36;
-    rim.intensity = 3.01 * zoomLight;
-    stage.children[0].material.color.setScalar(1 - energy * 0.71);
-    bg.style.opacity = String(1 - energy * 0.75);
+    lastTick = g?.tick;
+    lastRound = g?.round;
+    const many = g?.p.length === 4;
+    // Depth is for readability only. Contact and motion stay on the common X axis.
+    const depth = (i) => (many ? (i % 2 === self % 2 ? 0.78 : -0.78) : 0);
+    let impactKick = 0;
+    const ult = g?.p.find((p) => p.act === "super" && p.left >= 40);
+    const energy = ult
+      ? ease((66 - ult.left + sub) / 11) *
+        ease((ult.left - 40 - sub) / 15) *
+        (reduced.matches ? 0.27 : 1)
+      : 0;
+    rim.intensity = 3.01 + energy * 0.77;
+    stage.children[0].material.color.setScalar(1 - energy * 0.46);
+    bg.style.opacity = String(1 - energy * 0.48);
+    for (const f of pool) if (f.age < 999) f.age += dt;
+    for (const slot of slots) {
+      slot.flash *= Math.exp(-dt * 25);
+      slot.recoil *= Math.exp(-dt * 18);
+    }
     for (let e of g?.fx || []) {
       if (e.key <= lastSerial) continue;
       lastSerial = e.key;
+      if (g.tick - e.tick > 18) continue;
       const strong =
           ["ko", "power", "break", "counter"].includes(e.kind) || e.n >= 10,
-        impact = e.kind === "hit" || e.kind === "counter" || e.kind === "break";
+        contact =
+          e.kind === "hit" || e.kind === "counter" || e.kind === "break";
       if (e.kind !== "dust") sound(e.kind, e.n, g.p[e.i]?.id);
       if (e.kind === "swish") continue;
       const f = pool[frameIndex++ % pool.length],
-        col =
-          e.kind === "block"
-            ? 0x54e5ff
-            : impact
-              ? 0xffba3c
-              : pets[g.p[e.i].id][3];
+        source = g.p[e.i];
       f.age = 0;
-      f.x = e.x;
+      f.dust = e.kind === "dust";
+      f.block = e.kind === "block";
+      f.breaking = e.kind === "break";
+      f.quick = e.kind === "hit" && e.n <= 4;
+      f.impact = contact || f.block;
+      f.charge = e.kind === "power";
+      f.launch = e.kind === "wave" || e.kind === "cast";
+      f.strong = strong && !f.block;
+      f.x = e.kind === "ko" ? source.x : e.x;
       f.y = e.y;
+      f.z = depth(f.impact && e.t >= 0 ? e.t : e.i);
+      f.direction =
+        (e.t >= 0
+          ? Math.sign(g.p[e.t].x - source.x) || source.dir
+          : source.dir) * (f.block ? -1 : 1);
+      if (f.launch) {
+        f.x += f.direction * (e.kind === "wave" ? 1.07 : 0.79);
+        f.y = source.y + 1.18;
+      }
+      const col = f.dust
+        ? 0xffe3ba
+        : f.block
+          ? 0x63eaff
+          : f.breaking
+            ? 0xff825f
+            : contact
+              ? 0xffc559
+              : pets[source.id][3];
       f.m.color.set(col);
       f.flash.material.color.set(col);
-      f.dust = e.kind === "dust";
-      f.impact = impact || e.kind === "block";
-      f.star.material.uniforms.shade.value.set(
-        e.kind === "block" ? 0x43cafd : strong ? 0xff8517 : 0xffb625,
+      const uniforms = f.star.material.uniforms;
+      uniforms.shade.value.set(
+        f.block ? 0x36cafa : f.strong ? 0xff6c1b : 0xffa720,
       );
-      f.star.material.uniforms.phase.value = e.key * 1.357;
-      f.direction = g.p[e.i].dir * (e.kind === "block" ? -1 : 1);
-      f.strong = strong;
-      const target = e.t ?? 1 - e.i;
-      if (impact && slots[target])
-        slots[target].flash = reduced.matches ? 0 : strong ? 0.34 : 0.205;
-      f.scale = f.dust ? 0.26 : strong ? 1.56 : 0.77;
-      f.life = f.dust ? 0.23 : strong ? 0.39 : 0.26;
-      if ((impact || e.kind === "ko") && !reduced.matches) {
-        impulse = Math.max(impulse, strong ? 0.073 : 0.028);
-        pushDir = f.direction;
-        punch = strong ? 0.035 : 0.011;
+      uniforms.phase.value = e.key * 1.357;
+      if (contact && slots[e.t])
+        slots[e.t].flash = reduced.matches
+          ? 0
+          : f.quick
+            ? 0.075
+            : strong
+              ? 0.27
+              : 0.16;
+      if (contact && slots[e.t])
+        slots[e.t].recoil = f.quick ? 0.43 : f.strong ? 1 : 0.66;
+      f.scale = f.dust
+        ? 0.56
+        : f.quick
+          ? 0.52
+          : f.strong
+            ? 1.22
+            : f.block
+              ? 0.73
+              : 0.83;
+      f.life = f.dust ? 0.27 : f.quick ? 0.145 : f.strong ? 0.345 : 0.244;
+      if ((contact || e.kind === "ko") && !reduced.matches) {
+        const amount = f.quick ? 0.006 : strong ? 0.038 : 0.015;
+        if (amount > abs(impactKick)) impactKick = f.direction * amount;
       }
     }
     for (let f of pool) {
-      const { ring, flash, rays, m } = f;
-      if (f.age > f.life || f.age === 999) {
-        ring.visible = flash.visible = rays.visible = f.star.visible = false;
+      const { ring, flash, rays, m, star } = f;
+      if (f.age >= f.life || f.age === 999) {
+        ring.visible = flash.visible = rays.visible = star.visible = false;
         continue;
       }
       const u = f.age / f.life,
-        k = f.scale;
-      ring.visible = !f.dust && (!f.impact || f.strong);
-      f.star.visible = f.impact && u < 0.72;
-      if (f.star.visible) {
-        f.star.position.set(f.x, f.y + 0.078, 1.004);
-        f.star.scale.setScalar(
-          (f.strong ? 0.89 : 0.64) * (0.57 + 0.58 * ease(u * 3.1)),
-        );
-        f.star.material.uniforms.age.value = u;
+        k = f.scale,
+        out = 1 - (1 - u) ** 3;
+      ring.visible =
+        !f.dust && !f.launch && (f.block || f.breaking || !f.impact);
+      star.visible = f.impact && u < 0.69;
+      if (star.visible) {
+        star.position.set(f.x, f.y + 0.078, 1.04 + f.z);
+        star.scale.setScalar(k * (0.39 + 0.44 * out + 0.18 * ease(u * 6)));
+        star.material.uniforms.age.value = u;
       }
       rays.visible = flash.visible = true;
-      m.opacity = (1 - u) ** 1.17;
-      flash.material.opacity =
-        m.opacity *
-        (f.dust ? 0.19 : f.impact ? 0.49 : 0.74) *
-        (reduced.matches ? 0.55 : 1);
-      ring.position.set(f.x, f.y, 0.92);
+      m.opacity =
+        (1 - u) ** 1.38 * (f.dust ? 0.59 : 1) * (reduced.matches ? 0.55 : 1);
+      const z = f.z + (f.dust ? 0.23 : 0.96);
+      ring.position.set(f.x, f.y, z);
+      const radius = k * (f.charge ? 1.2 - out : 0.11 + 0.92 * out);
+      ring.scale.set(radius * (f.block ? 0.5 : 1), radius, 1);
       flash.position.copy(ring.position);
-      ring.scale.setScalar(k * (0.12 + ease(u) * 0.99));
-      flash.scale.setScalar(
-        k * ((f.impact && f.strong ? 1.59 : 2.08) * (1 - 0.91 * u)),
-      );
-      for (let j = 0; j < 12; j++) {
-        let a = (j * pi) / 6 + 0.21 + 0.17 * sin(8 * j + f.x),
-          r = k * (0.154 + ease(u) * (j % 2 ? 0.88 : 1.41));
-        dummy.position.set(
-          f.x + r * cos(a) + (f.impact ? f.direction * u * 0.48 : 0),
-          f.y + r * sin(a) - u * u * 0.29,
-          0.93,
-        );
-        dummy.rotation.set(0, 0, a);
-        dummy.scale.set(k * (1 - u) * (0.29 - 0.01 * j), 0.038 * k, 0.024);
+      flash.material.opacity =
+        m.opacity * (f.dust ? 0.22 : f.quick ? 0.16 : f.impact ? 0.36 : 0.49);
+      flash.scale.set(k * (2.06 - u), k * (f.dust ? 0.56 : 1.41 - u), 1);
+      rays.count = f.quick ? 6 : f.launch ? 7 : f.dust ? 8 : 12;
+      for (let j = 0; j < rays.count; j++) {
+        const seed = sin(3.8 * j + f.x * 6.14);
+        const a = (2 * pi * j) / rays.count + 0.21 + 0.22 * seed;
+        const r = radius * (0.74 + seed * 0.31 + 0.27 * (j % 2));
+        if (f.launch) {
+          const dy = (j - 3) / 3;
+          dummy.position.set(
+            f.x + f.direction * (out * (0.63 + 0.26 * seed) - 0.14),
+            f.y + dy * (0.12 + 0.28 * out),
+            z - 0.36,
+          );
+          dummy.rotation.set(0, 0, f.direction * dy * 0.33);
+          dummy.scale.set((0.18 + seed * 0.1) * (1 - u), 0.024 * (1 - u), 0.02);
+        } else if (f.dust) {
+          const d = j % 2 ? -1 : 1;
+          dummy.position.set(
+            f.x + d * (0.13 + out * (0.48 + 0.195 * seed)),
+            f.y + (0.1 + 0.09 * seed) * 4 * u * (1 - u),
+            z + seed * 0.16,
+          );
+          dummy.rotation.set(0.3, 0, d * 0.24);
+          dummy.scale.set(0.06 + out * 0.19, 0.035 + out * 0.06, 0.084);
+        } else {
+          const drift = f.impact
+            ? f.direction * (f.block ? 0.44 : 0.34) * out
+            : 0;
+          dummy.position.set(
+            f.x + r * cos(a) + drift,
+            f.y + r * sin(a) - u * u * 0.25,
+            z,
+          );
+          dummy.rotation.set(0, 0, a - u * 0.25 * cos(a));
+          dummy.scale.set(
+            k * (1 - u) * (0.21 + 0.08 * seed),
+            k * (1 - u) * (f.breaking ? 0.082 : 0.034),
+            0.023,
+          );
+        }
         dummy.updateMatrix();
         rays.setMatrixAt(j, dummy.matrix);
       }
       rays.instanceMatrix.needsUpdate = true;
-      if (!paused) f.age += dt;
     }
-    let middle = 0,
-      height = 5,
-      floor = 0;
+    let floor,
+      j = 0,
+      punch = 0;
     if (g) {
-      let minX = Infinity,
-        maxX = -Infinity,
-        h = 0;
-      for (const p of g.p) {
-        minX = min(minX, p.x);
-        maxX = max(maxX, p.x);
-        h = max(h, p.y);
-      }
-      const many = g.p.length > 2,
-        spread = maxX - minX;
-      middle = (minX + maxX) / 2;
-      floor = (vertical ? 0.599 : H <= 540 ? 0.72 : 0.792) + 0.049 * min(1, h);
-      height = max(
-        (spread + (many ? (vertical ? 2.3 : 3.9) : vertical ? 2.39 : 3.52)) /
-          ratio,
-        (3.06 + h * 0.83) / (floor - (vertical ? 0.145 : 0.102)),
-        vertical ? 5.96 : many ? 4.55 : 4.72,
-      );
-      const special = g.p.find((a) => a.act === "super" && a.left >= 49);
-      if (special) {
-        middle = special.x;
-        height = max(
-          3.95,
-          3.46 / ratio,
-          (3.04 + special.y) / (floor - (vertical ? 0.134 : 0.099)),
-        );
-      }
-      if (g.phase === "round" && g.winner >= 0 && g.wait < 92) {
-        const champ =
-          g.p.find((p) => p.team === g.winner && p.hp > 0) ??
-          g.p.find((p) => p.team === g.winner) ??
-          g.p[0];
-        middle = champ.x;
-        height = max(4, 3.5 / ratio, 3.06 / (floor - 0.128));
-      }
+      ({ focus, zoom, floor, j, punch } = direct(
+        g,
+        ratio,
+        H,
+        dt,
+        reset,
+        impactKick,
+        reduced.matches,
+      ));
+    } else if (preview) {
+      floor = vertical ? 0.47 : 0.82;
+      zoom = vertical ? max(7.36, 3.05 / ratio) : max(4.05, 5.63 / ratio);
+      focus = vertical ? 0 : zoom * ratio * 0.22;
     } else {
       floor = vertical ? 0.557 : 0.833;
-      height = vertical ? max(7.9, 4.33 / ratio) : max(4.23, 6.82 / ratio);
-      middle = vertical ? 0 : -height * ratio * 0.183;
-    }
-    if (preview) {
-      floor = vertical ? 0.47 : 0.82;
-      height = vertical ? max(7.36, 3.05 / ratio) : max(4.05, 5.63 / ratio);
-      middle = vertical ? 0 : height * ratio * 0.22;
-    }
-    if (isFight !== combat || !combat || abs(height - zoom) > 4 || paused) {
-      zoom = height;
-      focus = middle;
-    } else {
-      focus = mix(focus, middle, 1 - Math.exp(-dt * 19));
-      zoom = mix(zoom, height, 1 - Math.exp(-dt * (height > zoom ? 22 : 9)));
+      zoom = vertical ? max(7.9, 4.33 / ratio) : max(4.23, 6.82 / ratio);
+      focus = vertical ? 0 : -zoom * ratio * 0.183;
     }
     isFight = combat;
     for (let i = 0; i < slots.length; i++) {
       let p = null;
       if (preview) {
-        if (!i)
-          p = { id: ids[0], dir: 1, x: 0, y: 0, act: "idle" };
+        if (!i) p = { id: ids[0], dir: 1, x: 0, y: 0, act: "idle" };
       } else if (g) {
         if (i < g.p.length) p = g.p[i];
       } else if (i < 2) {
@@ -567,59 +677,126 @@ export function world(canvas) {
           slot.shield.visible =
           slot.aura.visible =
           slot.arc.visible =
+          slot.badge.visible =
+          slot.tag.visible =
             false;
-        slot.trace(actors[i] || EMPTY_ACTOR, IDLE_PROBE, 0, 0xffffff, true);
+        slot.trace(actors[i] || EMPTY_ACTOR, IDLE_PROBE, 0, true);
         continue;
       }
       const key = p.id;
-      if (!actors[i] || actors[i].dataId !== key) {
-        if (actors[i]) scene.remove(actors[i].root);
-        const fresh = animal(key);
+      const swapped = !actors[i] || actors[i].dataId !== key;
+      if (swapped) {
+        if (actors[i]) {
+          scene.remove(actors[i].root);
+          spare[actors[i].dataId].push(actors[i]);
+        }
+        const fresh = spare[key].pop() ?? animal(key);
         fresh.dataId = key;
+        fresh.tint = pets[key][3];
         scene.add(fresh.root);
         actors[i] = fresh;
+        slot.tag.material.map = markers[key];
       }
       const a = actors[i];
       slot.shadow.visible = !(preview && i);
       a.root.visible = true;
       a.root.rotation.y = preview ? preview.angle : 0;
-      const stop = paused;
-      a.pose(
+      const sample = a.pose(
         p,
-        combat ? g.tick / 60 : t,
+        t,
         !combat,
-        stop ? 0 : dt,
+        dt,
         g?.tick || 0,
-        stop,
+        paused,
         sub,
+        reset || swapped,
+        slot.recoil,
       );
-      slot.trace(a, p, g?.tick || 0, pets[p.id][3], !combat || paused);
+      const z = combat ? depth(i) : i ? -0.312 : 0.27;
+      a.root.position.z = z;
+      slot.trace(a, p, dt, !combat, reset, reduced.matches);
       a.flash.value = slot.flash;
-      slot.flash *= Math.exp(-dt * 28);
-      if (!combat) a.root.position.z = i ? -0.312 : 0.27;
-      else a.root.position.z = 0;
-      const { shadow, shield, aura, arc } = slots[i];
-      shadow.position.set(p.x, 0.012, a.root.position.z);
-      shadow.material.opacity = 0.62 - p.y * 0.165;
-      shield.visible = p.act === "guard" || (p.act === "two" && p.id === 1);
-      shield.position.set(p.x, p.y + 1.23, 0);
-      let ult = p.act === "super",
-        skill = p.act === "two",
-        swing = p.act === "hit" && p.chain === 3;
-      aura.visible = ult || skill || p.act === "one";
-      aura.position.set(p.x + p.dir * 0.56, p.y + 1.04, 0.76);
-      aura.material.color.set(pets[p.id][3]);
-      aura.scale.setScalar((ult ? 1.52 : 1.05) + 0.103 * sin(t * 37));
-      aura.material.opacity = (ult ? 0.63 : 0.83) * (reduced.matches ? 0.6 : 1);
+      const { shadow, shield, aura, arc, badge, tag } = slot;
+      shadow.position.set(p.x, 0.012, z);
+      shadow.material.opacity = max(0.12, 0.62 - p.y * 0.165);
+      const ally = many && g.p[i ^ 1];
+      const crowded =
+        ally && ally.hp > 0 && p.hp > 0
+          ? ease((1.28 - abs(ally.x - p.x)) / 0.66) *
+            ease((1.65 - abs(ally.y - p.y)) / 0.71)
+          : 0;
+      badge.visible = many && (i === self || crowded > 0) && p.hp > 0;
+      tag.visible = crowded > 0;
+      if (badge.visible) {
+        const unit = vertical
+          ? max(0.39, (zoom * 22) / H)
+          : max(0.33, (zoom * 17) / H);
+        // Exchange places on opposite arcs so neither icon jumps as allies pass.
+        const phase = pi * ease(0.5 + (p.x - ally.x) / (2 * unit));
+        const x = p.x - cos(phase) * crowded * unit * 0.56;
+        const tagY =
+          p.y + 2.91 - sin(phase) * crowded * unit * 0.54 * Math.sign(z);
+        badge.position.set(x, tagY, 0);
+        badge.scale.setScalar(unit / 0.39);
+        badge.material.opacity = i === self ? 1 : crowded;
+        badge.material.color.set(
+          i === self
+            ? 0xffef61
+            : p.team === g.p[self]?.team
+              ? 0x63eaff
+              : 0xff5f63,
+        );
+        tag.position.set(x, tagY + unit * 0.71, 0);
+        tag.scale.setScalar(unit);
+        tag.material.opacity = crowded;
+      }
+      const guard =
+        p.act === "guard" || (p.act === "two" && p.id === 1 && sample.t < 31);
+      slot.cover = mix(
+        slot.cover,
+        +guard,
+        1 - Math.exp(-dt * (guard ? 47 : 24)),
+      );
+      shield.visible = slot.cover > 0.008;
+      shield.position.set(p.x, p.y + 1.23, z);
+      shield.material.uniforms.power.value =
+        slot.cover * (0.78 + (p.parry || 0) * 0.06);
+      const { ult, skill, cast, wind, force, follow, kick } = sample;
+      const power = clamp(wind * 0.52 + max(0, force) + follow * 0.33);
+      aura.visible = (ult || skill || cast) && power > 0.005;
+      if (aura.visible) {
+        aura.position.set(
+          p.x + p.dir * (0.24 + 0.64 * force),
+          p.y + 1.12 + wind * 0.14,
+          z + 0.58,
+        );
+        aura.material.color.set(a.tint);
+        aura.scale.setScalar((ult ? 1.32 : 0.94) * (0.82 + 0.34 * power));
+        aura.material.opacity = power * (reduced.matches ? 0.25 : 0.58);
+      }
       arc.visible =
-        ult || skill || (swing && p.len - p.left >= 6 && p.len - p.left <= 14);
+        (ult || skill || kick > 0) && (force > 0.012 || follow > 0.012);
       if (arc.visible) {
-        const u = (p.len - p.left) / p.len;
-        arc.position.set(p.x + p.dir * 0.826, p.y + 1.09, 0.74);
-        arc.scale.set(p.dir * (ult ? 1.76 : 1.18), 1, 0.92);
-        arc.rotation.set(0.32, 0, -2.62 + u * (ult ? 16 : 5));
-        arc.material.opacity = sin(pi * u) * (swing ? 0.43 : ult ? 0.61 : 0.54);
-        arc.material.color.set(ult ? 0xffc630 : pets[p.id][3]);
+        const reach = clamp(force + 0.53 * follow);
+        const tilt = kick
+          ? 0.57
+          : p.id === 2
+            ? -0.53
+            : 0.34 * (sample.hands[0] - sample.hands[1]);
+        arc.position.set(
+          p.x + p.dir * 0.44,
+          p.y + 1.11 - tilt * 0.65,
+          z + 0.58,
+        );
+        arc.scale.set(
+          p.dir * (0.48 + reach * (ult ? 0.79 : 0.66)),
+          0.84 + 0.25 * reach,
+          0.92,
+        );
+        arc.rotation.set(0.29, 0, p.dir * (tilt + 0.28 * follow));
+        arc.material.opacity =
+          reach * (reduced.matches ? 0.29 : ult ? 0.81 : 0.74);
+        arc.material.color.set(ult ? 0xffc630 : a.tint);
       }
     }
     for (let [i, { dot, halo, stream }] of missiles.entries()) {
@@ -632,19 +809,21 @@ export function world(canvas) {
           dot.add(shapes[id].clone());
           dot.userData.type = id;
         }
-        dot.position.set(s.x, s.y, 0.154);
+        const x = s.x + s.v * sub;
+        const z = depth(s.i);
+        dot.position.set(x, s.y, z + 0.154);
         dot.scale.x = Math.sign(s.v);
         dot.rotation.z = [1, 2, 5, 6].includes(id)
-          ? g.tick * 0.137
-          : sin(g.tick * 0.174) * 0.19;
+          ? t * 8.22
+          : sin(t * 10.44) * 0.19;
         halo.position.copy(dot.position);
-        stream.position.set(s.x - Math.sign(s.v) * 0.235, s.y, 0.1);
+        stream.position.set(x - Math.sign(s.v) * 0.235, s.y, 0.1);
         stream.scale.set(0.97, 0.32, 1);
         halo.material.color.set(pets[g.p[s.i].id][3]);
         stream.material.color.copy(halo.material.color);
         halo.material.opacity = 0.67;
-        halo.position.z = -0.19;
-        stream.position.z = -0.18;
+        halo.position.z = z - 0.19;
+        stream.position.z = z - 0.18;
       }
     }
     for (let j = 0; j < bits.count; j++) {
@@ -660,17 +839,21 @@ export function world(canvas) {
       bits.setMatrixAt(j, dummy.matrix);
     }
     bits.instanceMatrix.needsUpdate = true;
-    const j = pushDir * impulse * cos(t * 86);
     const half = zoom * 0.5 * (1 - punch),
       y = (floor - 0.5) * zoom + 0.013;
     cam.left = -half * ratio;
     cam.right = -cam.left;
     cam.top = half;
     cam.bottom = -half;
-    cam.position.set(focus + j, y + 3.87 + j * 0.44, 17);
+    // Move along the viewing ray so the near plane cannot cut through the
+    // foreground when the orthographic frame widens on a portrait screen.
+    const distance = max(1, zoom * 0.116);
+    cam.position.set(
+      focus + j,
+      y + (many ? 4.65 : 3.87) * distance + j * 0.44,
+      17 * distance,
+    );
     cam.lookAt(focus + j, y + j * 0.44, 0);
-    impulse *= Math.exp(-dt * 18);
-    punch *= Math.exp(-dt * 16);
     cam.updateProjectionMatrix();
     renderer.render(scene, cam);
   }

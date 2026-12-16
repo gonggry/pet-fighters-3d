@@ -1,5 +1,6 @@
 import qrcode from "qrcode-generator";
 import { world } from "./world.js";
+import { localSampler } from "./predict.js";
 import { pets, stages, K, match, bot, step, training, teamOf } from "./game.js";
 import { sound, unlock, toggle, enabled } from "./audio.js";
 import { connect } from "./net.js";
@@ -1780,6 +1781,8 @@ $("full").onclick = async () => {
     toast("此浏览器无法切换全屏，请使用横屏模式");
   }
 };
+const sampleLocal = localSampler();
+let shownTick, shownGame, shownSub = 0;
 function loop(now) {
   const dt = Math.min(180, now - last);
   last = now;
@@ -1800,7 +1803,14 @@ function loop(now) {
     }
   }
   if (g && !paused) hud();
-  const state = g && net ? net.view(g, performance.now()) : g;
+  if (!paused || g !== shownGame || g?.tick !== shownTick) {
+    shownSub =
+      !net && g?.phase === "fight" && !g.freeze ? sum / (1000 / 60) : 0;
+    shownGame = g;
+    shownTick = g?.tick;
+  }
+  const state =
+    g && net ? net.view(g, performance.now()) : sampleLocal(g, shownSub);
   const quality = net?.status ?? "";
   if (net?.reconnecting) showLinkHint("正在重连 · 对局仍在继续");
   if ($("quality").textContent !== quality) $("quality").textContent = quality;
@@ -1812,7 +1822,8 @@ function loop(now) {
     sound,
     paused,
     preview,
-    !net && !paused && !g?.freeze ? sum / (1000 / 60) : 0,
+    shownSub,
+    me,
   );
   requestAnimationFrame(loop);
 }

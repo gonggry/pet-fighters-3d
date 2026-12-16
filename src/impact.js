@@ -1,27 +1,42 @@
 import * as T from "three";
 import { clamp } from "./sculpt.js";
 
-// A tapered translucent strip in stage space. It follows the glove/boot even
-// when the fighter is in the air. Points reset at a change of facing or strike.
+// Three independent tapered ribbons, packed into one dynamic mesh per fighter.
+// Sample distance and lifetime in stage space and seconds, not in display frames.
 export function trail(scene) {
-  const N = 8,
-    p = new Float32Array(N * 6),
-    rgb = new Float32Array(N * 8),
-    idx = [];
-  const geo = new T.BufferGeometry();
-  geo.setAttribute(
-    "position",
-    new T.BufferAttribute(p, 3).setUsage(T.DynamicDrawUsage),
-  );
-  geo.setAttribute(
-    "color",
-    new T.BufferAttribute(rgb, 4).setUsage(T.DynamicDrawUsage),
-  );
-  for (let i = 1; i < N; i++) {
-    const a = i * 2;
-    idx.push(a - 2, a - 1, a, a - 1, a + 1, a);
+  const capacity = 16,
+    geo = new T.BufferGeometry();
+  const triangles = [];
+  for (let i = 0; i < 3 * (capacity - 1); i++) {
+    const a = 6 * i;
+    triangles.push(
+      a,
+      a + 3,
+      a + 1,
+      a + 3,
+      a + 4,
+      a + 1,
+      a + 1,
+      a + 4,
+      a + 2,
+      a + 4,
+      a + 5,
+      a + 2,
+    );
   }
-  geo.setIndex(idx);
+  // Each strip segment owns two edges, allowing independent trails in one draw.
+  const vertices = 6 * (capacity - 1) * 3;
+  const positions = new T.BufferAttribute(
+    new Float32Array(vertices * 3),
+    3,
+  ).setUsage(T.DynamicDrawUsage);
+  const colors = new T.BufferAttribute(
+    new Float32Array(vertices * 4),
+    4,
+  ).setUsage(T.DynamicDrawUsage);
+  geo.setAttribute("position", positions);
+  geo.setAttribute("color", colors);
+  geo.setIndex(triangles);
   const mat = new T.MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
@@ -32,71 +47,126 @@ export function trail(scene) {
   const strip = new T.Mesh(geo, mat);
   strip.frustumCulled = false;
   strip.visible = false;
+  strip.renderOrder = 2;
   scene.add(strip);
-  const history = [],
-    point = new T.Vector3(),
-    col = new T.Color();
-  let prior = "",
-    last = -1;
-  return (actor, f, tick, c, menu) => {
-    const kick = f.act === "hit" && f.chain === 3,
-      phase = f.len - f.left;
-    const live =
-      !menu &&
-      ((f.act === "hit" &&
-        phase >= (kick ? 5 : 2) &&
-        phase < (kick ? 15 : 12)) ||
-        (f.act === "two" && phase > 6 && phase < 29) ||
-        (f.act === "super" && phase > 25));
-    const key = [f.id, f.act, f.chain, f.dir].join(".");
-    if (!live || key !== prior || tick < last) {
+  const paths = Array.from({ length: 3 }, () => []);
+  const col = new T.Color(),
+    white = new T.Color(0xffffff);
+  let last = -1,
+    id = -1,
+    dir = 0,
+    clock = 0;
+  return (actor, f, dt, menu, reset = false, reduced = false) => {
+    if (reset || menu || id !== f.id || dir !== f.dir) {
+      paths.forEach((path) => (path.length = 0));
       strip.visible = false;
-      history.length = 0;
     }
-    prior = key;
-    if (!live || tick === last) return;
-    last = tick;
-    const limbs = actor.limbs;
-    const limb = kick
-      ? limbs[1].shoe
-      : f.act === "hit"
-        ? limbs[f.chain === 2 ? 1 : 0].hand
-        : limbs[limbs[0].hand.position.x > limbs[1].hand.position.x ? 0 : 1]
-            .hand;
-    point.copy(limb.position);
-    point.x = f.x + point.x * f.dir;
-    point.y += f.y;
-    if (!history.length || point.distanceToSquared(history[0].v) > 0.0006)
-      history.unshift({ v: point.clone(), tick });
-    while (
-      history.length &&
-      (history.length > N || tick - history.at(-1).tick > 6)
-    )
-      history.pop();
-    strip.visible = history.length > 1;
-    if (!strip.visible) return;
-    col.set(c).lerp(new T.Color(0xffffff), 0.22);
-    for (let i = 0; i < N; i++) {
-      const a = history[Math.min(i, history.length - 1)],
-        u = 1 - i / (history.length - 1),
-        width = (kick ? 0.185 : 0.114) * Math.max(0, u);
-      for (let j = 0; j < 2; j++) {
-        const k = i * 2 + j;
-        p.set([a.v.x, a.v.y + (j ? width : -width), 0.593], 3 * k);
-        rgb.set(
-          [
-            j ? 1 : col.r,
-            j ? 0.97 : col.g,
-            j ? 0.8 : col.b,
-            Math.max(0, u) * (j ? 0.82 : 0.09) * clamp(1 - (tick - a.tick) / 7),
-          ],
-          4 * k,
-        );
+    id = f.id;
+    dir = f.dir;
+    if (menu || dt === 0) return;
+    clock += dt;
+    const phase = f.len - f.left,
+      kick = f.act === "hit" && f.chain === 3;
+    const hand = f.act === "hit" && !kick && phase >= 2 && phase <= 9;
+    const special =
+      (f.act === "two" || f.act === "one" || f.act === "super") &&
+      phase >= (f.act === "super" ? 24 : 4);
+    const life = reduced ? 0.065 : 0.114;
+    const tint = actor.tint;
+    if (last !== tint) {
+      col.set(tint).lerp(white, 0.22);
+      last = tint;
+    }
+    let n = 0;
+    for (let index = 0; index < 3; index++) {
+      const foot = index === 2,
+        path = paths[index];
+      const limb = foot ? actor.limbs[1].shoe : actor.limbs[index].hand;
+      const x = f.x + limb.position.x * f.dir,
+        y = f.y + limb.position.y;
+      const live = foot
+        ? kick && phase >= 4 && phase <= 13
+        : (hand && index === (f.chain === 2 ? 1 : 0)) ||
+          (special && limb.position.x > 0.4);
+      while (path.length && clock - path[0].time >= life) path.shift();
+      const prev = path.at(-1);
+      if (live && (!prev || Math.hypot(x - prev.x, y - prev.y) > 0.035)) {
+        if (
+          prev &&
+          (clock - prev.time > 0.064 ||
+            Math.hypot(x - prev.x, y - prev.y) > 1.38)
+        )
+          path.length = 0;
+        if (path.length >= capacity) path.shift();
+        path.push({ x, y, time: clock });
+      }
+      if (path.length < 2) continue;
+      const alpha = clamp(1 - (clock - path.at(-1).time) / life);
+      for (let i = 1; i < path.length; i++) {
+        for (let j = i - 1; j <= i; j++) {
+          const a = path[j],
+            b = path[Math.max(j - 1, 0)],
+            c = path[Math.min(j + 1, path.length - 1)];
+          const dx = c.x - b.x,
+            dy = c.y - b.y;
+          const u = j / (path.length - 1),
+            fade = clamp(1 - (clock - a.time) / life);
+          const width =
+            ((foot ? 0.124 : 0.087) * (0.17 + 0.83 * u) * fade) /
+            Math.max(0.001, Math.hypot(dx, dy));
+          const wx = -dy * width,
+            wy = dx * width;
+          const z = actor.root.position.z + 0.61;
+          positions.setXYZ(n, a.x - wx, a.y - wy, z);
+          positions.setXYZ(n + 1, a.x, a.y, z);
+          positions.setXYZ(n + 2, a.x + wx, a.y + wy, z);
+          colors.setXYZW(n, col.r, col.g, col.b, 0);
+          colors.setXYZW(
+            n + 1,
+            1,
+            0.91,
+            0.65,
+            u * fade * alpha * (reduced ? 0.42 : 0.89),
+          );
+          colors.setXYZW(n + 2, col.r, col.g, col.b, 0.19 * u * fade * alpha);
+          n += 3;
+        }
       }
     }
-    geo.attributes.position.needsUpdate =
-      geo.attributes.color.needsUpdate = true;
+    strip.visible = n > 0;
+    if (n) {
+      geo.setDrawRange(0, 2 * n);
+      positions.needsUpdate = colors.needsUpdate = true;
+    }
   };
+}
+// The tapered outer edge carries the light, the inner edge fades into the glove.
+export function sweep() {
+  const positions = [],
+    colors = [],
+    indices = [];
+  for (let i = 0; i <= 30; i++) {
+    const u = i / 30,
+      t = u * 2 - 1,
+      width = Math.sin(Math.PI * u) ** 1.3;
+    for (const k of [0, 0.82, 1]) {
+      positions.push(
+        1 - 0.61 * t * t - (1 - k) * width * 0.225,
+        t * 0.8,
+        0.14 * t,
+      );
+      const alpha = k === 0 ? 0 : k === 1 ? 0.2 : 1;
+      colors.push(1, 1, 1, alpha * width);
+    }
+    if (i)
+      for (let a = i * 3 - 3; a < i * 3 - 1; a++)
+        indices.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
+  geo.setIndex(indices);
+  return geo;
 }
 export function burst(scene) {
   const m = new T.ShaderMaterial({
