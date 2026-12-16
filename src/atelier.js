@@ -158,7 +158,8 @@ export function jacket(id,o){
  const [cx,bx,,,]=charts[id], [y,rows]=outfits[id];
  const scale=[.007,.00723,.00594,.00565,.007,.00696,.00655,.00597][id];
  const body=volume(o,id,rows,cx,bx,y,scale);
- body.userData.mobile=true;
+ body.material=body.material.clone(); body.material.onBeforeCompile=material(id).onBeforeCompile;
+ body.userData.mobile=true;body.name="jacket";
  if(id===3){
    oval(o,0x107e80,0,.422,0,.372,.123,.33,.12);
    oval(o,0x179798,0,.37,0,.359,.095,.341,-.11);

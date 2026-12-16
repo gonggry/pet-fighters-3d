@@ -1,3 +1,4 @@
+import * as career from "./career.js";
 import { scorebook, entrance, resultCard } from "./showdown.js";
 import qrcode from "qrcode-generator";
 import { world, scenery } from "./world.js";
@@ -56,6 +57,11 @@ let book, showMatch;
 let preview = null;
 let lesson = null;
 let meters = [];
+let owner="guest", profile=career.load(owner), starter,lowLife=false,behind=false,perfect=false;
+function useAccount(){
+  const key=account?.user?.id||"guest";
+  if(owner!==key){owner=key;profile=career.load(owner);}
+}
 let run=null;
 const quests={
   story:["冒险闯关","五座场馆 · 逐关完成目标"],
@@ -226,8 +232,10 @@ function refreshHud() {
   $("hud").className=g.p.length>2?"hud4":"";
   $("hud").innerHTML = g.p.length>2 ? '<div class="team side-a">'+blocks.slice(0,2).join("")+'</div><div class="team side-b">'+blocks.slice(2).join("")+"</div>" : blocks.join("");
   meters=setupMeters();
+  if(profile.wear.includes("frame")) $("hud").querySelector('.hp[data-i="'+me+'"] .fighterIcon').classList.add("starFrame");
 }
 function openGame() {
+  starter=g.p[me].id;lowLife=behind=perfect=false;
   hide();
   $("toast").hidden = true;
   active = true;
@@ -422,6 +430,17 @@ function finish(receipt = null) {
   dialog(run?.kind==="survival" ? "生存挑战 · "+(run.n+Number(win))+" 胜" : run?.kind==="story" ? (win ? advance ? "闯关成功" : "全部通关" : "未达关卡目标") : g.winner < 0 ? "平局" : g.forfeit ? "对方离场 · 胜利" : win ? "胜利！" : "惜败",
     resultCard(book.stats[me], vs, w.portraits[g.p[me].id], pets[g.p[me].id][0] + "　·　" + stages[g.map], replay, win),
     home);
+  if(!g.drill && !lesson){
+    const previous=profile;
+    const result=career.award(previous,{id:starter,win,perfect,comeback:behind,low:lowLife});
+    profile=result.c;
+    const kept=career.save(owner,profile);
+    const summary=document.createElement("div");
+    summary.className="reward";
+    summary.textContent="Lv."+career.level(profile.xp)+"  ·  +"+result.gain+" 经验　"+pets[starter][0]+" 熟练度 +"+(win?40:20)+
+      (result.earned.length?"　解锁 "+result.earned.join(" / "):"")+(kept?"":"　仅本次有效");
+    $("panel").querySelector(".numbers").after(summary);
+  }
   $("back").onclick = home;
   $("again").onclick = () => {
     if (onlineMatch && mode === "friend") {
@@ -649,6 +668,7 @@ function endPad(e) {
 }
 async function refreshAccount() {
   account = await cloudApp.session().catch(() => null);
+  useAccount();
   const btn = $("accountBtn");
   if (account) {
     const me = await cloudApp.myRank().catch(() => null),
@@ -664,6 +684,7 @@ async function refreshAccount() {
 async function syncAccount() {
   const s = await cloudApp.session();
   account = s;
+  useAccount();
   if (!s) return null;
   const local = identity.get();
   let row = await cloudApp.myRank().catch(() => null);
@@ -720,7 +741,7 @@ function accountPanel(onDone) {
       .catch(() => {});
     $("acctLogout").onclick = async () => {
       await cloudApp.signOut().catch(() => {});
-      account = null;
+      account = null;useAccount();
       closePanel();
       refreshAccount();
       toast("已退出登录，本机游客身份仍可使用");
@@ -1577,6 +1598,10 @@ function objective(){
   return "";
 }
 function hud() {
+  const mine=g.p[me];
+  if(mine.hp>0 && mine.hp<=10)lowLife=true;
+  if(mine.perfectAt>0)perfect=true;
+  if(g.score[teamOf(g,me)]<g.score[1-teamOf(g,me)] || mine.hp<=20 && g.p.some(p=>p.team!==mine.team&&p.hp>65))behind=true;
   book.update(g);
   if (meters.some((m,i)=>m.id!==g.p[i].id)) refreshHud();
   const line = objective();
@@ -1878,7 +1903,28 @@ $("accountBtn").onclick = () => accountPanel();
   sync();
 })();
 $("pause").onclick = menu;
-$("switch").onclick = () => {
+function cabinet(page="任务",id=hero){
+ const c=profile, tabs=["任务","熟练度","成就","背包"];
+ const meter=(name,n,max,extra)=>'<div class="xpLine"><b>'+name+'</b><span>'+Math.min(n,max)+' / '+max+' · '+extra+'</span><progress max="'+max+'" value="'+n+'"></progress></div>';
+ const content={
+  任务:()=>career.tasks(c,id).map(([label,n,goal,xp])=>meter(label,n,goal,n>=goal?"已领取":"+"+xp+" 经验")).join("")+'<p>每日零点、每周一按北京时间刷新。完成后自动领取。</p>',
+  熟练度:()=>pets.map(([name],i)=>meter(name+" Lv."+career.level(c.mastery[i]),c.mastery[i],200,c.mastery[i]>=200?career.titles[i]:"称号待解锁")).join(""),
+  成就:()=>["三连胜","逆风翻盘","完美格挡","极限反击"].map((m,i)=>'<p>'+(c.medals.includes(m)?"★ ":"◇ ")+m+" · "+["连赢三场","落后再取胜","成功精准格挡","低至 10 生命并完成精准格挡后取胜"][i]+"</p>").join(""),
+  背包:()=>'<div class="playList">'+career.outfits.map(([key,name,price])=>'<button data-wear="'+key+'" '+(c.xp<price?"disabled":"")+'>'+name+'<small>'+(c.xp<price?price+" 经验解锁":c.wear.includes(key)?"已装备 · 点击卸下":"装备")+"</small></button>").join("")+'</div><p>仅改变本机显示，不影响对战属性。</p>'
+ };
+ dialog("成长背包",'<div class="profile"><img src="'+w.portraits[id]+'"><div><b id="playerLabel"></b><br>Lv.'+career.level(c.xp)+'　'+c.xp+' 经验　'+c.wins+' 胜 / '+c.total+' 场</div></div>'+
+   '<div class="row tabs">'+tabs.map(t=>'<button data-tab="'+t+'" class="'+(page===t?"pick":"")+'">'+t+'</button>').join("")+'</div><section class="journal">'+content[page]()+'</section><button id="switch" class="action">更换大厅阵容</button>');
+ $("playerLabel").textContent=identity.get().name+" · "+pets[id][0];
+ for(const el of document.querySelectorAll("[data-tab]"))el.onclick=()=>cabinet(el.dataset.tab,id);
+ for(const el of document.querySelectorAll("[data-wear]"))el.onclick=()=>{
+   const key=el.dataset.wear;
+   c.wear=c.wear.includes(key)?c.wear.filter(k=>k!==key):[...c.wear,key];
+   career.save(owner,c);cabinet(page,id);
+ };
+ $("switch").onclick=()=>{switchPair();hide()};
+}
+$("career").onclick=()=>cabinet();
+function switchPair(){
   const pairs = [
     [3, 2],
     [1, 7],
@@ -1998,7 +2044,7 @@ function loop(now) {
     paused,
     preview,
     shownSub,
-    me,
+    me,profile.wear,
   );
   requestAnimationFrame(loop);
 }

@@ -158,5 +158,17 @@ export function animal(id) {
     legs,
     h,
   });
-  return { root, head, pose, limbs, flash: feedback(root) };
+  const flash=feedback(root);
+  const cloth=trunk.getObjectByName("jacket").material;
+  const gloves=limbs.map(({hand})=>hand.children.find(x=>x.isMesh).material);
+  const original=gloves.map(m=>m.color.clone());
+  function dress(wear){
+    cloth.color.setHex(wear.includes("skin")?0x508bff:0x888888);
+    cloth.emissive.setHex(wear.includes("skin")?0x83c4ff:0xffffff);
+    gloves.forEach((m,i)=>{
+      if(wear.includes("gloves")){m.color.setHex(0xffbd42);m.emissive.setHex(0x9b5414)}
+      else {m.color.copy(original[i]);m.emissive.setHex(0)}
+    });
+  }
+  return { root, head, pose, limbs, flash,dress };
 }

@@ -455,7 +455,7 @@ export function world(canvas) {
     paused = false,
     preview = null,
     sub = 0,
-    self = 0,
+    self = 0, wear = [],
   ) {
     const dt = paused ? 0 : min(0.1, clamp(t - then));
     then = t;
@@ -733,9 +733,18 @@ export function world(canvas) {
       }
       const a = actors[i];
       slot.shadow.visible = !(preview && i);
+      const kit=i===self?wear:[];
+      if(a.outfit!==kit.join(",")){
+        a.dress(kit);
+        a.outfit=kit.join(",");
+      }
       a.root.visible = true;
       a.root.scale.y = a.root.scale.z = g?.boss && i===2 ? 1.23 : 1;
       a.root.rotation.y = preview ? preview.angle : 0;
+      if(!reduced.matches && kit.includes("intro") && g?.phase==="ready" && g.wait<108 && g.wait>42)
+        a.root.rotation.y=2*Math.PI*ease((108-g.wait)/66);
+      if(!reduced.matches && kit.includes("pose") && p.act==="win")
+        a.root.rotation.y=.5*Math.sin(t*7);
       const sample = a.pose(
         p,
         t,
