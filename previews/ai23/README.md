@@ -35,3 +35,9 @@
 - A canceled offline touch no longer enters the next frame while the other finger, keyboard, or a completed tap remains valid.
 - Reduced motion collision-check CPU work without changing pose samples or authoritative combat state on the tested scenarios. This is not a general FPS claim or a verified reduction in live mobile stutter.
 - Same-artifact controls, 1v1 regular and overtime, and 2v2 replay comparisons passed. Exact offline entry SHA-256: b8aaa2bbc0b7b95e5ce3e980ec5448c60a464eff7a6a06c7f975378bdb688cc4. Results: proof/touch-cancel-motion.json.
+
+## R14 independent candidate
+
+- Offline 2v2: focus stays inside the pause modal, returns to the arena on continue, and starts on Play Again after a loss.
+- Keyboard, narrow portrait and landscape touch playthroughs passed. Held Space cannot trigger rematch, and intact controls work after return.
+- Only the offline app UI changed. Exact offline entry SHA-256: 77eb0555edcfa50a5b28393e095289faa46cb50e6beb2342077228f748aa892e. Results: proof/offline-team-return.json.

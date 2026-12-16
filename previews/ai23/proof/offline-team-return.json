@@ -1,0 +1,74 @@
+{
+  "checkedAt": "2026-12-16T19:54:21.248Z",
+  "base": "b8aaa2bbc0b7b95e5ce3e980ec5448c60a464eff7a6a06c7f975378bdb688cc4",
+  "entry": "77eb0555edcfa50a5b28393e095289faa46cb50e6beb2342077228f748aa892e",
+  "app": "f8870a234230a800469c225e5460c03fb489a09b23533fa67a7ecc756f4a4e39",
+  "patch": "c66799ca38423a4012a984660b141fe56ac303f911e31f31587ae5c561498ab3",
+  "modified": [
+    "src/app.js"
+  ],
+  "unmodified": 63,
+  "confirmedProblems": [
+    "Pause first Tab fell on the left pad behind the modal",
+    "The next Tab after resume from settings reopened pause",
+    "Loss result had no focus until a Tab to Close, not Play again"
+  ],
+  "inputResults": [
+    {
+      "view": "keys",
+      "viewport": [
+        1280,
+        720
+      ],
+      "beforeSha": "f564496f4df36d18951a0fe3110e274077c3a0a2fe4f80dd499d7918c5b28802",
+      "afterSha": "005843d78f8c85da7544f8aedbfe176fb5d5255185b4759c51899e650d137adb",
+      "keyboard": 77,
+      "touch": 0,
+      "offlineLoss": "惜败",
+      "keptRoster": true,
+      "moveAfterResumeAnchored": true
+    },
+    {
+      "view": "narrow",
+      "viewport": [
+        320,
+        568
+      ],
+      "beforeSha": "613ae39a7a0697006df6b9689ce02f8e8c452530ea4a3fabc69935dfe96f5225",
+      "afterSha": "30f3e1b2e6a521d4ec4f8220aaf6b412acf7396009e2fb02c08e69c7665107c1",
+      "keyboard": 0,
+      "touch": 14,
+      "offlineLoss": "惜败",
+      "keptRoster": true,
+      "moveAfterResumeAnchored": true
+    },
+    {
+      "view": "landscape",
+      "viewport": [
+        568,
+        320
+      ],
+      "beforeSha": "9d34c7b9a7d4d9eb6d3e152b02ee9933c4a2942f481705abcf42300d95453bed",
+      "afterSha": "b0ecbfe4a89287cbe8d90b37085b1355cc557c0ff5d2deaeec8526b449bd3f59",
+      "keyboard": 0,
+      "touch": 14,
+      "offlineLoss": "惜败",
+      "keptRoster": true,
+      "moveAfterResumeAnchored": true
+    }
+  ],
+  "heldConfirmation": {
+    "noAccidentalReplay": true,
+    "freshEnterReplays": true,
+    "savingReturnsToPauseResume": true,
+    "firstMoveAndHitAfterSaveAccept": true,
+    "evidence": "c2491f6d40ba27b52a613aa3a12eaba45a77dea0814339d45bff0602124721de"
+  },
+  "regressions": {
+    "intro": 14,
+    "inputCancellation": 9,
+    "focusedActions": 27
+  },
+  "scope": "Offline classic CPU 2v2 only. All three first-use paths reached a real gameplay-computed defeat, not an assigned score; the isolated browser accelerates time to observe terminal UI. Keyboard and touch browser events were trusted; app close click in response to trusted Esc is logged as such. Not on-device, real network, or a performance result.",
+  "verified": true
+}

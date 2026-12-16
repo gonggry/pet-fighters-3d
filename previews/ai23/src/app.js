@@ -335,6 +335,13 @@ function leaveTraining() {
   trainingReturn?.focus({preventScroll:true});
 }
 function resumeTraining() { hide(); focusArena(); }
+function localTeamMatch() {
+  return !net && mode === "ai" && play === "classic" && g?.p.length === 4;
+}
+function leaveLocalTeam() {
+  home();
+  $("home").querySelector('[data-mode="ai"]').focus({preventScroll:true});
+}
 function hide() {
   clearTrainingDialog();
   $("shade").hidden = true;
@@ -652,6 +659,8 @@ function menu() {
     focusTrainingDialog("resume");
     return;
   }
+  const localTeam = localTeamMatch();
+  const resume = practice || localTeam ? resumeTraining : hide;
   dialog(
     g.drill ? "练习暂停" : paused ? "对战暂停" : "联机对战仍在继续",
     "<p>" +
@@ -674,7 +683,7 @@ function menu() {
       '<div class="row">' +
       (!net ? '<button id="battlePads">调整按键</button>' : "") +
       '<button id="leave">退出对战</button><button id="resume" class="primary">继续</button></div>',
-    practice ? resumeTraining : hide,
+    resume,
   );
   if (g.drill) {
     if (practice) $("drillPace").onclick = () => {
@@ -692,9 +701,9 @@ function menu() {
     };
     $("restart").onclick = resetDrillRound;
   }
-  $("leave").onclick = practice ? leaveTraining : home;
-  $("resume").onclick = practice ? resumeTraining : hide;
-  if (practice) focusTrainingDialog("resume");
+  $("leave").onclick = practice ? leaveTraining : localTeam ? leaveLocalTeam : home;
+  $("resume").onclick = resume;
+  if (practice || localTeam) focusTrainingDialog("resume");
   if ($("guardTimingToggle")) $("guardTimingToggle").onclick = () => {
     if (!practice || net || !guardTimingAllowed(g)) return;
     timingAid=!timingAid;
@@ -741,6 +750,8 @@ function finish(receipt = null) {
     .filter(Boolean);
   // 联机对局保留连接，支持原地再来一局；人机仍断开。
   const onlineMatch = !!net;
+  const localTeam = localTeamMatch();
+  const leaveResult = localTeam ? leaveLocalTeam : home;
   if (!onlineMatch) {
     net?.stop();
     net = null;
@@ -778,7 +789,7 @@ function finish(receipt = null) {
   const replay = advance ? "进入下一关" : mode === "ai" ? "再来一场" : mode === "friend" ? "再来一局" : "再匹配一局";
   dialog(run?.kind==="survival" ? "生存挑战 · "+(run.n+Number(win))+" 胜" : run?.kind==="story" ? (win ? advance ? "闯关成功" : "全部通关" : "未达关卡目标") : g.winner < 0 ? "平局" : g.forfeit ? "对方离场 · 胜利" : win ? "胜利！" : "惜败",
     resultCard(book.stats[me], vs, w.portraits[g.p[me].id], pets[g.p[me].id][0] + "　·　" + stages[g.map], replay, win),
-    home);
+    leaveResult);
   if(!g.drill && !lesson){
     const previous=profile;
     const result=career.award(previous,{id:starter,win,perfect,comeback:behind,low:lowLife});
@@ -792,7 +803,8 @@ function finish(receipt = null) {
       (result.earned.length?"　解锁 "+result.earned.join(" / "):"")+(kept?"":"　仅本次有效");
     $("panel").querySelector(".numbers").after(summary);
   }
-  $("back").onclick = home;
+  $("back").onclick = leaveResult;
+  if (localTeam) focusTrainingDialog("again");
   $("again").onclick = () => {
     if (onlineMatch && mode === "friend" && !window.PET_CONFIG.cloudEnv) {
       // 原地重开：本人投赞成票，等待所有真人玩家一致后服务端重开同一批座位。
