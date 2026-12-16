@@ -23,3 +23,9 @@
 - 手机模拟测试：暂停面板关键操作在窄横屏可点，教学信息挪开角色；发生重叠时改挪浮层，不更改用户已保存的自定义方向、位置或缩放。常规/微信 UA 各四种视口的前后错触对照通过。
 - 联合回放同时复核横屏和竖屏的普通时间终结提示；并未启用新版加时 HUD、正式角色替换、排位签名或赛季写入。
 - 本次 index.html SHA-256: 5910689b25a0bf07eb6c8aef8e38e70771e2f36875a832f904d25538fe8dd949。实体机仍待实测；公开正式站未随此分支变更。
+
+## R12 independent candidate
+
+- Keyboard accessibility and focus recovery for training; solo overtime HUD clearance on narrow viewports.
+- Chrome desktop and touch simulations passed. Overtime timing and combat rules are unchanged. This does not include 2v2 HUD changes or any final 3D roster replacement.
+- Exact offline entry SHA-256: 0595d993d18d4c20ee599b1df61513cfa0d12f330b22944516b5ae51e56d850f. Results: proof/training-access-overtime.json.

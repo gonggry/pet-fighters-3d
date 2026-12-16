@@ -1,0 +1,756 @@
+{
+  "at": "2026-12-16T19:15:43.608Z",
+  "entrySha": "0595d993d18d4c20ee599b1df61513cfa0d12f330b22944516b5ae51e56d850f",
+  "baseSha": "5910689b25a0bf07eb6c8aef8e38e70771e2f36875a832f904d25538fe8dd949",
+  "patchSha": "f370f976cc7840e501902bee038bf61f420a9e3c6a8f0f52ef7ee80070bf0ab4",
+  "styleSha": "65afa002ee68caf9e198f66a52dd966dd5f8375e03e0c4b9b7b09bf4399a666f",
+  "browser": "159.0.8154.59",
+  "regressions": {
+    "guide": 14,
+    "cancel": 9,
+    "keyboard": 27
+  },
+  "mobile": [
+    {
+      "test": "plain-trusted",
+      "layouts": 96,
+      "portrait": 48,
+      "landscape": 48,
+      "trusted": 120,
+      "edge19": 60,
+      "sheets": 48,
+      "hiddenActions": 0
+    },
+    {
+      "test": "wechat-trusted",
+      "layouts": 98,
+      "portrait": 50,
+      "landscape": 48,
+      "trusted": 121,
+      "edge19": 61,
+      "sheets": 48,
+      "hiddenActions": 0
+    },
+    {
+      "test": "five-touch",
+      "layouts": 28,
+      "portrait": 14,
+      "landscape": 14,
+      "trusted": 28,
+      "edge19": 0,
+      "sheets": 4,
+      "hiddenActions": 0
+    },
+    {
+      "test": "roster",
+      "layouts": 48,
+      "portrait": 16,
+      "landscape": 32,
+      "trusted": 16,
+      "edge19": 16,
+      "sheets": 40,
+      "hiddenActions": 0
+    }
+  ],
+  "verified": true,
+  "appSha": "340ce19d60505c51af336c8e9a12242fc310e9958920d56ca3013a037eb845c2",
+  "custom": [
+    {
+      "agent": "plain",
+      "fixes": 6,
+      "cases": [
+        {
+          "w": 320,
+          "scene": "practice",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            177.109,
+            538.031
+          ],
+          "was": "pause",
+          "now": "one",
+          "menuOffset": "calc(-50% - 31.891px)"
+        },
+        {
+          "w": 320,
+          "scene": "lesson",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            177.109,
+            538.031
+          ],
+          "was": "pause",
+          "now": "one",
+          "menuOffset": "calc(-50% - 31.891px)"
+        },
+        {
+          "w": 568,
+          "scene": "practice",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            349.414,
+            285.172
+          ],
+          "was": "one",
+          "now": "one",
+          "menuOffset": ""
+        },
+        {
+          "w": 568,
+          "scene": "lesson",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            349.414,
+            285.172
+          ],
+          "was": "skipLesson",
+          "now": "one",
+          "menuOffset": "calc(-50% - 51.5858px)"
+        },
+        {
+          "w": 390,
+          "scene": "practice",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            211.992,
+            810
+          ],
+          "was": "pause",
+          "now": "one",
+          "menuOffset": "calc(-50% - 37.008px)"
+        },
+        {
+          "w": 390,
+          "scene": "lesson",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            211.992,
+            810
+          ],
+          "was": "pause",
+          "now": "one",
+          "menuOffset": "calc(-50% - 37.008px)"
+        },
+        {
+          "w": 690,
+          "scene": "practice",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            409.91,
+            319.688
+          ],
+          "was": "one",
+          "now": "one",
+          "menuOffset": ""
+        },
+        {
+          "w": 690,
+          "scene": "lesson",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            409.91,
+            319.688
+          ],
+          "was": "skipLesson",
+          "now": "one",
+          "menuOffset": "calc(-50% - 56.0898px)"
+        }
+      ],
+      "menuChecks": 24,
+      "restoreWidths": [
+        320,
+        568,
+        390,
+        690
+      ]
+    },
+    {
+      "agent": "wechat",
+      "fixes": 6,
+      "cases": [
+        {
+          "w": 320,
+          "scene": "practice",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            177.109,
+            538.031
+          ],
+          "was": "pause",
+          "now": "one",
+          "menuOffset": "calc(-50% - 31.891px)"
+        },
+        {
+          "w": 320,
+          "scene": "lesson",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            177.109,
+            538.031
+          ],
+          "was": "pause",
+          "now": "one",
+          "menuOffset": "calc(-50% - 31.891px)"
+        },
+        {
+          "w": 568,
+          "scene": "practice",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            349.414,
+            279.328
+          ],
+          "was": "one",
+          "now": "one",
+          "menuOffset": ""
+        },
+        {
+          "w": 568,
+          "scene": "lesson",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            349.414,
+            279.328
+          ],
+          "was": "skipLesson",
+          "now": "one",
+          "menuOffset": "calc(-50% - 51.5858px)"
+        },
+        {
+          "w": 390,
+          "scene": "practice",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            211.992,
+            810
+          ],
+          "was": "pause",
+          "now": "one",
+          "menuOffset": "calc(-50% - 37.008px)"
+        },
+        {
+          "w": 390,
+          "scene": "lesson",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            211.992,
+            810
+          ],
+          "was": "pause",
+          "now": "one",
+          "menuOffset": "calc(-50% - 37.008px)"
+        },
+        {
+          "w": 690,
+          "scene": "practice",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            409.91,
+            314.375
+          ],
+          "was": "one",
+          "now": "one",
+          "menuOffset": ""
+        },
+        {
+          "w": 690,
+          "scene": "lesson",
+          "same9PadCentersAndSize": true,
+          "storedBytesUnchanged": true,
+          "skill": [
+            409.91,
+            314.375
+          ],
+          "was": "skipLesson",
+          "now": "one",
+          "menuOffset": "calc(-50% - 56.0898px)"
+        }
+      ],
+      "menuChecks": 24,
+      "restoreWidths": [
+        320,
+        568,
+        390,
+        690
+      ]
+    }
+  ],
+  "trustedPresses": 285,
+  "edge19": 137,
+  "layoutChecks": 270,
+  "accessibility": {
+    "checked": "2026-12-16T19:08:51.145Z",
+    "sha": "0595d993d18d4c20ee599b1df61513cfa0d12f330b22944516b5ae51e56d850f",
+    "base": "5250b89188dd580c9a4c009fed92ec128a31322f326a363ba4fb52ef1520fde6",
+    "measurements": [
+      {
+        "percent": 100,
+        "browser": "Chrome/159.0.8154.59",
+        "css": [
+          1340,
+          750
+        ],
+        "frame": [
+          1340,
+          750
+        ],
+        "fullScreenImages": 8,
+        "dpr": 1,
+        "pinchScale": 1,
+        "reduced": true,
+        "trustedKeyDown": 65,
+        "focusObservations": 56,
+        "checkpoints": 15,
+        "dialogs": 8,
+        "backgroundTabStops": [
+          17,
+          0
+        ],
+        "lessonPrompt": [
+          "按住右方向 D，靠近陪练",
+          "按住右方向 D，靠近陪练"
+        ],
+        "panels": [
+          {
+            "name": "教学暂停",
+            "axButtonCount": [
+              15,
+              4
+            ]
+          },
+          {
+            "name": "训练基地",
+            "axButtonCount": [
+              20,
+              3
+            ]
+          },
+          {
+            "name": "自由练习",
+            "axButtonCount": [
+              37,
+              20
+            ]
+          },
+          {
+            "name": "练习暂停",
+            "axButtonCount": [
+              18,
+              8
+            ]
+          }
+        ]
+      },
+      {
+        "percent": 140,
+        "browser": "Chrome/159.0.8154.59",
+        "css": [
+          957,
+          536
+        ],
+        "frame": [
+          1340,
+          750
+        ],
+        "fullScreenImages": 8,
+        "dpr": 1.399999976158142,
+        "pinchScale": 1,
+        "reduced": true,
+        "trustedKeyDown": 65,
+        "focusObservations": 56,
+        "checkpoints": 15,
+        "dialogs": 8,
+        "backgroundTabStops": [
+          17,
+          0
+        ],
+        "lessonPrompt": [
+          "按住右方向，靠近陪练",
+          "按住右方向 D，靠近陪练"
+        ],
+        "panels": [
+          {
+            "name": "教学暂停",
+            "axButtonCount": [
+              15,
+              4
+            ]
+          },
+          {
+            "name": "训练基地",
+            "axButtonCount": [
+              20,
+              3
+            ]
+          },
+          {
+            "name": "自由练习",
+            "axButtonCount": [
+              37,
+              20
+            ]
+          },
+          {
+            "name": "练习暂停",
+            "axButtonCount": [
+              18,
+              8
+            ]
+          }
+        ]
+      },
+      {
+        "percent": 200,
+        "browser": "Chrome/159.0.8154.59",
+        "css": [
+          670,
+          375
+        ],
+        "frame": [
+          1340,
+          750
+        ],
+        "fullScreenImages": 9,
+        "dpr": 2,
+        "pinchScale": 1,
+        "reduced": true,
+        "trustedKeyDown": 65,
+        "focusObservations": 56,
+        "checkpoints": 15,
+        "dialogs": 8,
+        "backgroundTabStops": [
+          17,
+          0
+        ],
+        "lessonPrompt": [
+          "按住右方向，靠近陪练",
+          "按住右方向 D，靠近陪练"
+        ],
+        "panels": [
+          {
+            "name": "教学暂停",
+            "axButtonCount": [
+              15,
+              4
+            ]
+          },
+          {
+            "name": "训练基地",
+            "axButtonCount": [
+              20,
+              3
+            ]
+          },
+          {
+            "name": "自由练习",
+            "axButtonCount": [
+              37,
+              20
+            ]
+          },
+          {
+            "name": "练习暂停",
+            "axButtonCount": [
+              18,
+              8
+            ]
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "percent": 140,
+        "browser": "Chrome/159.0.8154.59",
+        "css": [
+          957,
+          536
+        ],
+        "frame": [
+          1340,
+          750
+        ],
+        "fullScreenImages": 2,
+        "dpr": 1.399999976158142,
+        "pinchScale": 1,
+        "reduced": true,
+        "trustedKeyDown": 116,
+        "focusObservations": 89,
+        "checkpoints": 21,
+        "dialogs": 11,
+        "returnTargets": {
+          "reverse-loop": "drills",
+          "close-training": "training",
+          "skip-return": "training",
+          "stage-back": "stageName",
+          "swap-back": "foe",
+          "draft-return": "training",
+          "manual-return": "guide",
+          "manual-back-editor": "manualEdit",
+          "manual-close": "guide",
+          "practice-resume": "fight",
+          "editor-practice": "editKeys",
+          "editor-closed": "resume",
+          "practice-space-back": "training"
+        }
+      },
+      {
+        "percent": 200,
+        "browser": "Chrome/159.0.8154.59",
+        "css": [
+          670,
+          375
+        ],
+        "frame": [
+          1340,
+          750
+        ],
+        "fullScreenImages": 2,
+        "dpr": 2,
+        "pinchScale": 1,
+        "reduced": true,
+        "trustedKeyDown": 116,
+        "focusObservations": 89,
+        "checkpoints": 21,
+        "dialogs": 11,
+        "returnTargets": {
+          "reverse-loop": "drills",
+          "close-training": "training",
+          "skip-return": "training",
+          "stage-back": "stageName",
+          "swap-back": "foe",
+          "draft-return": "training",
+          "manual-return": "guide",
+          "manual-back-editor": "manualEdit",
+          "manual-close": "guide",
+          "practice-resume": "fight",
+          "editor-practice": "editKeys",
+          "editor-closed": "resume",
+          "practice-space-back": "training"
+        }
+      }
+    ],
+    "entries": [
+      {
+        "percent": 140,
+        "browser": "Chrome/159.0.8154.59",
+        "css": [
+          957,
+          536
+        ],
+        "frame": [
+          1340,
+          750
+        ],
+        "fullScreenImages": 2,
+        "dpr": 1.399999976158142,
+        "pinchScale": 1,
+        "reduced": true,
+        "trustedKeyDown": 104,
+        "focusObservations": 91,
+        "checkpoints": 10,
+        "dialogs": 3,
+        "returnTargets": {
+          "manual-return": "manualEdit",
+          "return-guide": "guide",
+          "return-galleryOpen": "galleryOpen",
+          "return-ai": "ai"
+        },
+        "remapped": "按住右方向 J，靠近陪练"
+      },
+      {
+        "percent": 200,
+        "browser": "Chrome/159.0.8154.59",
+        "css": [
+          670,
+          375
+        ],
+        "frame": [
+          1340,
+          750
+        ],
+        "fullScreenImages": 2,
+        "dpr": 2,
+        "pinchScale": 1,
+        "reduced": true,
+        "trustedKeyDown": 104,
+        "focusObservations": 91,
+        "checkpoints": 10,
+        "dialogs": 3,
+        "returnTargets": {
+          "manual-return": "manualEdit",
+          "return-guide": "guide",
+          "return-galleryOpen": "galleryOpen",
+          "return-ai": "ai"
+        },
+        "remapped": "按住右方向 J，靠近陪练"
+      }
+    ],
+    "verified": true,
+    "motion": "Reduced-motion media emulated. No modal animation. Existing home gleam on the quick-match pseudo-element continues in both versions. No claim about WebGL animation or a real OS screen reader.",
+    "primaryTrustedKeyDown": 427,
+    "trustedKeyDown": 635,
+    "pauseComparison": [
+      {
+        "percent": 100,
+        "keys": 140,
+        "actor": "噜噜",
+        "actions": [
+          "jumpExerciseToggle",
+          "block",
+          "drillPace",
+          "guardTimingToggle",
+          "luluObsToggle",
+          "restart"
+        ],
+        "oldAutoPauses": 5,
+        "newAutoPauses": 0,
+        "restoredByTab": "practiceRetry",
+        "nestedCalibration": "calBack -> calToggle"
+      },
+      {
+        "percent": 140,
+        "keys": 140,
+        "actor": "噜噜",
+        "actions": [
+          "jumpExerciseToggle",
+          "block",
+          "drillPace",
+          "guardTimingToggle",
+          "luluObsToggle",
+          "restart"
+        ],
+        "oldAutoPauses": 5,
+        "newAutoPauses": 0,
+        "restoredByTab": "practiceRetry",
+        "nestedCalibration": "calBack -> calToggle"
+      },
+      {
+        "percent": 200,
+        "keys": 140,
+        "actor": "噜噜",
+        "actions": [
+          "jumpExerciseToggle",
+          "block",
+          "drillPace",
+          "guardTimingToggle",
+          "luluObsToggle",
+          "restart"
+        ],
+        "oldAutoPauses": 5,
+        "newAutoPauses": 0,
+        "restoredByTab": "practiceRetry",
+        "nestedCalibration": "calBack -> calToggle"
+      }
+    ],
+    "pauseBase": "4ed60195b37f46c5f263d37acfa692da7eeb1fd0204143c668fb5c217b10d9dd",
+    "withPracticeKeyDown": 1055
+  },
+  "patchChain": {
+    "at": "2026-12-16T19:05:21.201Z",
+    "target": "0595d993d18d4c20ee599b1df61513cfa0d12f330b22944516b5ae51e56d850f",
+    "app": "340ce19d60505c51af336c8e9a12242fc310e9958920d56ca3013a037eb845c2",
+    "style": "65afa002ee68caf9e198f66a52dd966dd5f8375e03e0c4b9b7b09bf4399a666f",
+    "runs": [
+      {
+        "sourceEntry": "5910689b25a0bf07eb6c8aef8e38e70771e2f36875a832f904d25538fe8dd949",
+        "sourceApp": "2e3b3b33350798746924df3712490e0e348b88f47977d2faa20be0b00a52a0ac",
+        "sourceStyle": "f267258934cf744b8151e6c86637846f849d4fe57cba449ce322d9b372456825",
+        "patch": "next.from-5910689b.patch",
+        "sha256": "f370f976cc7840e501902bee038bf61f420a9e3c6a8f0f52ef7ee80070bf0ab4",
+        "files": [
+          "app.js",
+          "style.css"
+        ],
+        "applies": true,
+        "byteExact": true
+      },
+      {
+        "sourceEntry": "986ed04cb65214b54f18c4a437cfd6db61615e76be87713ef60d56b45bf9da46",
+        "sourceApp": "aebb33a71f6d0a22cb37179c6a1c9a629a1e5fcb47562543f9a8d4ce7b93fa6d",
+        "sourceStyle": "f267258934cf744b8151e6c86637846f849d4fe57cba449ce322d9b372456825",
+        "patch": "next.from-986ed04c.patch",
+        "sha256": "7a2c596f9acc6c3b596621b3cbc4607c0d864a41f506f28b79ced527cb74d0aa",
+        "files": [
+          "app.js",
+          "style.css"
+        ],
+        "applies": true,
+        "byteExact": true
+      },
+      {
+        "sourceEntry": "54657b9ec506065f6126ff48350a8f47208f081b39df261294eae4853e22dfe2",
+        "sourceApp": "f067bda40ae6607bb718176bbbee417637d778cfdb13077d8c9508175f661ec6",
+        "sourceStyle": "65afa002ee68caf9e198f66a52dd966dd5f8375e03e0c4b9b7b09bf4399a666f",
+        "patch": "next.from-54657b9e.patch",
+        "sha256": "e6f3fb01bfa95de6e3631bc22b51070445990cf35c71112c3810484f561a60b3",
+        "files": [
+          "app.js"
+        ],
+        "applies": true,
+        "byteExact": true
+      }
+    ]
+  },
+  "duelHUD": {
+    "samePureEntry": true,
+    "sha": "0595d993d18d4c20ee599b1df61513cfa0d12f330b22944516b5ae51e56d850f",
+    "inputScope": "OT: two deterministic programmatic legal input tapes, no injected scores, damage or clock values; independently run via original Node simulation and browser. Standard control: existing actual keyboard + AI masks. Counts aggregate replays of the same two tapes across named headless Chrome profiles. No phone, live network or blanket visual guarantee.",
+    "sourceEvidence": "../../vfx/next-overtime-check/acceptance.json",
+    "evidenceSha": "b2474b9b98f00d8254dd1b5d7acdf96e087be7e044e67acdd81171352ab7d407",
+    "comparedSourceFiles": 63,
+    "OT": {
+      "modes": [
+        "combined/568x320/normal",
+        "combined/390x844/normal",
+        "combined/320x568/normal",
+        "combined/690x390/normal",
+        "combined/844x390/normal",
+        "combined/1280x720/normal",
+        "combined/1280x720/reduced",
+        "combined/412x915/normal"
+      ],
+      "totalSteps": 53552,
+      "totalRounds": 32,
+      "seen": 3424,
+      "maxOldTimerIn568x320": 80.3125,
+      "maxOldBarCrossIn568x320": 3.2890625,
+      "minInset": 1.953125,
+      "minBar": 2.3828125,
+      "maxOverlap": 0
+    },
+    "normal": {
+      "modes": [
+        "combined/568x320/normal",
+        "combined/390x844/normal",
+        "combined/690x390/normal",
+        "combined/1280x720/reduced"
+      ],
+      "totalSteps": 13488,
+      "totalRounds": 16,
+      "seen": 1712,
+      "maxOldTimerIn568x320": 0,
+      "maxOldBarCrossIn568x320": 0,
+      "minInset": 1.953125,
+      "minBar": 4,
+      "maxOverlap": 0
+    },
+    "stateSteps": 67040,
+    "visibleTitleFrames": 5136
+  }
+}

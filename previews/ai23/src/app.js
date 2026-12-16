@@ -292,8 +292,19 @@ function toast(s) {
   clearTimeout(toastID);
   toastID = setTimeout(() => ($("toast").hidden = true), 3200);
 }
+// Keep the training overlay modal to keyboard and accessibility navigation.
+// Release only the regions we suspended, including on a nested dialog swap.
+const trainingBackground = [];
+let trainingReturn = null;
+function clearTrainingDialog() {
+  const panel = $("panel");
+  if (!panel.classList.contains("trainingFocus")) return;
+  panel.classList.remove("trainingFocus");
+  for (const attr of ["role","aria-modal","aria-labelledby"]) panel.removeAttribute(attr);
+  while (trainingBackground.length) trainingBackground.pop().inert = false;
+}
 function dialog(title, content, close = hide) {
-  $("panel").classList.remove("trainingFocus");
+  clearTrainingDialog();
   $("panel").scrollTop = 0;
   $("panel").innerHTML =
     "<h2>" +
@@ -306,11 +317,26 @@ function dialog(title, content, close = hide) {
   $("panel").querySelector(".close").onclick = close;
 }
 function focusTrainingDialog(next) {
-  $("panel").classList.add("trainingFocus");
-  $(next).focus({preventScroll:true});
+  const panel = $("panel");
+  panel.classList.add("trainingFocus");
+  panel.querySelector("h2").id = "trainingDialogTitle";
+  panel.setAttribute("role","dialog");
+  panel.setAttribute("aria-modal","true");
+  panel.setAttribute("aria-labelledby","trainingDialogTitle");
+  for (const region of [$("home"), $("tools"), $("fight")]) {
+    if (region.inert) continue;
+    trainingBackground.push(region);
+    region.inert = true;
+  }
+  if (next) $(next).focus({preventScroll:true});
+}
+function leaveTraining() {
+  home();
+  trainingReturn?.focus({preventScroll:true});
 }
 function resumeTraining() { hide(); focusArena(); }
 function hide() {
+  clearTrainingDialog();
   $("shade").hidden = true;
   paused = false;
 }
@@ -481,11 +507,13 @@ function clearLesson() {
   for (const b of pressed.values()) b.classList.remove("targetKey");
 }
 const touchControls = matchMedia("(pointer:coarse), (max-width:960px)");
+// Narrow desktop windows (including browser zoom) still need the bound key.
+const coarseInput = matchMedia("(pointer:coarse)");
 function lessonPrompt(part) {
   const key = controls.find(([action]) => action === part.key)[1];
-  return part.text.replace(/ [A-Z]\b/, touchControls.matches ? "" : " " + key);
+  return part.text.replace(/ [A-Z]\b/, coarseInput.matches ? "" : " " + key);
 }
-touchControls.addEventListener("change", () => {
+coarseInput.addEventListener("change", () => {
   if (lesson && !lesson.advanceAt) $("lessonText").textContent = lessonPrompt(lessons[lesson.index]);
 });
 function teach(index) {
@@ -524,7 +552,7 @@ function checkLesson() {
   paused = true;
   reset();
   dialog("教学完成！", '<p class="center">五招都学会了。来打一场，试试什么时候进攻、什么时候防守。</p>' +
-    '<div class="row"><button id="freePlay">自由练习</button><button id="firstFight" class="primary">挑战简单电脑</button></div>', home);
+    '<div class="row"><button id="freePlay">自由练习</button><button id="firstFight" class="primary">挑战简单电脑</button></div>', leaveTraining);
   $("freePlay").onclick = () => { setDifficulty(3); cpu(); };
   $("firstFight").onclick = () => { level = 0; cpu(); };
   focusTrainingDialog("freePlay");
@@ -618,7 +646,7 @@ function menu() {
   if (lesson) {
     dialog("教学暂停", '<p class="center">' + lessonPrompt(lessons[lesson.index]) + '</p>' +
       '<div class="row"><button id="leave">回大厅</button><button id="restart">重试这步</button><button id="resume" class="primary">继续</button></div>',resumeTraining);
-    $("leave").onclick = home;
+    $("leave").onclick = leaveTraining;
     $("restart").onclick = () => teach(lesson.index);
     $("resume").onclick = resumeTraining;
     focusTrainingDialog("resume");
@@ -653,36 +681,36 @@ function menu() {
       cyclePace(g);
       if (!guardTimingAllowed(g)) timingAid=false;
       if (jumpExercise) setJumpExercise(false);
-      hide();
+      resumeTraining();
     };
     $("block").onclick = () => {
       if (practice) setPace(g, 0);
       g.drill.block = !g.drill.block;
       timingAid=false;
       if (jumpExercise) setJumpExercise(false);
-      hide();
+      if (practice) resumeTraining(); else hide();
     };
     $("restart").onclick = resetDrillRound;
   }
-  $("leave").onclick = home;
+  $("leave").onclick = practice ? leaveTraining : home;
   $("resume").onclick = practice ? resumeTraining : hide;
   if (practice) focusTrainingDialog("resume");
   if ($("guardTimingToggle")) $("guardTimingToggle").onclick = () => {
     if (!practice || net || !guardTimingAllowed(g)) return;
     timingAid=!timingAid;
-    hide();
+    resumeTraining();
     showPracticeCue(true);
   };
   if ($("jumpExerciseToggle")) $("jumpExerciseToggle").onclick = () => {
     if (!practice || net || !jumpAllowed(g)) return;
     const on=!jumpExercise;
-    hide();
+    resumeTraining();
     setJumpExercise(on);
   };
   if ($("luluObsToggle")) $("luluObsToggle").onclick = () => {
     if(!luluObservationAllowed())return;
     const open=!luluObserve.open;
-    hide();
+    resumeTraining();
     if(open)w.calibrate(false);
     luluObserve.setOpen(open);
   };
@@ -850,8 +878,9 @@ function guide(previousTab, fromEditor = false) {
       tabs[next].focus();
     };
   });
-  const initial = Number.isInteger(previousTab) ? previousTab : touchControls.matches ? 1 : 0;
+  const initial = Number.isInteger(previousTab) ? previousTab : coarseInput.matches ? 1 : 0;
   show(initial);
+  focusTrainingDialog();
   (fromEditor ? $("manualEdit") : tabs[initial]).focus({preventScroll:true});
   $("manualEdit").onclick = () => {
     const tab=tabs.findIndex(b=>b.classList.contains("pick"));
@@ -859,7 +888,7 @@ function guide(previousTab, fromEditor = false) {
     openPadEditor("manual",tab);
     if (tab===0) bindings.show(true);
   };
-  $("manualStart").onclick = () => teach(0);
+  $("manualStart").onclick = () => { trainingReturn = $("guide"); teach(0); };
 }
 const specials = [
   "防御＋专属蓄力，松开专属重击",
@@ -1584,7 +1613,7 @@ function setStage(button, i) {
   button.innerHTML = stageLabel(i);
 }
 
-function select(kind, code = "") {
+function select(kind, code = "", launcher = null) {
   mode = kind;
   if(play==="brawl")format=2;
   if(play==="boss")format=1;
@@ -1598,8 +1627,8 @@ function select(kind, code = "") {
     random: "快速对战",
     rank: "排位赛",
   };
-  const homeButton = play === "classic" ? document.querySelector('[data-mode="' + kind + '"]')
-    : $(play === "boss" ? "adventure" : "playMode");
+  const homeButton = launcher || (play === "classic" ? document.querySelector('[data-mode="' + kind + '"]')
+    : $(play === "boss" ? "adventure" : "playMode"));
   const modeName = play === "boss" ? "双人合作 · 白虎首领" : modes.find(m => m.id === play)?.name;
   const options = (key, choices, current) => choices.map(([value, name]) =>
     '<button data-' + key + '="' + value + '" class="' +
@@ -1656,10 +1685,11 @@ function select(kind, code = "") {
     () => { hide(); homeButton?.focus({preventScroll:true}); }
   );
   function render(selector, typed = $("code")?.value, scroll = $("panel").scrollTop) {
-    select(kind, typed);
+    select(kind, typed, launcher);
     $("panel").scrollTop = scroll;
     $("panel").querySelector(selector).focus({preventScroll:true});
   }
+  if (selectingPractice) focusTrainingDialog();
   $("panel").querySelector("[data-pet].pick").focus({preventScroll:true});
   for (const b of document.querySelectorAll("[data-format]")) {
     b.onclick = () => {
@@ -1683,6 +1713,7 @@ function select(kind, code = "") {
     const scroll = $("panel").scrollTop;
     const back = () => render(selector, typed, scroll);
     dialog(title, content, back);
+    if (selectingPractice) focusTrainingDialog();
     const grid = $("panel").querySelector(".draftGrid");
     wireGrid(grid, i => { pick(i); back(); });
     grid.querySelector(".pick").focus();
@@ -1728,6 +1759,7 @@ function select(kind, code = "") {
       };
     });
     $("begin").onclick = () => {
+      if (selectingPractice) trainingReturn = homeButton;
       pendingSettle = null;
       cpu();
     };
@@ -2172,6 +2204,7 @@ function hud() {
       if (b.style.width !== width) b.style.width = width;
     });
   }
+  $("timer").classList.toggle("overtimeClock", !!g.ot && !g.drill && g.p.length === 2);
   $("timer").firstChild.textContent = g.drill
     ? "∞"
     : g.ot
@@ -2461,7 +2494,7 @@ $("audio").onclick = () => {
   };
 };
 $("guide").onclick = guide;
-$("learn").onclick = () => teach(0);
+$("learn").onclick = () => { trainingReturn = $("learn"); teach(0); };
 $("training").onclick = () => {
   dialog("训练基地",
     '<div id="practiceLaunchBrief" class="practiceBrief">' +
@@ -2470,16 +2503,16 @@ $("training").onclick = () => {
     '</div><div class="row"><button id="tutorial">新手教学</button>' +
     '<button class="primary" id="drills" aria-describedby="practiceLaunchBrief">自由练习</button></div>',
     () => { hide(); $("training").focus({preventScroll:true}); });
-  $("drills").focus({preventScroll:true});
-  $("tutorial").onclick = () => teach(0);
+  focusTrainingDialog("drills");
+  $("tutorial").onclick = () => { trainingReturn = $("training"); teach(0); };
   $("drills").onclick = () => {
     play = "classic";
     format = 1;
     setDifficulty(3);
-    select("ai");
+    select("ai", "", $("training"));
   };
 };
-$("skipLesson").onclick = home;
+$("skipLesson").onclick = leaveTraining;
 $("padBtn").onclick = () => openPadEditor("home");
 $("editKeys").onclick = () => {
   if (!editing) return;
@@ -2493,7 +2526,12 @@ $("playMode").onclick = () => openPlayMenu();
 $("editReset").onclick = () => {
   if (!editing) return;
   if (!$("keyEditor").hidden) return bindings.restore();
+  // Reset is a preview: discard a pending drag and its cached transforms.
+  // Only Save commits; Cancel must still return to the previous layout.
+  endPad();
   editing.draft = layout.normalize(null);
+  layoutPads($("controls"), editing.draft, $("pause"));
+  measurePadBase();
   applyPadOffsets(editing.draft);
   toast("已恢复默认布局，点击保存生效");
 };
@@ -2648,6 +2686,7 @@ for (const [i, p] of pets.entries()) {
 }
 $("galleryClose").onclick = closeGallery;
 $("tryout").onclick = () => {
+  trainingReturn = $("galleryOpen");
   closeGallery();
   play = "classic";
   mode = "ai";

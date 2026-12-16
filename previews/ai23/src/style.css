@@ -3048,6 +3048,22 @@ body:has(#shade:not([hidden]),#rotateGuide:not([hidden])) #calHud,.pad-editing #
 }
 
 
+/* Keep the longer overtime counter clear of the duel meters and KO slot. */
+#timer.overtimeClock strong {
+  font-size: 2.8em;
+  line-height: 1.373;
+}
+@media (orientation: portrait) {
+  #timer.overtimeClock strong { font-size: 2.18em; line-height: 1.764; }
+}
+@media (max-width: 760px), (max-height: 540px) and (orientation: landscape) {
+  #timer.overtimeClock { padding-inline: 14px; }
+  #timer.overtimeClock strong { font-size: max(10px, 1.9em); line-height: 2.024; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #timer.overtimeClock strong { font-size: max(10px, 1.55em); line-height: 2.48; }
+}
+
 /* Same row and height as the original round number, below the number of
    seconds. The real result badge never enters the portrait / combat area. */
 #timer small:has(> #announce.roundFinishLabel) { white-space: nowrap; }
