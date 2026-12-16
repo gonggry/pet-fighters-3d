@@ -1,3 +1,4 @@
+import { scorebook, entrance, resultCard } from "./showdown.js";
 import qrcode from "qrcode-generator";
 import { world } from "./world.js";
 import { localSampler } from "./predict.js";
@@ -51,6 +52,7 @@ try {
   throw e;
 }
 $("version").textContent = "BUILD " + version;
+let book, showMatch;
 let preview = null;
 let lesson = null;
 let meters = [];
@@ -134,6 +136,8 @@ function reset() {
   tap = 0;
 }
 function home() {
+  $("versus").hidden = true;
+  showMatch = null;
   clearLesson();
   net?.stop();
   net = null;
@@ -234,6 +238,9 @@ function openGame() {
     $("hud").innerHTML = blocks.join("");
   }
   meters = setupMeters();
+  book = scorebook();
+  $("versus").className = "";
+  if (net) showMatch = entrance($("versus"), g, me, peers, w.portraits, sound);
 }
 const orientationQuery = matchMedia("(orientation: portrait)");
 orientationQuery.addEventListener("change", reset);
@@ -362,6 +369,7 @@ function menu() {
 }
 function finish(receipt = null) {
   done = true;
+  book.update(g);
   $("linkHint").hidden = true;
   const myTeam = teamOf(g, me),
     win = g.winner === myTeam,
@@ -397,20 +405,21 @@ function finish(receipt = null) {
         })
         .catch(() => toast("积分结算失败，请确认云端已更新结算函数或稍后查看排行"));
   }
-  dialog(
-    win ? "胜利！" : "再接再厉",
-    "<h1>" +
-      vs +
-      '</h1><div class="row"><button id="back">回到大厅</button><button class="primary" id="again">' +
-      (mode === "ai" ? "再来一场" : "重新组局") +
-      "</button></div>",
-    home,
-  );
+  sound(win ? "victory" : "defeat");
+  const replay = mode === "ai" ? "再来一场" : mode === "friend" ? "重新组局" : "再匹配一局";
+  dialog(win ? "胜利！" : "惜败",
+    resultCard(book.stats[me], vs, w.portraits[g.p[me].id], pets[g.p[me].id][0] + "　·　" + stages[g.map], replay, win),
+    home);
   $("back").onclick = home;
   $("again").onclick = () => {
     home();
     if (mode === "ai") cpu();
-    else select(mode);
+    else if (mode === "friend") select(mode);
+    else {
+      if (mode === "rank" && !account) return select(mode);
+      pendingSettle = mode === "rank" ? "rank" : null;
+      online("random", undefined, true);
+    }
   };
 }
 function guide() {
@@ -925,7 +934,7 @@ function select(kind, code = "") {
   const labels = {
     ai: "人机对战",
     friend: "好友房间",
-    random: "随机匹配",
+    random: "快速对战",
     rank: "排位赛",
   };
   const buttons = (label, names, value, key) =>
@@ -1099,6 +1108,7 @@ function select(kind, code = "") {
 function wait(msg, extra = "") {
   dialog(
     "联机对战",
+    (extra ? "" : '<div class="searchRing"><img alt="" src="' + w.portraits[hero] + '"></div>') +
     '<p class="center" id="waitMsg">' +
       msg +
       '</p><p class="center waitHint" id="waitHint"></p>' +
@@ -1129,13 +1139,18 @@ function noteQueue(q) {
   }
   if (el.textContent !== text) el.textContent = text;
 }
-function online(type, code) {
+function online(type, code, requeue = false) {
   if (
     location.protocol === "file:" &&
     !window.PET_CONFIG.cloudEnv &&
     !window.PET_CONFIG.ws
   ) {
-    toast("联机请先启动随包的联机服务，再从浏览器进入房间");
+    if (window.PET_CONFIG.website) {
+      const site = new URL(window.PET_CONFIG.website);
+      site.hash = type === "join" ? "room=" + code + (format === 2 ? "&size=2" : "") :
+        ["play", mode, format, hero, map].join("-");
+      location.assign(site.href);
+    } else toast("请打开游戏的线上网址参加联机对战");
     return;
   }
   if (type === "create" || type === "join") pendingSettle = null;
@@ -1289,6 +1304,7 @@ function online(type, code) {
   net = connect(
     {
       mode: type,
+      cinematic: true, requeue,
       code,
       id: hero,
       map,
@@ -1329,6 +1345,7 @@ function online(type, code) {
         format = g.p.length > 2 ? 2 : 1;
         if (d.peers) peers = d.peers;
         if (!active) openGame();
+        book.update(g);
         const offline = d.offline?.map(({ seat, seconds }) => {
           const role = g.p[seat].team === g.p[me].team ? "队友" : "对手";
           return role + " " + pets[g.p[seat].id][0] + " 断线 · " + seconds + " 秒";
@@ -1346,7 +1363,7 @@ function online(type, code) {
           !window.PET_CONFIG.cloudEnv;
         wait(
           loop
-            ? "同一台电脑可另开页面加入。手机联机请使用启动窗口给出的局域网网址。"
+            ? "本机预览中，另开同一网址即可加入。"
             : "好友扫码选角或输入房间号，等待加入…",
           '<div class="invite"><div id="qr"></div><div><div id="roomHost" class="roomHost"></div><h1 id="roomNumber"></h1><input readonly id="shareURL" aria-label="邀请链接"><button class="primary action" id="copy">复制邀请链接</button></div></div>',
         );
@@ -1434,6 +1451,8 @@ function setupMeters() {
   });
 }
 function hud() {
+  book.update(g);
+  if (showMatch && !showMatch(g)) showMatch = null;
   const myTeam = teamOf(g, me);
   for (let i = 0; i < g.p.length; i++) {
     const { score, lag, bars } = meters[i], a = g.p[i];
@@ -1670,6 +1689,15 @@ $("audio").onclick = () =>
   ($("audio").innerHTML = svg(toggle() ? "sound" : "mute"));
 $("guide").onclick = guide;
 $("learn").onclick = () => teach(0);
+$("training").onclick = () => {
+  dialog("训练基地", '<div class="row"><button id="tutorial">新手教学</button><button class="primary" id="drills">自由练习</button></div>');
+  $("tutorial").onclick = () => teach(0);
+  $("drills").onclick = () => {
+    format = 1;
+    level = 3;
+    select("ai");
+  };
+};
 $("skipLesson").onclick = home;
 $("padBtn").onclick = () => openPadEditor("home");
 $("editReset").onclick = () => {
@@ -1797,6 +1825,7 @@ function loop(now) {
             : bot(g, level, (ai[i] ??= {}), Math.random, i),
       );
       step(g, keys);
+      book.update(g);
       tap = 0;
       sum -= 1000 / 60;
       if (lesson) checkLesson();
@@ -1845,6 +1874,16 @@ $("loading").hidden = true;
   await refreshAccount();
 })();
 function readInvite() {
+  const play = location.hash.match(/^#play-(random|rank|friend)-([12])-([0-7])-(\d+)$/);
+  if (play && !active && !net && location.protocol !== "file:") {
+    history.replaceState(null, "", location.pathname + location.search);
+    format = +play[2];
+    hero = +play[3];
+    map = +play[4] < stages.length ? +play[4] : 0;
+    select(play[1]);
+    if (play[1] === "random") $("begin").click();
+    return;
+  }
   const invite = location.hash.match(/^#room=(\d{6})(?:&size=(2))?$/);
   if (!invite || active || net) return;
   if (preview) closeGallery();

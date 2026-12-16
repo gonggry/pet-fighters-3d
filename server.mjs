@@ -290,6 +290,7 @@ export function arena(options = {}) {
       if (p.bot) p.send = () => {};
     });
     const m = { players: seats, game: match(seats.map((p) => p.id), map) };
+    if (seats.every(p => p.bot || p.cinematic)) m.game.wait = seats.every(p => p.bot || p.requeue) ? 168 : 240;
     active.add(m);
     stats.matchesStarted++;
     log("info", "match_start", {
@@ -405,6 +406,8 @@ export function arena(options = {}) {
       ![0, 1, 2].includes(msg.map)
     )
       return u.send({ error: "角色或场地无效" });
+    u.cinematic = msg.cinematic === true;
+    u.requeue = msg.requeue === true;
     u.canResume = !!u.ws && msg.recover === true;
     u.id = msg.id;
     u.map = msg.map;
@@ -527,6 +530,7 @@ export function arena(options = {}) {
       uid: p.uid || "",
       tag: p.tag || "",
       bot: !!p.bot,
+      ...(p.verified ? { rating: p.rating } : {}),
     };
   }
   function snapshot(p) {

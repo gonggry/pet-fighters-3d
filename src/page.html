@@ -14,10 +14,11 @@
   <div class="ribbon">PAW&nbsp; FIGHTERS</div>
  </div>
  <nav>
-  <button data-mode="rank" class="primary"><i data-icon="rank"></i>排位赛<b>›</b></button>
-  <button data-mode="ai"><i data-icon="bot"></i>人机对战<b>›</b></button>
-  <button data-mode="friend"><i data-icon="users"></i>好友房间<b>›</b></button>
-  <button data-mode="random"><i data-icon="world"></i>随机匹配<b>›</b></button>
+  <button data-mode="random" class="primary"><i data-icon="world"></i>快速对战<b>›</b></button>
+  <button data-mode="rank"><i data-icon="rank"></i>排位竞技</button>
+  <button data-mode="friend"><i data-icon="users"></i>好友开黑</button>
+  <button data-mode="ai"><i data-icon="bot"></i>人机挑战</button>
+  <button id="training"><i data-icon="hit"></i>训练基地</button>
  </nav>
  <div id="browse"><button id="accountBtn">登录</button><button id="rankBoardBtn">排行榜</button><button id="padBtn">按键设置</button><button id="identityOpen">我的身份</button><button id="galleryOpen">角色图鉴</button><button id="switch"><i data-icon="shuffle"></i>换一组</button></div>
  <small id="version"></small>
@@ -46,6 +47,7 @@
  <button id="pause" aria-label="对局菜单" data-icon="pause"></button>
  <div id="editBar" hidden><span>按住按键拖动位置，拖右下角圆点缩放</span><div><button id="editReset" type="button">恢复默认</button><button id="editCancel" type="button">取消</button><button id="editSave" type="button" class="primary">保存</button></div></div>
 </section>
+<div id="versus" aria-live="polite" hidden></div>
 <div id="shade" hidden><article id="panel"></article></div>
 <div id="toast" role="status" hidden></div>
 <div id="rotateGuide" hidden>

@@ -116,6 +116,15 @@ export function toggle() {
 }
 export function sound(k, n = 0, id = 0) {
   if (!ctx || !enabled || document.hidden) return;
+  if (["victory","defeat","found","reveal"].includes(k)) {
+    const notes = { victory: [62,66,69,74,81], defeat: [66,62,57], found: [64,71,76,83], reveal: [52,64] }[k];
+    notes.forEach((v,i) => {
+      tone(hz(v), hz(v), 0.52, 0.124, "triangle", i * .081);
+      tone(hz(v-12), hz(v-12), 0.65, 0.083, "sine", i * .081);
+    });
+    if (k === "reveal") noise(310,4500,.42,.24);
+    return;
+  }
   const pitch = [0.96, 1.42, 0.74, 1.19, 1.27, 1.06, 1.34, 0.84][id] ?? 1;
   if (k === "hit" || k === "counter" || k === "break") {
     const strong = k !== "hit" || n >= 10;
