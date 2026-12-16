@@ -1,0 +1,27 @@
+{
+  "page": "5910689b25a0bf07eb6c8aef8e38e70771e2f36875a832f904d25538fe8dd949",
+  "hud": {
+    "modes": [
+      "320x568/normal",
+      "568x320/normal",
+      "390x844/reduced",
+      "690x390/normal",
+      "412x915/normal",
+      "844x390/normal",
+      "1280x720/normal",
+      "1280x720/reduced"
+    ],
+    "observedMatchSteps": 26976,
+    "totalRounds": 32,
+    "visibleTitleSamples": 3424,
+    "maxOverlap": 0,
+    "minimumBarClearance": 4,
+    "scope": "Normal-time KO, desktop headless Chrome, real recorded AI and keyboard input masks. Aggregate counts include repeated runs of the same 2 tapes in different profiles; bounds are conservative 2D projected boxes, not a blanket proof for other opponents, overtime, real mobile devices or networks. Only the 14/9/27 standard control reports are cross-referenced. This is not clearance of separate custom-pad and touch-editing tests."
+  },
+  "control": {
+    "verified": true,
+    "scenarios": 16,
+    "retainedSavedLayout": true,
+    "chromiumTouchEmulation": true
+  }
+}

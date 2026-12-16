@@ -504,6 +504,8 @@ function teach(index) {
   $("lessonText").textContent = lessonPrompt(part);
   $("tip").hidden = true;
   pressed.get(K[part.key]).classList.add("targetKey");
+  clearTouchMenuOffset();
+  fitTouchMenu();
 }
 function checkLesson() {
   const { index, advanceAt } = lesson;
@@ -886,9 +888,64 @@ function skillList(i) {
   );
 }
 import { slide, layoutPads } from "./touch.js";
+function clearTouchMenuOffset() {
+  for (const el of [$("pause"), $("lesson")]) el.style.removeProperty("translate");
+}
+// A saved layout belongs to the player. Only the menu moves, never a pad or
+// its stored offsets. Measure on entry, edit completion and resize, not per tick.
+function fitTouchMenu() {
+  if (!active || !touchControls.matches) return;
+  const pause = $("pause"), lessonBox = $("lesson");
+  const rect = (el) => el.getBoundingClientRect();
+  const menu = rect(pause), card = rect(lessonBox);
+  const overlap = (a, b, x = 0, y = 0, gap = 0) =>
+    a.left + x < b.right + gap && a.right + x > b.left - gap &&
+    a.top + y < b.bottom + gap && a.bottom + y > b.top - gap;
+  // In compact landscape the lesson strip surrounds pause. Move them together,
+  // including the hint above the strip, so Skip cannot swallow a skill press.
+  const together = !lessonBox.hidden && overlap(menu, card);
+  const parts = together ? [menu, card, rect($("lessonText"))] : [menu];
+  const area = {
+    left: Math.min(...parts.map(r => r.left)), top: Math.min(...parts.map(r => r.top)),
+    right: Math.max(...parts.map(r => r.right)), bottom: Math.max(...parts.map(r => r.bottom)),
+  };
+  const pads = Array.from($("controls").querySelectorAll(".pad button"), rect);
+  if (!pads.some(r => overlap(area, r))) return;
+  const avoid = [...pads];
+  for (const el of document.querySelectorAll("#practiceDock.training,#calHud,#luluObs")) {
+    const r = rect(el);
+    if (r.width && r.height) avoid.push(r);
+  }
+  if (!together && !lessonBox.hidden) avoid.push(card);
+  const lane = rect($("controls"));
+  const top = Math.max(rect($("hud")).bottom, rect($("timer")).bottom) + 4;
+  // The closest disjoint placement lies at the current position or on an
+  // obstacle edge. Prefer the bottom lane and leave the controls' safe insets.
+  const xs = [0], ys = [0];
+  for (const r of avoid) {
+    xs.push(r.left - area.right - 4, r.right - area.left + 4);
+    ys.push(r.top - area.bottom - 4, r.bottom - area.top + 4);
+  }
+  let best;
+  for (const y of ys) {
+    if (y > 0 || area.top + y < top) continue;
+    for (const x of xs) {
+      if (area.left + x < lane.left || area.right + x > lane.right) continue;
+      const cost = Math.abs(x) + Math.abs(y) * 2;
+      if (best && cost >= best.cost) continue;
+      if (!avoid.some(r => overlap(area, r, x, y, 4))) best = {x,y,cost};
+    }
+  }
+  if (!best) return;
+  pause.style.translate = "calc(-50% + " + best.x + "px) " + best.y + "px";
+  if (together) lessonBox.style.translate = pause.style.translate;
+}
 function applyLayout() {
-  layoutPads($("controls"), layout.get(), $("pause"));
-  applyPadOffsets(layout.get(), false);
+  clearTouchMenuOffset();
+  const cfg = layout.get();
+  layoutPads($("controls"), cfg, $("pause"));
+  applyPadOffsets(cfg, false);
+  fitTouchMenu();
 }
 function measurePadBase() {
   const btns = [...$("controls").querySelectorAll(".pad button")];
@@ -970,6 +1027,7 @@ function openPadEditor(from, manualTab) {
   bindings.start(keyboard);
   if (!editing.draft.keys) editing.draft.keys = {};
   document.body.classList.add("pad-editing");
+  clearTouchMenuOffset();
   $("editBar").hidden = false;
   measurePadBase();
   applyPadOffsets(editing.draft);
