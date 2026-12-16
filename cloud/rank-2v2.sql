@@ -1,8 +1,9 @@
 -- 2v2 排位结算：与对方队伍平均分计算同一套 ELO，1v1 与 2v2 共用 players.rating。
 -- 在绑定该应用的云数据库（PostgreSQL）执行一次；客户端通过 cloud.database.rpc("settle_team", ...) 调用。
 -- 只允许已登录用户（authenticated）结算自己的积分，对手 uid 来自对局中的另外两名已登录玩家。
+-- 注意：本应用的 players.owner_id 与 auth.uid() 都是 text，参数用 text[] 与之匹配。
 create or replace function public.settle_team(
-  p_opponents uuid[],
+  p_opponents text[],
   p_score numeric
 )
 returns table (delta integer, rating integer)
@@ -59,5 +60,5 @@ begin
 end;
 $$;
 
-revoke all on function public.settle_team(uuid[], numeric) from public;
-grant execute on function public.settle_team(uuid[], numeric) to authenticated;
+revoke all on function public.settle_team(text[], numeric) from public;
+grant execute on function public.settle_team(text[], numeric) to authenticated;
