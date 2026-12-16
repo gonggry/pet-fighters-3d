@@ -1,9 +1,9 @@
 import { createServer } from "node:http";
 import { randomInt, randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { WebSocketServer } from "ws";
 import { match, step, bot, pets } from "./src/game.js";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 const version = JSON.parse(
   readFileSync(new URL("version.json", import.meta.url)),
 ).version;
@@ -443,12 +443,22 @@ export function arena() {
   });
   return server;
 }
-if (
-  process.argv[1] &&
-  pathToFileURL(process.argv[1]).href === import.meta.url
-) {
-  const port = Number(process.env.PORT || 5173);
-  arena().listen(port, process.env.HOST || "0.0.0.0", () =>
-    console.log("Pet Fighters", version, "http://localhost:" + port),
+// 作为服务入口启动：直接执行 server.mjs，或在注入 PORT 的托管环境（npm start）中启动。
+// 被测试 import 时不应监听端口。
+let isEntry = false;
+try {
+  isEntry =
+    !!process.argv[1] &&
+    realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+} catch {}
+if (isEntry || process.env.PORT) {
+  const port = Number(process.env.PORT || 3000);
+  const server = arena();
+  server.on("error", (err) => {
+    console.error("Pet Fighters failed to start on port", port, "-", err.message);
+    process.exit(1);
+  });
+  server.listen(port, "0.0.0.0", () =>
+    console.log("Pet Fighters", version, "listening on http://0.0.0.0:" + port),
   );
 }
