@@ -6,7 +6,7 @@
 
 > 请在当前项目中预览已有的萌宠格斗场。使用网站应用的 Node 后端，保留现有界面、角色和游戏规则，不要重写。使用 Node 22 或 24，安装 npm ci，构建 npm run build，启动 npm start，监听平台注入的 PORT。运行一个常驻实例，保留同源 /arena 的 WebSocket 升级、POST /api/arena 及 GET /api/health。若 WebSocket 无法转发，允许已有 HTTP 备用通道。请用两个独立会话验收好友和随机匹配，汇报实际可用的通道和云额度。先预览，不创建付费服务、不公开发布。如果无法提供常驻单实例，按 docs/RUNBOOK.md 中的 CloudBase 方案处理。
 
-- 启动检查访问 `/api/health`，应返回 ok 与 version。默认端口 5173，HOST 默认 0.0.0.0。
+- 启动检查访问 `/api/health`，应返回 ok 与 version。默认端口 3000（可用环境变量 PORT 覆盖），HOST 默认 0.0.0.0。
 - 只有运行时依赖时，使用已编译的 dist 和 `npm ci --omit=dev`。修改客户端后必须完整安装并重新编译。启动时读取一次 HTML，重编译后重启服务。
 - Node 进程保管对局内存，模拟频率 60 Hz，WebSocket 通常每三步同步一次（20 Hz）。网页握手失败会自动尝试 HTTP。HTTP 请求间隔叠加网络延迟，适合兼容性测试。WebSocket 已开战的对局在服务端检测到掉线后可保留席位 8 秒，比赛继续计时。页面会尝试自动重连，刷新、主动离开、切换实例或进程被回收时无法恢复。HTTP 和 WebRTC 通道没有此恢复机制。
 - 挂载在子路径时，将游戏放在以斜杠结尾的目录中，保持同目录下的 arena 与 api/arena 路由可达。若前后端分离，可在 src/config.js 将 ws 设置为实际的 wss 地址并重建。指定外部 ws 后不回落到其他主机。
