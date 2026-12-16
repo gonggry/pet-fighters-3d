@@ -7,6 +7,8 @@ import { challenge, chapters, pets, stages, K, match, bot, step, training, teamO
 import { sound, unlock, toggle, enabled, musicScene, mix, volume } from "./audio.js";
 import { connect } from "./net.js";
 import { lessons, lessonGame, passed } from "./lesson.js";
+import { practiceHistory, readPractice } from "./practice-input.js";
+import { paceLabel, cyclePace, setPace, practiceScore } from "./practice.js";
 import * as identity from "./identity.js";
 import * as layout from "./layout.js";
 import { loadKeys, saveKeys, codesFor } from "./keymap.js";
@@ -62,6 +64,7 @@ $("version").textContent = "BUILD " + version;
 let book, showMatch;
 let preview = null;
 let lesson = null;
+let practice = null, lastDifficulty = 1;
 let meters = [];
 let owner="guest", profile=career.load(owner), starter,lowLife=false,behind=false,perfect=false;
 function useAccount(){
@@ -160,6 +163,44 @@ const labels = {
 };
 const controls = layout.ACTIONS.map(name => [name, keyboard[name], labels[name]]);
 const bindings = keyEditor(controls, svg);
+function showPracticeInputs() {
+  const list = $("practiceInputs");
+  list.replaceChildren();
+  for (const [i, { move, tick }] of practice.inputs.entries()) {
+    const item = document.createElement("li");
+    item.dataset.move = move;
+    const key = document.createElement("kbd");
+    key.textContent = keyboard[move];
+    const gap = i ? tick - practice.inputs[i - 1].tick : null;
+    if (gap === 0) item.className = "together";
+    item.setAttribute("aria-label", labels[move] + (gap === null ? "" :
+      gap === 0 ? "，与上一个输入同帧" : "，距上一个输入 " + gap + " 帧"));
+    item.append(key, labels[move]);
+    list.append(item);
+  }
+}
+function updatePractice() {
+  if (!readPractice(practice, g)) return;
+  if (practice.inputs[practice.inputs.length - 1]?.tick === g.tick) showPracticeInputs();
+  const [kind, result, coach] = practice.result;
+  const status = $("practiceResult");
+  if (status.dataset.kind !== kind) status.dataset.kind = kind;
+  if (status.textContent !== result) status.textContent = result;
+  if ($("practiceCoach").textContent !== coach) $("practiceCoach").textContent = coach;
+}
+function resetPractice(enabled = false) {
+  practice = enabled ? practiceHistory() : null;
+  $("practiceLab").hidden = !practice;
+  $("practiceDock").classList.toggle("training", !!practice);
+  $("practiceInputs").replaceChildren();
+  $("practiceResult").textContent = $("practiceCoach").textContent = "";
+  delete $("practiceResult").dataset.kind;
+  if (practice) updatePractice();
+}
+function setDifficulty(value) {
+  if (value === 3 && level !== 3) lastDifficulty = level;
+  level = value;
+}
 function syncKeys(keys) {
   for (const item of controls) {
     const name = item[0], b = pressed.get(K[name]);
@@ -210,6 +251,7 @@ function reset() {
 }
 function home() {
   run=null;
+  resetPractice();
   $("versus").hidden = true;
   showMatch = null;
   clearLesson();
@@ -278,7 +320,7 @@ function refreshHud() {
   meters=setupMeters();
   if(profile.wear.includes("frame")) $("hud").querySelector('.hp[data-i="'+me+'"] .fighterIcon').classList.add("starFrame");
 }
-function openGame() {
+function openGame(freePractice = false) {
   starter=g.p[me].id;lowLife=behind=perfect=false;
   hide();
   $("toast").hidden = true;
@@ -289,6 +331,7 @@ function openGame() {
   $("home").hidden = true;
   $("fight").hidden = false;
   document.body.classList.add("playing");
+  resetPractice(freePractice && !net && !!g.drill && !lesson && !g.trial);
   applyLayout();
   refreshHud();
   book = scorebook();
@@ -331,7 +374,7 @@ function cpu() {
   const ids = lineupIds();
   const solo = play !== "classic" ? match(ids, map, { mode: play, hazard: hazardOn }) : null;
   g = level === 3 && format === 1 ? training(ids, map) : (solo || match(ids, map));
-  openGame();
+  openGame(!!g.drill);
 }
 function clearLesson() {
   if (!lesson) return;
@@ -383,7 +426,7 @@ function checkLesson() {
   reset();
   dialog("教学完成！", '<p class="center">五招都学会了。来打一场，试试什么时候进攻、什么时候防守。</p>' +
     '<div class="row"><button id="freePlay">自由练习</button><button id="firstFight" class="primary">挑战简单电脑</button></div>', home);
-  $("freePlay").onclick = () => { level = 3; cpu(); };
+  $("freePlay").onclick = () => { setDifficulty(3); cpu(); };
   $("firstFight").onclick = () => { level = 0; cpu(); };
 }
 function menu() {
@@ -403,24 +446,34 @@ function menu() {
     "<p>" +
       skills(g.p[me].id) +
       "</p>" +
+      (practice ? '<p class="practiceHelp">收到输入不等于成功出招，＋ 表示同帧。<br>点飞弹切换定拍或变拍，飞弹近身时按防御。</p>' : "") +
       (g.drill
         ? '<div class="row"><button id="block">陪练 · ' +
-          (g.drill.block ? "持续防御" : "站立") +
-          '</button><button id="restart">重置站位</button></div>'
+          (g.drill.pace ? "切换防御" : g.drill.block ? "持续防御" : "站立") +
+          '</button>' +
+          (practice ? '<button id="drillPace">飞弹 · ' + paceLabel(g) + '</button>' : "") +
+          '<button id="restart">重置站位</button></div>'
         : "") +
       '<div class="row">' +
       (!net ? '<button id="battlePads">调整按键</button>' : "") +
       '<button id="leave">退出对战</button><button id="resume" class="primary">继续</button></div>',
   );
   if (g.drill) {
+    if (practice) $("drillPace").onclick = () => {
+      cyclePace(g);
+      hide();
+    };
     $("block").onclick = () => {
+      if (practice) setPace(g, 0);
       g.drill.block = !g.drill.block;
       hide();
     };
     $("restart").onclick = () => {
       const block = g.drill.block;
+      const pace = g.drill.pace || 0;
       cpu();
       g.drill.block = block;
+      if (practice && pace) setPace(g, pace);
     };
   }
   $("leave").onclick = home;
@@ -724,6 +777,7 @@ function closePadEditor(save) {
     message = saveKeys(keyboard) ? "按键设置已保存" : "存储不可用，改键仅在本次打开时生效";
   }
   syncKeys(keyboard);
+  if (practice && save) showPracticeInputs();
   if (from === "home") {
     home();
     $("padBtn").focus({ preventScroll:true });
@@ -1385,7 +1439,7 @@ function select(kind, code = "") {
   if (kind === "ai") {
     for (const b of document.querySelectorAll("[data-level]")) {
       b.onclick = () => {
-        level = +b.dataset.level;
+        setDifficulty(+b.dataset.level);
         render("[data-level].pick");
       };
     }
@@ -1868,6 +1922,7 @@ function hud() {
   $("tip").textContent =
     g.phase !== "fight"
       ? ""
+      : practice && g.drill.pace ? practiceScore(g)
       : self.act==="charge" ? "蓄力 "+Math.floor((self.len-self.left)*100/39)+"%"
       : g.tick - self.perfectAt < 36 ? "精准格挡！"
       : g.tick - self.recovered < 36 ? "空中受身！"
@@ -1878,7 +1933,7 @@ function hud() {
             ? "陪练防御中"
             : g.drill.chain
               ? g.drill.chain + " 连击 · " + g.drill.damage + " 伤害"
-              : "自由练习"
+              : practice ? "" : "自由练习"
           : combo
             ? pets[combo.id][0] + " · " + combo.combo + " 连击"
             : g.ot
@@ -2038,7 +2093,8 @@ addEventListener("keydown", (e) => {
     paused ||
     done ||
     !$("shade").hidden ||
-    !codes[e.code] || e.altKey || e.ctrlKey || e.metaKey || e.isComposing
+    !codes[e.code] || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
+    (practice && e.target?.closest?.("input,textarea,select,[contenteditable]"))
   )
     return;
   e.preventDefault();
@@ -2065,7 +2121,11 @@ document.addEventListener(
 );
 document
   .querySelectorAll("[data-mode]")
-  .forEach((b) => (b.onclick = () => {play="classic";select(b.dataset.mode)}));
+  .forEach((b) => (b.onclick = () => {
+    play = "classic";
+    if (level === 3) level = lastDifficulty;
+    select(b.dataset.mode);
+  }));
 $("audio").innerHTML = svg(enabled ? "sound" : "mute");
 $("audio").onclick = () => {
   dialog("声音设置",["music","effects"].map((key,i)=>
@@ -2088,7 +2148,7 @@ $("training").onclick = () => {
   $("drills").onclick = () => {
     play = "classic";
     format = 1;
-    level = 3;
+    setDifficulty(3);
     select("ai");
   };
 };
@@ -2265,7 +2325,7 @@ $("tryout").onclick = () => {
   play = "classic";
   mode = "ai";
   format = 1;
-  level = 3;
+  setDifficulty(3);
   pendingSettle = null;
   cpu();
 };
@@ -2318,6 +2378,7 @@ function loop(now) {
             : bot(g, level, (ai[i] ??= {}), Math.random, i),
       );
       step(g, keys);
+      if (practice) updatePractice();
       book.update(g);
       tap = 0;
       sum -= 1000 / 60;

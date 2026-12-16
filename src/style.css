@@ -2116,18 +2116,18 @@ textarea,
   #hud.hud4 .name { padding-inline: .62em; font-size: clamp(10px, 2.9vw, 14px); }
   #hud.hud4 .bar { height: 1.25em; }
   #hud.hud4 .mp, #hud.hud4 .guard { height: .74em; }
-  #hud.hud4 ~ #tip { top: calc(19% + var(--t)); }
+  #hud.hud4 ~ #practiceDock #tip { top: calc(19% + var(--t)); }
 }
 @media (orientation: landscape) {
   /* Leave room between the lower health bars for the brawl counter. */
   #hud.hud4 .team { width: min(43%, 50% - 62px); }
-  #hud.hud4 ~ #objective:not(:empty) ~ #tip {
+  #hud.hud4 ~ #objective:not(:empty) ~ #practiceDock #tip {
     top: calc(18% + clamp(22px, 3.7vmin, 34px) + 8px + var(--t));
   }
 }
 @media (max-height: 460px) and (orientation: landscape) {
   #lesson { top: calc(16% + var(--t)); padding-block: .2em; }
-  #hud.hud4 ~ #tip { top: calc(25% + var(--t)); }
+  #hud.hud4 ~ #practiceDock #tip { top: calc(25% + var(--t)); }
 }
 #panel:has(.lobbyTeams) { overflow-x: hidden; }
 .lobbyTeam:first-child { background: #ffe4ad; }
@@ -2678,4 +2678,107 @@ body.playing #land {filter:saturate(.89) blur(1.6px)}
   .manualActions div > :is(kbd,svg) { grid-row: auto; }
   .manualHint { margin-top: .6em; padding: .4em .65em; }
   .manualGuide p { margin: .62em 0; line-height: 1.37; }
+}
+
+/* ai22 · The history is a readout, never an extra input target. */
+#practiceDock.training {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(max(11.3%, 58px) + var(--b));
+  width: max-content;
+  max-width: calc(96% - var(--l) - var(--r));
+  font-size: clamp(12px, 1.84vmin, 19px);
+  text-align: center;
+  pointer-events: none;
+}
+#practiceDock.training #tip {
+  position: static;
+  translate: none;
+  transform: none;
+  font-size: 1.19em;
+  margin: 0 auto .24em;
+  max-width: none;
+}
+#practiceDock.training #tip:empty, .pad-editing #practiceDock.training { display: none; }
+#practiceLab, .practiceLine, #practiceInputs, #practiceInputs li, .practiceAdvice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  gap: .48em;
+}
+#practiceLab {
+  background: #111d3bec;
+  border: 1px solid #f6f3dfab;
+  box-shadow: 0 .17em 0 #12193994;
+  border-radius: 1em;
+  gap: 1em;
+  padding: .44em .84em;
+}
+.practiceLine { color: #bfdbff; }
+#practiceInputs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: .26em;
+}
+#practiceInputs:empty::after { content: "—"; }
+#practiceInputs li {
+  position: relative;
+  gap: .32em;
+  padding: .24em .44em;
+  border-radius: .43em;
+  color: #fff;
+  background: #324264;
+}
+#practiceInputs li:last-child { color: #172041; background: #ffda69; text-shadow: none; }
+#practiceInputs kbd { font: 900 1.03em Arial, sans-serif; color: #ffdb71; }
+#practiceInputs li:last-child kbd { color: inherit; }
+#practiceInputs li.together:not(:first-child) { margin-left: 1em; }
+#practiceInputs li.together:not(:first-child)::before {
+  content: "+";
+  position: absolute;
+  left: -1.03em;
+  color: #fff;
+}
+.practiceAdvice { border-left: 1px solid #a8c0ef70; padding-left: 1em; }
+#practiceResult { color: #79f6ce; }
+#practiceResult:is([data-kind="ready"], [data-kind="block"]) { color: #ffdf83; }
+#practiceResult:is([data-kind="miss"], [data-kind="hurt"]) { color: #ffac8a; }
+.practiceHelp { font-weight: 600; color: #334773; line-height: 1.5; }
+#panel:has(#drillPace) .row button { min-height: 42px; }
+#panel:has(#drillPace) .close { min-width: 34px; min-height: 34px; }
+@media (pointer: coarse), (max-width: 960px), (orientation: portrait) {
+  #practiceLab { flex-direction: column; padding: .32em .66em; gap: .23em; }
+  .practiceAdvice { padding: 0; border: 0; }
+  #practiceInputs kbd { display: none; }
+  #practiceInputs li { padding: .14em .38em; }
+  #practiceInputs li:nth-last-child(n+5) { display: none; }
+  #practiceInputs li:nth-last-child(4) { margin-left: 0 !important; }
+  #practiceInputs li:nth-last-child(4)::before { display: none; }
+  #practiceDock.training {
+    bottom: calc(max(3% + 40px, 10.5%) + var(--b));
+    font-size: clamp(11px, 1.91vmin, 17px);
+  }
+}
+@media (orientation: portrait) {
+  #practiceDock.training {
+    top: calc(15% + var(--t));
+    bottom: auto;
+    font-size: clamp(12px, 3.35vw, 18px);
+  }
+}
+@media (max-width: 680px) and (orientation: landscape) {
+  #practiceInputs li:nth-last-child(4) { display: none; }
+  #practiceInputs li:nth-last-child(3) { margin-left: 0 !important; }
+  #practiceInputs li:nth-last-child(3)::before { display: none; }
+  #practiceDock.training #tip { font-size: 1.06em; }
+}
+@media (max-height: 520px), (max-width: 460px) {
+  #panel:has(#drillPace) .row button { font-size: clamp(11px, 3.25vw, 13px); min-height: 38px; }
+  #panel:has(#drillPace) .row { gap: .48em; margin-top: .8em; }
+  #panel:has(#drillPace) p { margin-block: .62em; }
+  #panel:has(#drillPace) #block { flex-grow: 1.43; }
+  #panel:has(#drillPace) .practiceHelp { font-size: clamp(11px, 3.3vw, 13px); }
 }

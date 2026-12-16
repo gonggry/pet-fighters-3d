@@ -1,3 +1,5 @@
+import { practiceInput, scorePractice } from "./practice.js";
+
 // All timers use 60 Hz simulation ticks. Rendering never owns health or hit tests.
 export const pets = [
   ["噜噜", "水豚", "爆发", "#ff922d", "橘子飞弹", "烈日冲拳", "黄金橘子拳", 1],
@@ -734,7 +736,8 @@ function simulate(g, keys) {
   if (g.mode || g.hazard) modeTick(g);
   if (g.drill) {
     const fire = g.drill.returnFire && g.tick % 150 === 48;
-    keys = [keys[0], g.drill.block ? K.guard : fire ? K.one : 0];
+    const dummy = g.drill.pace ? practiceInput(g, K) : fire ? K.one : 0;
+    keys = [keys[0], g.drill.block ? K.guard : dummy];
   }
   const starts = g.p.map((p) => p.x);
   for (let i = 0; i < g.p.length; i++)
@@ -793,7 +796,8 @@ function simulate(g, keys) {
   if (g.drill) {
     const a = g.p[0],
       b = g.p[1];
-    if (g.drill.returnFire && !a.hp) a.hp = 100;
+    if (g.drill.pace) scorePractice(g);
+    if ((g.drill.returnFire || g.drill.pace) && !a.hp) a.hp = 100;
     if (b.hp === 0 || !a.combo) b.hp = 100;
     if (a.act !== "super") a.sp = 100;
     return;
