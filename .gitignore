@@ -6,3 +6,5 @@ node_modules/
 coverage/
 cloud/node_modules/
 release/
+
+.qa/
