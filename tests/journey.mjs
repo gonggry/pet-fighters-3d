@@ -10,8 +10,8 @@ await p.route(/^https?:/,route=>route.abort());
 await p.goto(pathToFileURL("dist/index.html").href);
 const click=s=>p.locator(s).click();
 for(const kind of ["boss","relay","story","trial","survival","brawl","items","control","morph","mayhem"]){
- await click("#playMode");
- if(await p.locator("[data-quest="+kind+"]").count()){
+ await click(["boss","relay","story","trial","survival"].includes(kind)?"#adventure":"#playMode");
+ if(await p.locator("[data-quest="+kind+"]").isVisible()){
   await click("[data-quest="+kind+"]");
   for(const i of kind==="relay"?[0,1,5]:[3])await click("[data-runpet='"+i+"']");
   await click("#goRun");

@@ -53,10 +53,10 @@ export function entrance(el, g, me, peers, faces, sound) {
       const words = add("div","",card);
       add("b",pets[p.id][0] + (i === me ? " · 你" : ""),words);
       add("span",who?.bot ? "电脑" : who?.name || "玩家",words);
-      if (Number.isFinite(who?.rating)) add("small",who.rating+" 分",words);
+      if (Number.isFinite(who?.rating)) add("small",["青铜","白银","黄金","铂金","钻石","王者"][Math.min(5,Math.max(0,Math.floor((who.rating-1000)/200)))]+" "+who.rating+" 分",words);
     }
   }
-  add("footer",stages[g.map] + "　·　" + (g.p.length === 4 ? "2v2" : "1v1"));
+  add("footer",stages[g.map] + "　·　" + (g.boss?"双人首领":g.mode==="brawl"?"四人乱斗":g.p.length === 4 ? "2v2" : "1v1"));
   el.classList.remove("wipe");
   el.hidden = false;
   sound("found");

@@ -10,7 +10,7 @@ export function connect(options, recv) {
     k = 0,
     tap = 0,
     seq = 0,
-    playing = false,
+    playing = false,finished=false,
     last = performance.now(),
     method = "连接中",
     retry = 0,
@@ -28,6 +28,8 @@ export function connect(options, recv) {
       playing = true;
       retry = 0;
       if (!prediction.accept(d, last)) return;
+      finished=d.g.phase==="end";
+      if(ws?.readyState===1 && actions.length && finished)send(actions.shift());
     }
     recv(d);
   }
@@ -67,6 +69,7 @@ export function connect(options, recv) {
     if (ws?.readyState === 1) ws.send(JSON.stringify(data));
   }
   function retryLink() {
+    clearTimeout(retryTimer);
     if (closed) return;
     // 服务端 resume 宽限期为 8s；在窗口内更快、更多地重试，避免弱网抖动被误判为永久掉线。
     if (++retry > 10) {
@@ -122,9 +125,9 @@ export function connect(options, recv) {
     }
   }
   if (config.cloudEnv) {
-    if (options.size === 2) {
+    if (options.size === 2 || (options.play && options.play!=="classic")) {
       setTimeout(
-        () => accept({ error: "2v2 联机需要 Node 服务，当前静态 P2P 通道仅支持 1v1" }),
+        () => accept({ error: "当前静态通道仅支持经典单挑，请打开在线对战网站参加多人及娱乐玩法" }),
         0,
       );
     } else {
@@ -137,7 +140,7 @@ export function connect(options, recv) {
         if (ws?.readyState === 1) {
           send({ k, seq });
           // 对齐服务端 8s resume 宽限期：留足抖动余量再触发重连，避免"卡住-恢复"反复。
-          if (playing && performance.now() - last > 7200) ws.close();
+          if (playing && !finished && performance.now() - last > 3600) ws.close();
         }
       }, 1000);
   }
@@ -156,6 +159,7 @@ export function connect(options, recv) {
     action(data) {
       if (closed) return;
       if (ws?.readyState === 1) send(data);
+      else if(resume && data.rematch) actions.push(data);
       else if (token) actions.push(data);
     },
     get reconnecting() {

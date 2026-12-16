@@ -251,6 +251,7 @@ function impact(g, i, j, damage, push, lift = 0, ice = 0) {
     damage = Math.max(1, Math.round(damage * Math.max(.6, 1 - (a.combo - 3) * .08)));
   if (a.id === 7 && a.act === "two" && broken) damage += 4;
   if (a.id === 4 && a.act === "two" && a.combo >= 2) energy(a, 2);
+  if(a.id===6 && a.evadedAt && g.tick-a.evadedAt<27 && a.act==="hit")damage+=3;
   b.hp = Math.max(0, b.hp - damage);
   b.trauma = broken ? 1 : Math.min(1, 0.35 + damage * 0.035);
   b.vx = dir * push;
@@ -389,14 +390,14 @@ function move(g, i, mask) {
   if (p.left && !--p.left) p.act = "idle";
   const elapsed = p.len - p.left,
     attacking = p.act === "hit";
-  const canCancel = attacking && elapsed >= (p.chain === 3 ? 14 : 8);
+  const canCancel = attacking && elapsed >= (p.chain === 3 ? 14 : p.id===4 && p.combo ? 7 : 8);
   const evade = p.act === "dash" && elapsed >= 5;
   const free = !p.left;
   if (free || canCancel || evade) p.dir = d;
   const chord = attacking && elapsed <= 3;
   if (has(K.jump) && !p.y && (free || evade || canCancel || chord)) {
     use(K.jump);
-    p.vy = 0.202;
+    p.vy = p.id===1 && run ? .215 : .202;
     p.landed = 0;
     if (!chord) {
       p.act = "jump";
@@ -406,6 +407,15 @@ function move(g, i, mask) {
     effect(g, "dust", i, p.x, 0.1);
   }
   const air = !!(p.y || p.vy);
+  // Hold guard + special for a heavy palm. Releasing special commits it.
+  if(p.id===0 && p.act==="charge"){
+    if((mask&K.two) && p.left>1){
+      p.vx*=.5;
+      return;
+    }
+    const amount=p.len-p.left;
+    pose(p,"two",38);use(K.two);p.cd[2]=cds[2];p.charged=amount;
+  }else if(p.charged && p.act!=="two")delete p.charged;
   const chainOK = canCancel || evade || !p.left;
   const begin = (act, frames, k) => {
     pose(p, act, frames);
@@ -419,6 +429,8 @@ function move(g, i, mask) {
       p.sp = 0;
       p.inv = 29;
       effect(g, "power", i, p.x, 1.2);
+    } else if(!air && p.id===0 && mask&K.guard && has(K.two) && !p.cd[2]){
+      begin("charge",40,K.two);
     } else if (has(K.two) && !p.cd[2]) {
       begin("two", 38, K.two);
       p.cd[2] = cds[2];
@@ -427,6 +439,7 @@ function move(g, i, mask) {
       p.cd[1] = cds[1];
     } else if (has(K.dash) && !p.cd[0]) {
       begin("dash", 12, K.dash);
+      if(p.id===6 && run===-d)p.evadedAt=g.tick;
       p.vx = (run || d) * 0.21;
       p.cd[0] = p.id === 6 ? 31 : cds[0];
       p.inv = p.recovered === g.tick || (run === -d && p.id === 6) ? 8 : 6;
@@ -549,7 +562,7 @@ function strike(g, i, source = g.p[i]) {
         i,
         a,
         (dist, b) => dist < range && Math.abs(a.y - b.y) < 1.52,
-        [16, 10, 19, 6, 5, 13, 9, 11][a.id],
+        [16, 10, 19, 6, 5, 13, 9, 11][a.id]+(a.id===0 ? Math.floor((a.charged||0)/4) : 0),
         last ? 0.26 : 0.02,
         last ? 0.128 : 0,
         a.id === 5 ? 120 : 0,
@@ -624,7 +637,7 @@ function modeTick(g) {
       const p = g.p[i];
       const before = p.id;
       if (!p.hp) continue;
-      p.id = (before + 1 + (g.tick + i*3) % (pets.length - 1)) % pets.length;
+      p.id = (before+1+((Math.imul(g.tick+g.map*23+i*71,0x9e3779b1)>>>12)%(pets.length-1)))%pets.length;
       pose(p, "idle", 12);
       p.cd = [0, 0, 0];
       energy(p, 30);
@@ -633,7 +646,8 @@ function modeTick(g) {
   }
   if (g.mode === "items" && g.tick % 180 === 0 && g.drops.length < 4) {
     // 道具落点由 tick 决定，两端一致。kind: 0 治疗 1 能量 2 冲击波 3 护盾
-    g.drops.push({ x: ((g.tick / 180 * 37 + g.map*11) % 83) / 10 - 4.1, kind: (g.tick / 180 | 0) % 4, born: g.tick });
+    const roll=Math.imul(g.tick+g.map*617+g.p[0].id*47,0x9e3779b1)>>>0;
+    g.drops.push({x:((roll>>>11)%83)/10-4.1,kind:(roll>>>21)%4,born:g.tick});
   }
   if (g.mode === "items") {
     const kinds = ["heal", "energy", "burst", "shield"];
@@ -878,7 +892,7 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
     towards = a.x > b.x ? K.left : K.right;
   let away = towards === K.left ? K.right : K.left;
   if (g.tick < mem.next) return mem.keys;
-  mem.next = g.tick + [25, 13, 10][level] + Math.floor(rng() * 7);
+  mem.next = g.tick + [23, a.id===1?18:a.id===5?11:13, 12][level] + Math.floor(rng() * 7);
   // Being interrupted clears queued commands. Release the stale key before
   // attempting the next press, otherwise both bots can wait forever at full meter.
   if (
@@ -902,7 +916,10 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
   );
   let danger = enemyShot || threats.length > 0;
   let r = rng();
+  if(g.mode==="control" && Math.abs(a.x)>1.37 && d>2.3)return (mem.keys=a.x>0?K.left:K.right);
   // Read visible recovery frames, never the opponent's pending input.
+  if(level===1 && a.id===5 && d<2.55 && b.act==="hit" && !a.left && !a.cd[2] && r<.66)
+    return (mem.keys=K.two);
   if (level === 1 && g.phase === "fight" && b.act === "hit" && d < 2.65) {
     if (b.len - b.left >= (b.chain === 3 ? 10 : 7) && r < .20 && !a.left)
       return (mem.keys = towards | K.hit);
@@ -910,7 +927,7 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
       return (mem.keys = away | K.dash);
     if (!a.cd[1] && d > 2.25 && r < .17) return (mem.keys = K.one);
   }
-  if (level === 2 && g.phase === "fight" && (r > .19 || a.shield < 36)) {
+  if (level === 2 && g.phase === "fight" && (r > .32 || a.shield < 36)) {
     // Decide from visible poses on the existing reaction timer, never from raw input.
     const open = b.act === "hit" && b.len - b.left >= (b.chain === 3 ? 10 : 7);
     const retreat = (a.x > b.x ? 5.65 - a.x : a.x + 5.65) > 1.13;
@@ -936,8 +953,8 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
     if (!danger && d < 1.94 && r < 0.58) return (mem.keys = towards | K.hit);
   }
   mem.keys =
-    danger && r < [0.14, 0.56, 0.67][level]
-      ? a.id === 1 && !a.cd[2] && r < [0.08, 0.24, 0.54][level]
+    danger && r < [0.19, a.id===5 ? .61 : .56, .61][level]
+      ? a.id === 1 && !a.cd[2] && r < [0.05, 0.08, 0.34][level]
         ? 128
         : 32
       : a.sp >= 100 && d < 4.65
@@ -948,7 +965,7 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
             ? !a.cd[1] && rng() < 0.32
               ? 64
               : towards | (rng() < 0.12 ? 4 : rng() < 0.17 ? 8 : 0)
-            : !a.cd[2] && rng() < 0.44
+            : !a.cd[2] && rng() < (a.id===1&&level===1 ? .1 : .44)
               ? 128
               : rng() < 0.82
                 ? 16

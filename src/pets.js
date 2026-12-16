@@ -128,7 +128,7 @@ export function animal(id) {
       size * 0.714,
       sleeve,
       coat,
-      honey,
+      id===7 ? ink : honey,
       0.738,
     );
     const leg = limb(
@@ -161,6 +161,7 @@ export function animal(id) {
   const flash=feedback(root);
   const cloth=trunk.getObjectByName("jacket").material;
   const gloves=limbs.map(({hand})=>hand.children.find(x=>x.isMesh).material);
+  for(const m of gloves){m.roughness=.49;m.metalness=.07}
   const original=gloves.map(m=>m.color.clone());
   function dress(wear){
     cloth.color.setHex(wear.includes("skin")?0x508bff:0x888888);

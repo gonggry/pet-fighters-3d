@@ -461,7 +461,7 @@ export function world(canvas) {
     then = t;
     sceneTime += dt;
     t = sceneTime;
-    if (dt > 0 && dt < 0.25 && !document.hidden) {
+    if (g && dt > 0 && dt < 0.25 && !document.hidden) {
       slowFrames += dt > SLOW_FRAME ? 1 : 0;
       if (++frameCounter === 100) {
         const next = nextQuality(quality, slowFrames, frameCounter);
@@ -490,7 +490,11 @@ export function world(canvas) {
       sun.color.set(n === 5 ? 0xffc995 : [1,3,6,8,10].includes(n) ? 0xe4eaff : 0xffedd5);
       rim.color.set(palettes[n][3]);
     }
-    stage.userData.animate(reduced.matches ? 0 : t);
+    if(g?.phase==="ready" && g.wait<96 && !reduced.matches) {
+      const sweep=Math.sin(Math.PI*clamp(g.wait/96));
+      sun.intensity=2.24+sweep*.63;
+    }else sun.intensity=2.24;
+    stage.userData.animate(reduced.matches ? 0 : t,g);
     const combat = !!g;
     const reset =
       isFight !== combat ||
@@ -688,6 +692,11 @@ export function world(canvas) {
       zoom = vertical ? max(7.9, 4.33 / ratio) : max(4.23, 6.82 / ratio);
       focus = vertical ? 0 : -zoom * ratio * 0.183;
     }
+    if(g?.phase==="ready" && g.wait<98 && !reduced.matches){
+      const reveal=Math.sin(Math.PI*g.wait/98);
+      zoom*=1+.14*reveal;
+      focus+=.27*reveal;
+    }
     isFight = combat;
     for (let i = 0; i < slots.length; i++) {
       let p = null;
@@ -697,7 +706,7 @@ export function world(canvas) {
         if (i < g.p.length) p = g.p[i];
       } else if (i < 2) {
         p = {
-          id: ids[i] ?? ids[0],
+          id: ids[i] ?? ids[0],greet:true,
           dir: i ? -1 : 1,
           x: (i ? 1 : -1) * (vertical ? 0.93 : 1.057),
           y: 0,
@@ -722,7 +731,18 @@ export function world(canvas) {
       if (swapped) {
         if (actors[i]) {
           scene.remove(actors[i].root);
-          spare[actors[i].dataId].push(actors[i]);
+          const pool=spare[actors[i].dataId];
+          if(pool.length<1)pool.push(actors[i]);
+          else{
+            // Dispose only per-rig buffers and instance materials, never shared textures.
+            const retired=new Set();
+            actors[i].root.traverse(o=>{
+              o.geometry?.dispose();
+              o.skeleton?.dispose();
+              if(o.material?.vertexColors || o.name==="jacket")retired.add(o.material);
+            });
+            for(const m of retired)m.dispose();
+          }
         }
         const fresh = spare[key].pop() ?? animal(key);
         fresh.dataId = key;
@@ -745,6 +765,8 @@ export function world(canvas) {
         a.root.rotation.y=2*Math.PI*ease((108-g.wait)/66);
       if(!reduced.matches && kit.includes("pose") && p.act==="win")
         a.root.rotation.y=.5*Math.sin(t*7);
+      const bow = g?.phase==="ready" && !reduced.matches ? Math.sin(Math.PI*clamp((90-g.wait)/76)) : 0;
+      if(bow>0)a.root.rotation.y+=bow*[.45,-.48,.29,1.04,.62,-.7,-.96,.35][key]*p.dir;
       const sample = a.pose(
         p,
         t,

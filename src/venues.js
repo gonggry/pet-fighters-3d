@@ -80,7 +80,64 @@ export function architecture(base,id) {
       if(id===9) oval(rail,glow,x,h+.1,0,.11,.11,.11,0,8);
     }
   }
-  if(id>=3) weld(rail);
+  // Separate silhouettes behind the playable strip, including the three originals.
+  if(id===0)for(let x=-12;x<=12;x+=3){
+    cord(rail,post,[[x,.1,0],[x+.3,.74,0],[x+.74,1.04,0]],.046);
+    for(let j=0;j<9;j++)oval(rail,j%2?0xff9fb5:0xffd2bf,x+.6+.38*Math.cos(j*2),1+.18*Math.sin(j*2),.1,.174,.145,.114,0,9);
+  }
+  if(id===1)for(let x=-16;x<=16;x++){
+    const h=.9+Math.sin(x*3.43)*.7;
+    box(finish(0x397a56),x,h*.5,.095,h);
+    box(glow,x,h*.63,.11,.024);
+    for(const d of [-1,1])oval(rail,0x80ac69,x+d*.166,h-.09,0,.235,.042,.052,d*.6);
+  }
+  if(id===2||id===8){
+    for(let x=-12;x<=12;x+=2)for(const d of [-1,1])
+      cord(rail,x%4?0xf38a68:0xf3b64e,[[x,.02,0],[x,.34,.02],[x+.23*d,.47,.04],[x+.34*d,.76,.03]],.059);
+    for(let i=0;i<5;i++){
+      const fish=group(base,0,1,-4);
+      oval(fish,i%2?gold:light,0,0,0,.17,.065,.054);
+      oval(fish,gold,-.19,.024,0,.072,.081,.022);
+      weld(fish);
+      sparks.push(t=>fish.position.set((t*.66+i*2.7)%14-7,1.04+.22*Math.sin(t*1.4+i*4),-4));
+    }
+  }
+  if(id===4||id===6){
+    for(let i=0;i<4;i++){
+      const train=group(base,0,0,-5);
+      mesh(train,new T.BoxGeometry(id===6?3:.56,.165,.22),metal,0,.85,0);
+      mesh(train,new T.BoxGeometry(id===6?2.89:.15,.053,.26),glow,.05,.87,.021);
+      sparks.push(t=>train.position.x=9-((t*(id===6?5.7:1.8)+i*4.5)%18));
+    }
+  }
+  if(id===7||id===9){
+    for(const x of [-4.3,4.3]){
+      const falls=group(base,x,0,-4.5);
+      for(let i=-2;i<3;i++){
+        const stream=mesh(falls,new T.BoxGeometry(.106,1.8,.078),finish(id===7?0x874638:0x87dbea),i*.115,.89,0);
+        sparks.push(t=>stream.scale.y=1+.084*Math.sin(t*4+i));
+      }
+    }
+    if(id===9) for(const x of [-5.2,5.2]){
+      box(metal,x,.55,.8,1.1,.6);
+      oval(rail,body,x,1.47,0,.37,.48,.32);
+      box(glow,x,1.49,.44,.068,.68);
+    }
+  }
+  if(id===11){
+    box(metal,0,1.26,3.2,1.24);
+    for(let n=-7;n<=7;n++)box(n%2?glow:finish(gold),n*.185,1.26,.096,.67+.27*Math.cos(n),.3);
+    for(let i=0;i<3;i++){
+      const row=group(base,0,0,-4.1+i*.1);
+      for(let n=-27;n<=27;n+=3){
+        const x=n*.24+i*.24;
+        oval(row,n%2?gold:body,x,.26,0,.15,.165,.129,0,9);
+        oval(row,n%2?light:gold,x,.11,0,.16,.146,.13,0,8);
+      }
+      weld(row);sparks.push(t=>row.position.y=.16+.087*Math.sin(t*5+i));
+    }
+  }
+  weld(rail);
   for(const side of [-1,1]){
     const edge=group(base,side*5.95,0,-3.4);
     if(id===5){
@@ -107,7 +164,10 @@ export function architecture(base,id) {
   }
   // ai11 机关主题装置：每张地图的机关在画面上有可辨识的动态表现。
   if (id >= 3) hazardDeco(base, id, [dark, body, gold, light, post], sparks);
-  base.userData.animate=t=>sparks.forEach(update=>update(t));
+  base.userData.animate=(t,g)=>{
+    if(base.userData.mechanism)base.userData.mechanism.visible=!!g?.hazard;
+    sparks.forEach(update=>update(t,g));
+  };
 }
 
 // 机关视觉装置：随时间驱动的轻量装饰。玩法判定在 game.js，这里只做辨识性表现。
@@ -127,13 +187,22 @@ function hazardDeco(base, id, c, sparks) {
     for (let n = -3; n <= 3; n++) {
       const a = add(new T.ConeGeometry(.16, .42, 3), glow, n * 1.05, .18);
       a.rotation.z = -Math.PI / 2;
-      sparks.push(t => (a.position.x = n * 1.05 + ((t * 1.4 + n) % 2.1) - 1.05));
+      sparks.push((t,g)=>{
+        a.visible=(g?.tick||0)%240<150;
+        a.position.x=n*.45+(t*1.4)%.39-.19;
+      });
     }
   } else if (id === 5) {
     // 熔岩工坊：地面裂纹喷发预警
     for (let n = -3; n <= 3; n++) {
       const v = add(new T.ConeGeometry(.2, .5, 4), finish("#ff7a2a", "light"), n * 1.3, .25);
-      sparks.push(t => (v.scale.y = .4 + .9 * Math.max(0, Math.sin(t * 2 + n))));
+      v.position.x=n*.91;
+      sparks.push((t,g)=>{
+        const phase=(g?.tick||0)%300;
+        v.visible=phase>=145 && phase<270;
+        v.scale.y=phase>=210 ? 3.1 : .36+.18*Math.sin(t*15);
+        v.position.y=v.scale.y*.25;
+      });
     }
   } else if (id === 6) {
     // 星空列车：横向流动风线
@@ -144,7 +213,7 @@ function hazardDeco(base, id, c, sparks) {
   } else if (id === 7) {
     // 糖果王国：弹跳软糖
     for (let n = -3; n <= 3; n++) {
-      const j = add(new T.SphereGeometry(.18, 8, 6), finish(n % 2 ? "#ff8fbf" : "#ffe27a", "light"), n * 1.25, .2);
+      const j = add(new T.SphereGeometry(.18, 8, 6), finish(n % 2 ? "#ff8fbf" : "#ffe27a", "light"), n * .51, .2);
       sparks.push(t => (j.position.y = .2 + .16 * Math.abs(Math.sin(t * 2.2 + n))));
     }
   } else if (id === 8) {
@@ -163,7 +232,7 @@ function hazardDeco(base, id, c, sparks) {
     // 萤火森林：中央增益光环
     const ring = add(new T.TorusGeometry(.9, .06, 8, 28), glow, 0, .12);
     ring.rotation.x = -Math.PI / 2;
-    sparks.push(t => { ring.rotation.z = t * .6; ring.scale.setScalar(.9 + .1 * Math.sin(t * 2)); });
+    sparks.push((t,g) => { ring.visible=(g?.tick||0)%360<90;ring.rotation.z = t * .6; ring.scale.setScalar(.9 + .1 * Math.sin(t * 2)); });
   } else if (id === 11) {
     // 冠军竞技场：决胜聚光扫动
     for (const side of [-1, 1]) {
@@ -171,7 +240,8 @@ function hazardDeco(base, id, c, sparks) {
       sparks.push(t => (beam.rotation.z = side * (.3 + .22 * Math.sin(t * .9))));
     }
   }
-  weld(deco);
+  // Animated meshes must keep their own transforms.
+  base.userData.mechanism=deco;
 }
 
 export function retire(stage) {

@@ -28,3 +28,21 @@ test("首领阶段与胜负，闯关条件和生存继承",()=>{
 test("软糖落地仅反弹一次",()=>{
  const g=match([0,1],7,{mode:"items",hazard:true});g.phase="fight";Object.assign(g.p[0],{x:0,y:.01,vy:-.1});tick(g);tick(g);assert.ok(g.p[0].vy>0);for(let i=0;i<40;i++)tick(g);assert.equal(g.p[0].y,0);
 });
+
+test("水豚防御加专属，松开出拳，蓄满自动出拳",()=>{
+ for(const held of [12,42]){
+   const g=match([0,7]);g.phase="fight";g.p[0].x=-.8;g.p[1].x=.8;
+   for(let i=0;i<held;i++)step(g,[K.guard|K.two,0]);
+   tick(g);assert.equal(g.p[0].act,"two");
+   for(let i=0;i<30;i++)tick(g);
+   assert.ok(g.p[1].hp<84);
+ }
+});
+test("道具落点会变化且对端可复现",()=>{
+ const drops=()=>{
+  const g=match([2,7],4,{mode:"items"});g.phase="fight";g.p[0].x=-5;g.p[1].x=5;
+  for(let i=0;i<730;i++)tick(g);
+  return g.drops.map(d=>d.x);
+ };
+ assert.deepEqual(drops(),drops());assert.ok(new Set(drops()).size>1);
+});

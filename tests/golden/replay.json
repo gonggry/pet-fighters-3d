@@ -51,30 +51,30 @@
         2,
         2
       ],
-      "digest": "ba7cf59ded9b04a47187c1e245ba67b6a08dcfcfd39e02fcdd92f90be2d516dc",
+      "digest": "3ae183bcfdd04c39533c0c3ed620a0acdf85bebe8cc3ce3f42e598c585074635",
       "summary": {
         "phase": "fight",
         "round": 2,
         "tick": 1800,
-        "clock": 3049,
+        "clock": 3094,
         "score": [
           1,
           0
         ],
         "winner": -1,
         "hp": [
-          21,
-          20
+          72,
+          22
         ],
         "sp": [
-          27.4,
+          0,
           0
         ],
         "x": [
-          -2.2899,
-          -0.03
+          2.9372,
+          4.9562
         ],
-        "shots": 1
+        "shots": 0
       }
     },
     "2v2 熊猫+橘猫 vs 雪兔+企鹅 · 脚本输入 1200 tick": {
@@ -89,12 +89,12 @@
       "map": 2,
       "seed": 424242,
       "ticks": 1200,
-      "digest": "2d213d020fedc3d46d3da082b8efd5bb512d6ecdbd58e5ffd3d4da4e41552867",
+      "digest": "fc4dea27a17856565c25de746f681165aa9da242e120ae6138b4d1b10ab0e72c",
       "summary": {
         "phase": "fight",
         "round": 1,
         "tick": 1200,
-        "clock": 2673,
+        "clock": 2676,
         "score": [
           0,
           0
@@ -103,20 +103,20 @@
         "hp": [
           59,
           0,
-          25,
+          19,
           37
         ],
         "sp": [
           71.88,
-          65.6,
-          76.64,
-          92.84
+          74.92,
+          56.72,
+          100
         ],
         "x": [
-          -3.0698,
-          -2.1735,
-          0.3282,
-          1.5407
+          -1.491,
+          -0.8968,
+          1.7044,
+          0.1945
         ],
         "shots": 0
       }

@@ -418,13 +418,13 @@ export function rig({
     const flourish = !menu && a === "idle" ? still * (.5 + .5 * sin(clock * .42)) ** 5 : 0;
     const hop = win * [.09,.22,.062,.16,.12,.165,.135,.084][id] *
       abs(sin(time * [3.5,6,3,5.4,5.7,4,5.2,3.8][id]));
-    const prep = ult || skill ? wind : 0;
+    const prep = a==="charge" ? ease(t/30) : ult || skill ? wind : 0;
     const coil = prep * (ult ? sin(pi * clamp(t / 24)) : 0.52);
     const drive = force * (heavy ? 1.1 : 0.94);
     const turnSign = crossing ? -1 : 1;
     const lean =
       (menu ? 0.018 : 0.078) +
-      0.197 * run * runDir +
+      [.14,.18,.12,.29,.24,.16,.222,.194][id] * run * runDir +
       0.18 * slam +
       0.21 * low -
       0.137 * rising +
@@ -497,7 +497,7 @@ export function rig({
     root.position.set(p.x, p.y || 0, 0);
     root.scale.x = p.dir;
     balance.position.set(-ko * 0.18, ko * 0.557, 0);
-    balance.rotation.set(0, 0, ko * 1.545);
+    balance.rotation.set(0, ko*[.32,-.45,.16,-.19,.48,-.36,.24,-.12][id], ko * 1.545);
     const torsoX = shift * 0.8 + bodyLean * 0.221;
     trunk.position.set(torsoX, hipY + 0.313 - 0.044 * abs(bodyLean), 0);
     trunk.position.x *= headingLocal;
@@ -752,12 +752,29 @@ export function rig({
         }
         B.x -= (1 - hit) * follow * 0.14;
       }
+      if(menu && p.greet){
+        const wave=Math.sin(time*4+id);
+        if(id===0) B.y+=.12*(1+wave);
+        if(id===1 && s===1) B.set(.63,1.59+.1*wave,.32);
+        if(id===2) B.set(.18*s,1.08,.64);
+        if(id===3) B.z+=.12*wave*s;
+        if(id===4 && s<0) B.set(-.58,1.34+.08*wave,.26);
+        if(id===5) B.x+=s*.15*(.5+.5*wave);
+        if(id===6 && s>0) B.set(.6,1.6+.09*wave,.24);
+        if(id===7) B.set(.46*s,1.27,.42);
+      }
       if (flourish) {
         const tip = id===1 || id===4 ? .19 : .09;
         B.y += tip * flourish * sin(clock + s * 1.45);
         B.x += flourish * (heavy ? .05 : .09) * cos(clock+s*.54);
       }
-      if (win && id % 2 === 0) B.z += win * s * .18 * sin(clock*1.5);
+      if(a==="charge")B.lerp(V(.06,.82,-s*.42),ease(t/24));
+      if(win){
+        const wave=sin(clock*1.5);
+        const cheers=[[.36,1.23,.49],[.44,1.94,.17],[.17,1.04,.58],[.67,1.52,.19],[.44,1.62,.4],[.83,1.18,.04],[.65,1.54,.26],[.55,1.83,.19]];
+        const [x,y,z]=cheers[id];
+        B.lerp(V(s*x,y+(id%2?.18*s:.09)*wave,z),win);
+      }
       B.lerp(V(-0.104 + s * 0.329, 0.371, -s * 0.371), ko);
       B.x = B.x * headingLocal + front * s * 0.39;
       B.z += front * 0.41;

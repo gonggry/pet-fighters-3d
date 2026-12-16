@@ -4,7 +4,7 @@ import { step } from "./game.js";
 const ms = 1000 / 60;
 const poseKeys = ["x", "y", "stride", "gait", "left"];
 function samplePose(p, lo, hi, fraction, local = false) {
-  if (hi.dir !== lo.dir || hi.act !== lo.act || hi.chain !== lo.chain) return p;
+  if (hi.id!==lo.id || hi.dir !== lo.dir || hi.act !== lo.act || hi.chain !== lo.chain) return p;
   const out = { ...p };
   for (const key of poseKeys) {
     // Offline animation already gets the fractional clock as a separate parameter.
@@ -35,7 +35,7 @@ export function localSampler() {
   };
 }
 export function predictor() {
-  let ack = 0,
+  let ended=false, ack = 0,
     seq = 0,
     history = [],
     lag = 0,
@@ -51,7 +51,12 @@ export function predictor() {
     },
     accept(s, now) {
       if (!s.g) return true;
+      // A new match in the same room resets both the clock and the server's ack.
+      if(ended && s.g.phase==="ready" && s.g.round===1){
+        ack=0;tick=-1;history=[];lag=0;ended=false;
+      }
       if (s.g.tick < tick) return false;
+      ended=s.g.phase==="end";
       tick = s.g.tick;
       lastTime = now;
       index = s.i;

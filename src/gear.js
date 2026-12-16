@@ -1,20 +1,4 @@
-import {
-  group,
-  color,
-  oval,
-  cord,
-  profile,
-  weld,
-  tuft,
-  ring,
-  finish,
-  pi,
-  cos,
-  sin,
-  abs,
-  ease,
-  max,
-} from "./sculpt.js";
+import { color, oval, cord, weld, sin, cos, pi, abs, ease } from "./sculpt.js";
 // Outer jacket, piping, palm leather, accent, soles
 const kit = [
   [0x332757, 0xff9835, 0xf1502a, 0xffdd90, 0x331b38],
@@ -26,15 +10,16 @@ const kit = [
   [0x113c58, 0x21dbc1, 0x038d98, 0xffbc33, 0x0c253e],
   [0x612978, 0xe4ae62, 0x763894, 0xffcf84, 0x131633],
 ];
-const chalk = 0xfff0d8,
-  black = 0x121421;
+const chalk = 0xfff0d8;
 const knife = (x) => Math.sign(x) * abs(x) ** 0.68;
 // Rounded boxes with a flatter striking face and a defined top plane.
 function padded(p, c, x, y, z, w, h, d, a = 0, crown = 0) {
   return oval(p, c, x, y, z, w, h, d, a, 20, (v) => {
-    v.z = (.55*v.z+.45*knife(v.z)) * (1 + crown * v.x);
-    v.y = (.55*v.y+.45*knife(v.y)) * (1 + crown * v.x);
-    v.x = .55*v.x+.45*knife(v.x);
+    const blend=crown===.12 ? .08 : .45;
+    const shape=x=>x*(1-blend)+knife(x)*blend;
+    v.z=shape(v.z)*(1+crown*v.x);
+    v.y=shape(v.y)*(1+crown*v.x);
+    if(crown!==.12)v.x=shape(v.x);
   });
 }
 export function glove(o, id, r, side) {
@@ -110,13 +95,30 @@ export function glove(o, id, r, side) {
 }
 export function shoe(o, id) {
   const [base, trim, glove, tag, sole] = kit[id];
-  padded(o, chalk, 0.028, -0.116, 0, 0.283, 0.053, 0.156);
+  const toe = [0xff9343,0xffabc6,0x16493f,0x178a86,0xe34233,0x65aff0,0x148989,0x653680][id];
+  padded(o, id===1 || id===5 ? chalk : sole, 0.028, -0.116, 0, 0.283, 0.053, 0.156);
   padded(o, chalk, 0.034, -0.068, 0, 0.284, 0.043, 0.158);
   padded(o, base, -0.024, 0.02, 0, 0.233, 0.127, 0.157, 0.14);
   padded(o, sole, -0.073, 0.123, 0, 0.162, 0.113, 0.161, -0.04);
   padded(o, base, -0.069, 0.207, 0, 0.13, 0.042, 0.119);
   padded(o, trim, -0.079, 0.172, 0, 0.169, 0.043, 0.169, -0.025);
-  padded(o, chalk, 0.145, -0.002, 0, 0.171, 0.069, 0.153, -0.06);
+  const patches=[0xff932b,0xff97bd,0xfbc54f,0x32aaa4,0xf4dbb5,0xd8f7ff,0x78dace,0xb48fff];
+  const patch=patches[id];
+  if(id===4 || id===1 || id===0){
+    oval(o,patch,.099,.158,0,.02,.034,.041);
+    for(let i=-1;i<=1;i++)oval(o,patch,.094,.202-.012*i*i,i*.04,.014,.014,.014);
+  }else if(id===7){
+    padded(o,0xeeb158,.099,.161,0,.02,.069,.069).rotation.x=.785;
+    padded(o,patch,.116,.161,0,.013,.048,.048).rotation.x=.785;
+  }else for(let j=0;j<3;j++)oval(o,patch,.098,.162,0,.015,.058,.009).rotation.x=pi*j/3;
+  padded(o, toe, 0.145, -0.002, 0, 0.171, 0.085, 0.153, -0.06);
+  if (id===2 || id===6 || id===7) {
+    for (let k=-1;k<=1;k++)
+      oval(o, id===6 ? trim : tag, .314-.027*k*k, .004, .074*k, .026,.039,.021);
+  } else if (id===1) {
+    for (const k of [-1,1]) oval(o, glove, .246,.076,k*.064,.036,.025,.075).rotation.y=.22*k;
+    oval(o, chalk,.255,.086,0,.026,.028,.027);
+  }
   for (let i = 0; i < 3; i++) {
     const x = 0.07 + i * 0.041,
       y = 0.139 - i * 0.027;

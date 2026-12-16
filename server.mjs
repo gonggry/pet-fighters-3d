@@ -230,7 +230,7 @@ export function arena(options = {}) {
           size: r.size,
           map: r.map,
           you: p.seat,
-          hostSeat: r.host.seat,
+          hostSeat: r.host.seat,play:r.host.play,
           arrange: r.arrange,
           swap: r.swap || null,
           seats: r.seats.map((s, seat) =>
@@ -305,6 +305,7 @@ export function arena(options = {}) {
       p.keys = p.tap = 0;
       p.q = null;
       p.rematch = false;
+      p.sentAck = 0;
       if (p.bot) p.send = () => {};
     });
     const host = seats.find((p) => !p.bot) || seats[0];
@@ -335,6 +336,7 @@ export function arena(options = {}) {
       if (p) return p;
       return botSeat(reservePet(used), seat);
     });
+    for(const seat of r.seats){seat.play=r.host.play;seat.hazard=r.host.hazard;}
     startMatch(r.seats, r.map);
   }
   function drop(u) {
@@ -394,6 +396,7 @@ export function arena(options = {}) {
         p.m = null;
         if (m.game.phase !== "end")
           p.send({ error: two ? "对手已离开对局" : "有玩家离开对局" });
+        else if (!p.quick && !p.ranked) p.send({ roomClosed: true });
       }
       u.m = null;
     }
@@ -435,7 +438,7 @@ export function arena(options = {}) {
     if (u.room) {
       const r = rooms.get(u.room);
       if (r?.seats) {
-        if (r.arrange && (msg.moveTo !== undefined || msg.reply !== undefined))
+        if (r.host.play!=="brawl" && r.arrange && (msg.moveTo !== undefined || msg.reply !== undefined))
           return arrangeLobby(r, u, msg);
         if (msg.start) {
           if (r.host !== u || r.swap || (r.arrange && r.seats.filter(Boolean).length < 2))
@@ -862,9 +865,18 @@ export function arena(options = {}) {
         );
         if (m.game.phase === "end" && m.game.winner >= 0 && m.players.every(p => p.verified))
           m.receipt = resultReceipt(rankKey, m.players.map(p => p.uid), m.game.winner);
-        // 广播降到 ~20Hz（每 3 步），显著减少多对局时的序列化与发送开销。
-        if (m.game.tick % 3 === 0 || m.game.phase === "end")
-          m.players.forEach((p) => p.bot || p.send(snapshot(p)));
+        // Keep peers on identical snapshots, including the first KO frame.
+        // Send at 20 Hz while idle and up to 30 Hz during input.
+        const gap = m.game.tick - (m.sentTick || 0);
+        if (gap >= 3 || (gap >= 2 && m.players.some(p => !p.bot && p.ack > p.sentAck)) ||
+            m.game.phase === "end") {
+          m.sentTick = m.game.tick;
+          for (const p of m.players) {
+            if (p.bot) continue;
+            p.sentAck = p.ack;
+            p.send(snapshot(p));
+          }
+        }
         if (m.game.phase === "end") {
           active.delete(m);
           stats.matchesEnded++;

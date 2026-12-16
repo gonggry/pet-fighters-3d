@@ -82,9 +82,21 @@ function phraseStep() {
     pattern = ["01230122","03021232","12032301","03210123","30120231"][theme],
     ch = chords[+pattern[(bar+movement)%8]].map(n=>n+transpose);
   if (beat===0 && venue>=0) {
-    if ([1,3,8,10].includes(venue)) noise(2100,510,1.6,.025);
-    if ([4,5,6,11].includes(venue)) tone(88,37,1.2,.09,"triangle");
-    if ([0,2,7,9].includes(venue)) tone(hz(ch[2]+12),hz(ch[2]+12),1.45,.035);
+    // Environmental accents leave room for attack cues.
+    switch(venue){
+      case 0: tone(1318,1760,.25,.027);tone(1976,1568,.32,.023,"sine",.28);break;
+      case 1: noise(3200,620,.59,.031);tone(294,192,.092,.049,"triangle",.21);break;
+      case 2: noise(810,1710,1.8,.047);noise(1740,510,1.65,.032,.76);break;
+      case 3: noise(6120,940,1.8,.035);tone(2093,2093,.68,.014);break;
+      case 4: tone(86,240,.85,.031,"triangle");tone(241,67,.69,.024,"triangle",.68);break;
+      case 5: noise(460,110,.68,.073);tone(96,49,.23,.089,"triangle",.24);break;
+      case 6: for(let j=0;j<4;j++)noise(740,280,.088,.073,j*.5);break;
+      case 7: [523,784,1046].forEach((n,i)=>tone(n,n*1.01,.23,.027,"sine",i*.135));break;
+      case 8: for(let j=0;j<3;j++)tone(260+j*58,610+j*63,.185,.031,"sine",.21*j);break;
+      case 9: tone(392,392,1.69,.03);tone(788,784,1.08,.02,"sine",.06);break;
+      case 10: [0,.115,.23,.82].forEach(d=>tone(3350,3760,.073,.014,"sine",d));break;
+      case 11: noise(640,1240,1.64,finale?.093:.037);tone(75,39,.32,.083,"triangle");
+    }
   }
   if (finale && beat%2===0) tone(hz(ch[0]),hz(ch[1]-12),.16,.06,"triangle");
   if (movement===2 && beat%4===0) tone(hz(ch[2]),hz(ch[2]),.78,.037,"sine");

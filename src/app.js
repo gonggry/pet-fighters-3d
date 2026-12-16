@@ -33,6 +33,8 @@ const icons = {
   mute: "M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m-6 0 6-6",
   full: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
   pause: "M8 5v14M16 5v14",
+  star: "M12 3l3 6 6 1-4.5 4.4L18 21l-6-3.2L6 21l1.5-6.6L3 10l6-1z",
+  peak: "M2 20l7-13 4 7 3-5 6 11ZM9 7V2l6 2-6 2",
   rank: "M5 4h14M5 12h9M5 20h5m6-5 2-3 2 3-2 3Z",
   close: "M5 5l14 14M19 5 5 19",
   shuffle:
@@ -491,7 +493,7 @@ function finish(receipt = null) {
   }
   $("back").onclick = home;
   $("again").onclick = () => {
-    if (onlineMatch && mode === "friend") {
+    if (onlineMatch && mode === "friend" && !window.PET_CONFIG.cloudEnv) {
       // 原地重开：本人投赞成票，等待所有真人玩家一致后服务端重开同一批座位。
       $("again").disabled = true;
       $("again").textContent = "等待好友确认…";
@@ -520,13 +522,13 @@ function guide() {
   );
 }
 const specials = [
-  "突进重拳，起手能扛住轻击",
-  "反弹攻击，精准格挡时间更长",
+  "按住防御和专属蓄力，松开专属重击",
+  "跑跳更高，精准格挡时间更长",
   "重击击飞，攻击额外削盾",
   "快速突进，连续攻击三次",
-  "贴身四连击，连击额外回能",
+  "连击中可提前衔接技能、额外回能",
   "命中后减缓对手移动",
-  "滑步双击，冲刺恢复更快",
+  "向后冲刺后迅速普攻可追加伤害",
   "穿云双掌，破防时额外伤害",
 ];
 function skills(i) {
@@ -1056,7 +1058,7 @@ function chooseRun(kind, ids=[]){
     '<button data-runpet="'+i+'" class="'+(ids.includes(i)?"pick":"")+'"><img src="'+w.portraits[i]+'">'+name+'</button>').join("")+
     '</div><div class="row"><label>出战</label>'+ids.map(i=>pets[i][0]).join(" → ")+
     '<button id="goRun" class="primary" '+(ids.length===(kind==="relay"?3:1)?"":"disabled")+'>开始挑战</button></div>'+
-    (kind==="boss"?'<button id="inviteBoss" class="action">邀请好友 · 双人讨伐</button>':""),openPlayMenu);
+    (kind==="boss"?'<button id="inviteBoss" class="action">邀请好友 · 双人讨伐</button>':""),()=>openPlayMenu(true));
   for(const b of document.querySelectorAll("[data-runpet]"))b.onclick=()=>{
     const i=+b.dataset.runpet;
     chooseRun(kind,kind!=="relay"?[i]:ids.includes(i)?ids.filter(x=>x!==i):ids.length<3?[...ids,i]:ids);
@@ -1066,24 +1068,42 @@ function chooseRun(kind, ids=[]){
   };
   if($("inviteBoss"))$("inviteBoss").onclick=()=>{play="boss";format=1;hazardOn=false;hero=ids[0]??hero;select("friend")};
 }
-function openPlayMenu() {
+function openPlayMenu(adventure=false) {
   if(play==="boss")play="classic";
+  const featured=modes[1+career.periods()[0]%5];
   const rows = modes.map((m, i) =>
     '<button data-play="' + m.id + '" class="' + (play === m.id ? "pick" : "") +
     '">' + m.name + '<small>' + m.hint + '</small></button>').join("");
-  dialog("玩法与冒险",
-    '<div class="playList quests">'+Object.entries(quests).map(([id,[name,hint]])=>'<button data-quest="'+id+'">'+name+'<small>'+(id==="survival"?"最高 "+bestSurvival()+" 胜 · ":"")+hint+'</small></button>').join("")+'</div><h3>自由对战</h3>' +
+  dialog(adventure?"冒险挑战":"娱乐玩法",
+    '<button class="action pick" id="today">今日轮换 · '+featured.name+'　›</button><div class="playList quests">'+Object.entries(quests).map(([id,[name,hint]])=>'<button data-quest="'+id+'">'+name+'<small>'+(id==="survival"?"最高 "+bestSurvival()+" 胜 · ":"")+hint+'</small></button>').join("")+'</div><h3>自由对战</h3>' +
     '<p class="idTip">竞技排位不含机关；娱乐玩法可使用地图机关。好友房以房主选择为准。</p>' +
     '<div class="playList">' + rows + '</div>' +
     '<label class="playHazard"><input type="checkbox" id="hazardToggle"' + (hazardOn ? " checked" : "") +
     '> 启用地图机关</label>' +
     '<div class="row"><button id="playFriend" class="primary">好友房开战</button><button id="playSolo">人机练习</button></div>',
     home);
+  const panel=$("panel");
+  const questBlock=panel.querySelector(".quests");
+  panel.querySelector("h3").hidden=true;
+  if(adventure){
+    for(const el of panel.querySelectorAll("#today,.idTip,.playList:not(.quests),.playHazard,.row"))el.hidden=true;
+  }else{
+    const more=document.createElement("button");
+    more.className="action";
+    more.textContent="更多挑战 · 冒险 / 首领 / 接力 / 生存 / 试炼";
+    more.onclick=()=>openPlayMenu(true);
+    questBlock.hidden=true;
+    panel.append(more);
+  }
+  $("today").onclick=()=>{play=featured.id;format=1;level=1;hazardOn=true;map=3+career.periods()[0]%9;select("ai")};
   for(const b of document.querySelectorAll("[data-quest]"))b.onclick=()=>chooseRun(b.dataset.quest);
   document.querySelectorAll("[data-play]").forEach((b) =>
-    (b.onclick = () => { play = b.dataset.play; openPlayMenu(); }));
+    (b.onclick = () => {
+      play=b.dataset.play;
+      for(const x of document.querySelectorAll("[data-play]")) x.classList.toggle("pick",x===b);
+    }));
   $("hazardToggle").onchange = (e) => { hazardOn = e.target.checked; };
-  $("playFriend").onclick = () => select("friend");
+  $("playFriend").onclick = () => { if(play==="brawl")format=2;select("friend") };
   $("playSolo").onclick = () => { mode = "ai"; format = 1; level = 2; select("ai"); };
 }
 function select(kind, code = "") {
@@ -1091,7 +1111,7 @@ function select(kind, code = "") {
   if(play==="brawl")format=2;
   if(play==="boss")format=1;
   // 快速/排位匹配强制经典无机关，保证竞技公平；娱乐玩法仅好友房与人机可用。
-  if (kind === "random" || kind === "rank") { play = "classic"; hazardOn = false; }
+  if (kind === "random" || kind === "rank") { play = "classic"; }
   if ((format===2 || play!=="classic") && level===3) level=1;
   const ids = lineupIds();
   const labels = {
@@ -1217,7 +1237,7 @@ function select(kind, code = "") {
   const cycleMap = n => {
     map = (map + stages.length + n) % stages.length;
     const button = $("stageName");
-    button.textContent = stages[map] + "　" + (map+1) + " / " + stages.length;
+    button.textContent = stages[map] + (hazardOn && play!=="classic" && hazardOf(map)?" · "+["","","","局部冰面","周期加速","熔岩","阵风","弹跳","低重力","风场","增益","聚光"][map]:"") + "　" + (map+1) + " / " + stages.length;
     button.dataset.map = map;
     button.style.backgroundImage = "linear-gradient(90deg,#142249aa,#14224944),url("+scenery[map]+")";
   };
@@ -1363,6 +1383,7 @@ function online(type, code, requeue = false) {
       /^(127\.0\.0\.1|localhost|\[::1\])$/.test(url.hostname) &&
       !window.PET_CONFIG.cloudEnv;
     const { seats, you, swap, arrange } = lobby;
+    const free=lobby.play==="brawl";
     const count = seats.filter(Boolean).length;
     const others = you < 2 ? [2, 3] : [0, 1];
     const vacant = others.find(i => !seats[i]);
@@ -1375,8 +1396,7 @@ function online(type, code, requeue = false) {
         '<div class="seat ' +
         (s ? "filled" : "empty") + (seat === you ? " mine" : "") +
         '"><span class="seatNo">' +
-        (seat < 2 ? "A队 " : "B队 ") +
-        ((seat % 2) + 1) +
+        (free ? "选手 "+(seat+1) : (seat < 2 ? "A队 " : "B队 ") + ((seat % 2) + 1)) +
         "</span>" +
         (s
           ? '<img src="' +
@@ -1398,7 +1418,8 @@ function online(type, code, requeue = false) {
     };
     const host = lobby.you === lobby.hostSeat;
     let actions = "";
-    if (arrange && swap) {
+    if(free)actions="各自为战，最后存活者获胜";
+    else if (arrange && swap) {
       const from = seatLabel(swap.from), to = seatLabel(swap.to);
       if (you === swap.to)
         actions = '<span>' + from + ' 想和你换队</span><button id="acceptSwap" class="primary">同意</button><button id="rejectSwap">拒绝</button>';
@@ -1412,7 +1433,7 @@ function online(type, code, requeue = false) {
           : others.map(i => '<button data-move="' + i + '">与 ' + seatLabel(i) + ' 换队</button>').join(""));
     }
     dialog(
-      "2v2 好友房",
+      free?"四人乱斗":(lobby.play && lobby.play!=="classic"?modes.find(m=>m.id===lobby.play)?.name:"2v2 好友房"),
       '<div class="invite lobbyInvite"><div id="qr"></div><div class="inviteSide"><div class="roomHost">分享给好友加入</div><h1 id="roomNumber">' +
         lobby.code +
         '</h1><input readonly id="shareURL" aria-label="邀请链接"><button class="primary action" id="copy">复制邀请链接</button></div></div>' +
@@ -1436,6 +1457,9 @@ function online(type, code, requeue = false) {
         '<button id="lobbyLeave">离开房间</button></div>',
       leaveRoom,
     );
+    if(free){
+      for(const h of $("panel").querySelectorAll(".lobbyTeam h3,.vs"))h.textContent="";
+    }
     $("panel").querySelector(".close").onclick = leaveRoom;
     $("panel").querySelectorAll("[data-move]").forEach(b => {
       b.onclick = () => net?.action({ moveTo: +b.dataset.move });
@@ -1495,6 +1519,15 @@ function online(type, code, requeue = false) {
       uid: who.uid || "",
     },
     (d) => {
+      if (d.roomClosed) {
+        const button = $("again");
+        if (button && mode === "friend") {
+          button.disabled = false;
+          button.textContent = "好友已离开 · 重新组房";
+          button.onclick = () => { home(); select("friend"); };
+        }
+        return;
+      }
       if (d.error) {
         home();
         toast(d.error);
@@ -1614,7 +1647,7 @@ function setupMeters() {
   return g.p.map((p, i) => {
     const h = $("hud").querySelector('.hp[data-i="' + i + '"]');
     const name = h.querySelector(".name"), peer = peers?.[i];
-    const role = me === i ? "你" : g.drill ? "陪练" : peer?.bot ? "电脑" :
+    const role = g.boss && i===2 ? "首领" : me === i ? "你" : g.drill ? "陪练" : peer?.bot ? "电脑" :
       p.team === myTeam ? "队友" : peer ? "对手" : "电脑";
     const span = (cls, text) => {
       const node = document.createElement("span");
@@ -1634,6 +1667,8 @@ function setupMeters() {
   });
 }
 function objective(){
+  if(g.hazard==="lava" && g.tick%300>=145 && g.tick%300<270)return g.tick%300<210?"中央即将喷发 · 向两侧撤离":"熔岩喷发！";
+  if(g.mode==="mayhem" && !g.hazard)return "无限火力 · 技能快速恢复";
   if(g.boss)return "首领 · "+g.boss+" 阶段  "+(g.boss>1 && g.tick%240>=174 ? "震荡预警 · 跳跃！":"击败凛风");
   if(g.trial)return g.trial.goal.map(a=>a==="hit"?"普攻":pets[hero][a==="one"?4:5]).join(" → ")+"  ·  "+(g.tick/60).toFixed(1)+" 秒";
   if(g.bench)return "剩余 "+(1+g.bench[0].length)+" : "+(1+g.bench[1].length)+"  ·  "+g.bench[0].map(id=>pets[id][0]).join(" → ");
@@ -1641,6 +1676,7 @@ function objective(){
   if(run?.kind==="survival")return "第 "+(run.n+1)+" 战 · 最高 "+bestSurvival()+" 胜";
   if(g.capScore)return "占领中央  "+g.capScore.join(" : ")+"  "+(g.hold<0?"先得两分":(g.hold===teamOf(g,me)?"我方":"对方")+g.cap+"%");
   if(g.mode==="brawl")return "各自为战 · 剩余 "+g.p.filter(p=>p.hp).length;
+  if(g.hazard==="finale"&&g.clock<900)return "决胜聚光 · 中央回能";
   if(g.morphAt)return Math.ceil(g.morphAt/60)+" 秒后变身";
   if(g.drops)return "绿 · 恢复　黄 · 能量　红 · 冲击　蓝 · 护盾";
   return "";
@@ -1683,9 +1719,9 @@ function hud() {
     combo = g.p.find((a) => a.combo > 1 && (a.team === myTeam || format === 1));
   $("announce").textContent =
     g.phase === "ready"
-      ? g.wait > 32
-        ? "第 " + g.round + " 回合"
-        : (g.mode && g.mode !== "classic" ? (modes.find((m) => m.id === g.mode)?.name || "娱乐") + " · 开战！" : "开战！")
+      ? g.wait > 9
+        ? (g.wait<=90 ? String(Math.ceil(g.wait/30)):"第 " + g.round + " 回合")
+        : (g.mode && g.mode !== "classic" ? (g.boss?"双人首领":modes.find((m) => m.id === g.mode)?.name || "娱乐") + " · 开战！" : "开战！")
       : g.phase === "round" && g.wait < 108
         ? g.winner === myTeam
           ? "回合胜利"
@@ -1695,6 +1731,7 @@ function hud() {
   $("tip").textContent =
     g.phase !== "fight"
       ? ""
+      : self.act==="charge" ? "蓄力 "+Math.floor((self.len-self.left)*100/39)+"%"
       : g.tick - self.perfectAt < 36 ? "精准格挡！"
       : g.tick - self.recovered < 36 ? "空中受身！"
       : who
@@ -1714,7 +1751,8 @@ function hud() {
     let b = pressed.get(k),
       left = g.p[me]?.cd[i] || 0,
       label = b.querySelector("span");
-    if (label) label.textContent = left ? (left / 60).toFixed(1) : b.dataset.label;
+    const text=left ? (left/60).toFixed(1) : b.dataset.label;
+    if(label && label.textContent!==text)label.textContent=text;
   }
   pressed.get(256).classList.toggle("ready", (g.p[me]?.sp || 0) >= 100);
   if (g.phase === "end" && !done) finish();
@@ -1917,6 +1955,7 @@ $("training").onclick = () => {
 };
 $("skipLesson").onclick = home;
 $("padBtn").onclick = () => openPadEditor("home");
+$("adventure").onclick=()=>openPlayMenu(true);
 $("playMode").onclick = () => openPlayMenu();
 $("editReset").onclick = () => {
   if (!editing) return;
@@ -2056,8 +2095,14 @@ $("full").onclick = async () => {
   }
 };
 const sampleLocal = localSampler();
-let shownTick, shownGame, shownSub = 0;
+let shownTick, shownGame, shownSub = 0, lastRender=-100;
 function loop(now) {
+  // Limit idle GPU work. Never throttle an active fight or the turntable.
+  if((!g && !preview || paused || done) && now-lastRender<(paused?95:31)){
+    requestAnimationFrame(loop);
+    return;
+  }
+  lastRender=now;
   const dt = Math.min(180, now - last);
   last = now;
   if (g && !paused && !net && !done) {
@@ -2078,7 +2123,7 @@ function loop(now) {
     }
   }
   musicScene(g);
-  if (g && !paused) hud();
+  if (g && !paused && (g!==shownGame || g.tick!==shownTick)) hud();
   if (!paused || g !== shownGame || g?.tick !== shownTick) {
     shownSub =
       !net && g?.phase === "fight" && !g.freeze ? sum / (1000 / 60) : 0;
