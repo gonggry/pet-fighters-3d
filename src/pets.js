@@ -1,6 +1,7 @@
 import { group, color, oval, cord, tuft, weld, limb, ease } from "./sculpt.js";
-import { face, palette } from "./faces.js";
-import { costume, glove, shoe as boot } from "./gear.js";
+import { face, jacket } from "./atelier.js";
+import { palette } from "./faces.js";
+import { glove, shoe as boot } from "./gear.js";
 import { feedback } from "./impact.js";
 import { rig } from "./motion.js";
 const honey = 0xffc040,
@@ -22,7 +23,7 @@ function train(parent, id, base, coat, ink) {
       path.splice(3);
       path.push([-1.06, 0.092, 0], [-1.16, 0.22, 0]);
     }
-    const w = bushy ? 0.235 : otter ? 0.134 : 0.084;
+    const w = bushy ? 0.313 : otter ? 0.134 : 0.084;
     if (bushy || otter) {
       oval(
         tail,
@@ -71,18 +72,19 @@ function train(parent, id, base, coat, ink) {
         );
     }
   } else if (id === 1) oval(tail, vanilla, -0.29, 0.016, 0, 0.14, 0.14, 0.14);
+  if(id===1)tail.visible=false;
   weld(tail);
   const ribbon = group(parent);
-  if ([1, 3, 5, 7].includes(id)) {
+  if (id === 3) {
     for (let i = 0; i < 2; i++) {
       const flap = tuft(
         ribbon,
         coat,
-        -0.37,
+        -0.595,
         0.048 - i * 0.18,
         0,
         0.12,
-        0.45 - i * 0.08,
+        0.728 - i * 0.08,
         0.051,
         1.3 + i * 0.64,
       );
@@ -103,7 +105,7 @@ export function animal(id) {
     trunk = group(balance),
     head = group(balance);
   const expressions = face(id, head);
-  costume(trunk, id, width);
+  jacket(id,trunk);
   const { tail, ribbon } = train(balance, id, base, coat, ink);
   const limbs = [];
   for (let i = 0; i < 2; i++) {
@@ -119,24 +121,24 @@ export function animal(id) {
           : fox
             ? 0.208
             : 0.215;
-    const sleeve = panda ? paws : ink;
+    const sleeve = [0xffdfad,0xf6dae1,paws,0xd86a36,0xf89132,0x4489ce,0x965d46,0xe6dff5][id];
     const arm = limb(
       balance,
       "arm" + i,
-      size * 0.746,
+      size * 0.714,
       sleeve,
       coat,
       honey,
-      0.835,
+      0.738,
     );
     const leg = limb(
       balance,
       "leg" + i,
       width * 0.406,
-      ink,
+      [paws,base,ink,ink,base,base,base,base][id],
       ink,
       coat,
-      legs - 0.096,
+      legs - 0.196,
     );
     glove(hand, id, size, -side);
     boot(shoe, id);

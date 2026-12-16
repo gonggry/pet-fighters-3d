@@ -2,7 +2,7 @@ import { scorebook, entrance, resultCard } from "./showdown.js";
 import qrcode from "qrcode-generator";
 import { world, scenery } from "./world.js";
 import { localSampler } from "./predict.js";
-import { pets, stages, K, match, bot, step, training, teamOf, modes, hazardOf } from "./game.js";
+import { challenge, chapters, pets, stages, K, match, bot, step, training, teamOf, modes, hazardOf } from "./game.js";
 import { sound, unlock, toggle, enabled, musicScene, mix, volume } from "./audio.js";
 import { connect } from "./net.js";
 import { lessons, lessonGame, passed } from "./lesson.js";
@@ -56,6 +56,14 @@ let book, showMatch;
 let preview = null;
 let lesson = null;
 let meters = [];
+let run=null;
+const quests={
+  story:["冒险闯关","五座场馆 · 逐关完成目标"],
+  boss:["双人首领","好友或电脑协作 · 跳起躲避震荡"],
+  relay:["三宠接力","按顺序选三只 · 倒下自动接力"],
+  survival:["生存挑战","连续迎战 · 每胜恢复 18 生命"],
+  trial:["连招试炼","按提示连续命中 · 用时决定评价"]
+};
 let hero = 3,
   foe = 2,
   mate = 0,
@@ -138,6 +146,7 @@ function reset() {
   tap = 0;
 }
 function home() {
+  run=null;
   $("versus").hidden = true;
   showMatch = null;
   clearLesson();
@@ -182,7 +191,7 @@ function cycleSlot(which) {
   else foe = v;
 }
 function hpMarkup(p, i) {
-  const side = p.team ? "b" : "a",
+  const side = (g.mode==="brawl" ? i>=2 : p.team) ? "b" : "a",
     icon = peers?.[i]?.avatar,
     bar = (c) =>
       '<div class="bar ' +
@@ -212,6 +221,12 @@ function hpMarkup(p, i) {
     "</div></div>"
   );
 }
+function refreshHud() {
+  const blocks = g.p.map((p,i)=>hpMarkup(p,i));
+  $("hud").className=g.p.length>2?"hud4":"";
+  $("hud").innerHTML = g.p.length>2 ? '<div class="team side-a">'+blocks.slice(0,2).join("")+'</div><div class="team side-b">'+blocks.slice(2).join("")+"</div>" : blocks.join("");
+  meters=setupMeters();
+}
 function openGame() {
   hide();
   $("toast").hidden = true;
@@ -223,23 +238,7 @@ function openGame() {
   $("fight").hidden = false;
   document.body.classList.add("playing");
   applyLayout();
-  const blocks = g.p.map((p, i) => hpMarkup(p, i));
-  if (g.p.length > 2) {
-    $("hud").className = "hud4";
-    const left = [],
-      right = [];
-    g.p.forEach((p, i) => (p.team === 0 ? left : right).push(blocks[i]));
-    $("hud").innerHTML =
-      '<div class="team side-a">' +
-      left.join("") +
-      '</div><div class="team side-b">' +
-      right.join("") +
-      "</div>";
-  } else {
-    $("hud").className = "";
-    $("hud").innerHTML = blocks.join("");
-  }
-  meters = setupMeters();
+  refreshHud();
   book = scorebook();
   $("versus").className = "";
   if (net) showMatch = entrance($("versus"), g, me, peers, w.portraits, sound);
@@ -276,6 +275,7 @@ document.addEventListener("visibilitychange", () => {
 function cpu() {
   me = 0;
   ai = {};
+  if(run) { g=challenge(run.kind,run.ids,run.n,run.life); level=run.kind==="story"?Math.min(2,Math.floor(run.n/2)):run.kind==="survival"?Math.min(2,Math.floor(run.n/3)):1; return openGame(); }
   const ids = lineupIds();
   const solo = play !== "classic" ? match(ids, map, { mode: play, hazard: hazardOn }) : null;
   g = level === 3 && format === 1 ? training(ids, map) : (solo || match(ids, map));
@@ -376,7 +376,7 @@ function finish(receipt = null) {
   $("linkHint").hidden = true;
   const myTeam = teamOf(g, me),
     win = g.winner === myTeam,
-    vs = g.score[myTeam] + " ∶ " + g.score[1 - myTeam],
+    vs = g.mode==="brawl" ? (win?"最后幸存":"乱斗结束") : g.trial ? "评价 "+g.trial.grade : g.score[myTeam] + " ∶ " + g.score[1 - myTeam],
     teamMode = g.p.length > 2;
   const doSettle =
     g.winner >= 0 && pendingSettle === "rank" && account && peers && peers.length === g.p.length;
@@ -414,8 +414,12 @@ function finish(receipt = null) {
   }
   sound(win ? "victory" : "defeat");
   // 好友房结算后仍保持连接，可原地再来一局；其余模式沿用各自的重开入口。
-  const replay = mode === "ai" ? "再来一场" : mode === "friend" ? "再来一局" : "再匹配一局";
-  dialog(g.winner < 0 ? "平局 · 加时结束" : g.forfeit ? "对方离场 · 胜利" : win ? "胜利！" : "惜败",
+  const advance=run && win && (run.kind==="survival" || run.kind==="story" && run.n<chapters.length-1);
+  if(run?.kind==="survival" && win) {
+    try { localStorage.setItem("survivalBest",Math.max(bestSurvival(),run.n+1)); } catch {}
+  }
+  const replay = advance ? "进入下一关" : mode === "ai" ? "再来一场" : mode === "friend" ? "再来一局" : "再匹配一局";
+  dialog(run?.kind==="survival" ? "生存挑战 · "+(run.n+Number(win))+" 胜" : run?.kind==="story" ? (win ? advance ? "闯关成功" : "全部通关" : "未达关卡目标") : g.winner < 0 ? "平局" : g.forfeit ? "对方离场 · 胜利" : win ? "胜利！" : "惜败",
     resultCard(book.stats[me], vs, w.portraits[g.p[me].id], pets[g.p[me].id][0] + "　·　" + stages[g.map], replay, win),
     home);
   $("back").onclick = home;
@@ -426,6 +430,11 @@ function finish(receipt = null) {
       $("again").textContent = "等待好友确认…";
       net?.action({ rematch: true });
       return;
+    }
+    if(run){
+      if(advance){run.n++;run.life=run.kind==="survival"?Math.min(100,g.p[0].hp+18):100;}
+      else if(run.kind!=="story"){run.n=0;run.life=100;}
+      return cpu();
     }
     home();
     if (mode === "ai") cpu();
@@ -971,17 +980,37 @@ function identityPanel() {
   };
 }
 // ai11 娱乐玩法入口：选择玩法与机关后进入好友房（联机）或人机。
+function bestSurvival(){try{return Number(localStorage.getItem("survivalBest"))||0}catch{return 0}}
+function chooseRun(kind, ids=[]){
+  const [title,tip]=quests[kind];
+  dialog(title,'<p class="idTip">'+tip+'</p><div class="roster">'+pets.map(([name],i)=>
+    '<button data-runpet="'+i+'" class="'+(ids.includes(i)?"pick":"")+'"><img src="'+w.portraits[i]+'">'+name+'</button>').join("")+
+    '</div><div class="row"><label>出战</label>'+ids.map(i=>pets[i][0]).join(" → ")+
+    '<button id="goRun" class="primary" '+(ids.length===(kind==="relay"?3:1)?"":"disabled")+'>开始挑战</button></div>'+
+    (kind==="boss"?'<button id="inviteBoss" class="action">邀请好友 · 双人讨伐</button>':""),openPlayMenu);
+  for(const b of document.querySelectorAll("[data-runpet]"))b.onclick=()=>{
+    const i=+b.dataset.runpet;
+    chooseRun(kind,kind!=="relay"?[i]:ids.includes(i)?ids.filter(x=>x!==i):ids.length<3?[...ids,i]:ids);
+  };
+  $("goRun").onclick=()=>{
+    hero=ids[0];run={kind,ids,n:0,life:100};format=kind==="boss"?2:1;mode="ai";play="classic";cpu();
+  };
+  if($("inviteBoss"))$("inviteBoss").onclick=()=>{play="boss";format=1;hazardOn=false;hero=ids[0]??hero;select("friend")};
+}
 function openPlayMenu() {
+  if(play==="boss")play="classic";
   const rows = modes.map((m, i) =>
     '<button data-play="' + m.id + '" class="' + (play === m.id ? "pick" : "") +
     '">' + m.name + '<small>' + m.hint + '</small></button>').join("");
-  dialog("娱乐玩法",
-    '<p class="idTip">竞技排位不含机关；娱乐玩法可使用地图机关。好友房与好友同玩法即可开战。</p>' +
+  dialog("玩法与冒险",
+    '<div class="playList quests">'+Object.entries(quests).map(([id,[name,hint]])=>'<button data-quest="'+id+'">'+name+'<small>'+(id==="survival"?"最高 "+bestSurvival()+" 胜 · ":"")+hint+'</small></button>').join("")+'</div><h3>自由对战</h3>' +
+    '<p class="idTip">竞技排位不含机关；娱乐玩法可使用地图机关。好友房以房主选择为准。</p>' +
     '<div class="playList">' + rows + '</div>' +
     '<label class="playHazard"><input type="checkbox" id="hazardToggle"' + (hazardOn ? " checked" : "") +
     '> 启用地图机关</label>' +
     '<div class="row"><button id="playFriend" class="primary">好友房开战</button><button id="playSolo">人机练习</button></div>',
     home);
+  for(const b of document.querySelectorAll("[data-quest]"))b.onclick=()=>chooseRun(b.dataset.quest);
   document.querySelectorAll("[data-play]").forEach((b) =>
     (b.onclick = () => { play = b.dataset.play; openPlayMenu(); }));
   $("hazardToggle").onchange = (e) => { hazardOn = e.target.checked; };
@@ -990,9 +1019,11 @@ function openPlayMenu() {
 }
 function select(kind, code = "") {
   mode = kind;
+  if(play==="brawl")format=2;
+  if(play==="boss")format=1;
   // 快速/排位匹配强制经典无机关，保证竞技公平；娱乐玩法仅好友房与人机可用。
   if (kind === "random" || kind === "rank") { play = "classic"; hazardOn = false; }
-  if (format === 2 && level === 3) level = 1;
+  if ((format===2 || play!=="classic") && level===3) level=1;
   const ids = lineupIds();
   const labels = {
     ai: "人机对战",
@@ -1036,7 +1067,7 @@ function select(kind, code = "") {
       )
       .join("") +
     "</div>";
-  const aiLevels = format === 1 ? ["简单", "普通", "困难", "练习"] : ["简单", "普通", "困难"];
+  const aiLevels = format === 1 && play==="classic" ? ["简单", "普通", "困难", "练习"] : ["简单", "普通", "困难"];
   const aiExtra =
     format === 1
       ? buttons("难度", aiLevels, level, "level") +
@@ -1056,11 +1087,11 @@ function select(kind, code = "") {
         '　›</button><button id="begin" class="primary">开始对战</button></div>';
   const extras =
     kind === "ai"
-      ? aiExtra
+      ? (play==="brawl"?aiExtra.replace("队友","对手一").replace("对手二","对手三"):aiExtra)
       : kind === "friend"
         ? '<p class="idTip">' +
           (play !== "classic"
-            ? "娱乐玩法 · " + (modes.find((m) => m.id === play)?.name || play) + "，好友需选相同玩法。创建房间后分享房号。"
+            ? "娱乐玩法 · " + (modes.find((m) => m.id === play)?.name || "双人首领") + "，以房主为准。创建房间后分享房号。"
             : format === 2
               ? "2–4 人都能玩。进房后可换队，房主确认开局，空位由电脑补齐。"
               : "可直接创建（随机房号），或填 6 位数字自设房号；把链接或房号发给好友加入。") +
@@ -1073,7 +1104,7 @@ function select(kind, code = "") {
           : '<button class="primary action" id="begin">开始匹配</button>';
   dialog(
     labels[kind],
-    formatRow +
+    (play==="boss" ? "<p>双人合作 · 白虎首领</p>" : play==="brawl" ? "<p>四人乱斗 · 各自为战</p>" : formatRow) +
       '<div class="roster">' +
       pets
         .map(
@@ -1530,22 +1561,38 @@ function setupMeters() {
       span("hudPet", " · " + pets[p.id][0]);
     } else name.append(pets[p.id][0]);
     const score = span("hudScore", "");
-    return { score, lag: h.querySelector(".life i"), bars: h.querySelectorAll("u") };
+    return { id:p.id, score, lag: h.querySelector(".life i"), bars: h.querySelectorAll("u") };
   });
+}
+function objective(){
+  if(g.boss)return "首领 · "+g.boss+" 阶段  "+(g.boss>1 && g.tick%240>=174 ? "震荡预警 · 跳跃！":"击败凛风");
+  if(g.trial)return g.trial.goal.map(a=>a==="hit"?"普攻":pets[hero][a==="one"?4:5]).join(" → ")+"  ·  "+(g.tick/60).toFixed(1)+" 秒";
+  if(g.bench)return "剩余 "+(1+g.bench[0].length)+" : "+(1+g.bench[1].length)+"  ·  "+g.bench[0].map(id=>pets[id][0]).join(" → ");
+  if(g.chapter!==undefined)return (g.chapter+1)+"/5  "+chapters[g.chapter][0]+" · "+chapters[g.chapter][4];
+  if(run?.kind==="survival")return "第 "+(run.n+1)+" 战 · 最高 "+bestSurvival()+" 胜";
+  if(g.capScore)return "占领中央  "+g.capScore.join(" : ")+"  "+(g.hold<0?"先得两分":(g.hold===teamOf(g,me)?"我方":"对方")+g.cap+"%");
+  if(g.mode==="brawl")return "各自为战 · 剩余 "+g.p.filter(p=>p.hp).length;
+  if(g.morphAt)return Math.ceil(g.morphAt/60)+" 秒后变身";
+  if(g.drops)return "绿 · 恢复　黄 · 能量　红 · 冲击　蓝 · 护盾";
+  return "";
 }
 function hud() {
   book.update(g);
+  if (meters.some((m,i)=>m.id!==g.p[i].id)) refreshHud();
+  const line = objective();
+  if($("objective").textContent!==line)$("objective").textContent=line;
   if (showMatch && !showMatch(g)) showMatch = null;
   const myTeam = teamOf(g, me);
   for (let i = 0; i < g.p.length; i++) {
     const { score, lag, bars } = meters[i], a = g.p[i];
-    const points = "　" + (g.score[a.team] ? "◆" : "◇") + (g.score[a.team] > 1 ? "◆" : "◇");
+    const points = g.mode==="brawl" ? (a.hp?"":" 淘汰") : "　" + (g.score[a.team] ? "◆" : "◇") + (g.score[a.team] > 1 ? "◆" : "◇");
     if (score.textContent !== points) score.textContent = points;
-    if (lag.style.width !== a.hp + "%") {
+    const hp=g.boss && i===2 ? a.hp/2.8 : a.hp;
+    if (lag.style.width !== hp + "%") {
       lag.style.transition = a.hp === 100 ? "none" : "";
-      lag.style.width = a.hp + "%";
+      lag.style.width = hp + "%";
     }
-    const values = [a.hp, a.sp, a.shield];
+    const values = [hp, a.sp, a.shield];
     bars.forEach((b, k) => {
       const width = values[k] + "%";
       if (b.style.width !== width) b.style.width = width;
@@ -1769,7 +1816,7 @@ document.addEventListener(
 );
 document
   .querySelectorAll("[data-mode]")
-  .forEach((b) => (b.onclick = () => select(b.dataset.mode)));
+  .forEach((b) => (b.onclick = () => {play="classic";select(b.dataset.mode)}));
 $("audio").innerHTML = svg(enabled ? "sound" : "mute");
 $("audio").onclick = () => {
   dialog("声音设置",["music","effects"].map((key,i)=>

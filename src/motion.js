@@ -415,7 +415,7 @@ export function rig({
       (1 - 0.64 * ease((t - 2) / 11) + reaction * 0.35);
     const brace = p.parry ? sin((p.parry * pi) / 6) : 0;
     const recoil = stagger * 0.212 + brace * 0.122;
-    const flourish = menu || a === "idle" ? still * (.5 + .5 * sin(clock * .42)) ** 5 : 0;
+    const flourish = !menu && a === "idle" ? still * (.5 + .5 * sin(clock * .42)) ** 5 : 0;
     const hop = win * [.09,.22,.062,.16,.12,.165,.135,.084][id] *
       abs(sin(time * [3.5,6,3,5.4,5.7,4,5.2,3.8][id]));
     const prep = ult || skill ? wind : 0;
@@ -508,7 +508,7 @@ export function rig({
       turn * headingLocal,
       (-bodyLean + 0.095 * follow + 0.175 * stagger) * headingLocal,
     );
-    const headY = hipY + 0.636 + h * 0.855 + (id === 5 ? 0.052 : 0);
+    const headY = hipY + 0.60 + h * 0.855 + (id === 5 ? 0.052 : 0);
     head.position.set(
       shift * 0.708 + bodyLean * 0.495 - 0.045 * kick - 0.124 * stagger,
       headY +
@@ -594,19 +594,19 @@ export function rig({
     tail.rotation.set(
       0.117,
       menu
-        ? 0.48
+        ? (id===6?-1.53:id===3?-2.14:-1.05)
         : -Math.acos(headingLocal) +
             0.174 +
             0.157 * sin(time * 4) +
             0.162 * bodyTwist,
-      -0.144 * sin(clock - 0.85) + lag,
+      (id===6?.47:id===7?.36:id===3?.3:0) -0.144 * sin(clock - 0.85) + lag,
     );
     ribbon.position.set(
       (torsoX - 0.112) * headingLocal,
       shoulderY + 0.013,
       -0.218,
     );
-    ribbon.rotation.y = -Math.acos(headingLocal);
+    ribbon.rotation.y = menu ? Math.PI : -Math.acos(headingLocal);
     ribbon.rotation.z =
       0.106 * sin(time * 6) +
       0.145 +
@@ -629,7 +629,7 @@ export function rig({
       const lead = i === 1,
         hit = hands[i];
       const A = V(
-        torsoX + bodyLean * 0.147 + s * width * 0.91 * cos(turn),
+        torsoX + bodyLean * 0.147 + s * width * (menu ? .76 : .91) * cos(turn),
         shoulderY - 0.049 * s * bodyTwist,
         -s * width * 0.85 * sin(turn),
       );
@@ -640,17 +640,8 @@ export function rig({
         shoulderY + 0.008 - s * 0.071 + 0.021 * beat,
         -s * (width * 0.76 + 0.034),
       );
-      if (menu) {
-        B.set(
-          s * (width + 0.106) + 0.081,
-          shoulderY + (lead ? -0.186 : 0.062) + 0.056 * beat,
-          lead ? 0.232 : 0.402,
-        );
-        if (id === 2 || id === 0)
-          B.lerp(V(0.18 + s * 0.278, 1.012 - s * 0.042, 0.545), 0.61);
-        if (id === 1 || id === 4) B.y += s * 0.104;
-        if (id === 7)
-          B.lerp(V(0.19 + s * 0.251, 1.271 + s * 0.017, 0.449), 0.59);
+      if(menu) {
+        B.set(s*(width+.265),shoulderY-.56+.026*beat,.12-s*.08);
       }
       B.lerp(
         V(
@@ -780,7 +771,7 @@ export function rig({
       hand.rotation.set(
         0.118 + hit * s * 0.39,
         0.114 * s + 0.183 * s * curlValue(hit),
-        0.895 * (1 - hit) +
+        (menu ? -1.39 + s*.16 : .895) * (1 - hit) +
           0.06 * beat -
           0.04 * hit -
           0.423 * run * swing * s -
@@ -789,13 +780,14 @@ export function rig({
       const wrist = B.clone().add(
         V(-0.094 * cos(hand.rotation.z), -0.094 * sin(hand.rotation.z), 0),
       );
-      arm(A, wrist, V(-0.536, -1, -s * 0.617));
+      arm(A, wrist, menu ? V(s*.144,-.15,-.89) : V(-0.536, -1, -s * 0.617));
       const L = V(
         0.025 + shift * 0.629 + s * width * 0.398 + kick * 0.145,
         hipY + 0.034,
         -s * width * 0.46,
       );
       L.x = L.x * headingLocal + s * width * 0.45 * front;
+      if(menu)L.set(s*width*.46,hipY+.085,0);
       const gait = footfall(step + (lead ? 0 : pi));
       const neutral = s * (stance[id] - (menu ? 0.073 : 0));
       let F = V(
@@ -828,6 +820,7 @@ export function rig({
         F.y += max(0, force) * 0.028;
       }
       F.x = F.x * headingLocal + s * front * 0.27;
+      if(menu) F.set(s*(width*.52+.072),.165,-s*.05);
       F.y += front * (lead ? 0.082 : 0);
       if (!reset && !mirror && kick < 0.995)
         F.lerp(
@@ -838,11 +831,11 @@ export function rig({
       heels[i](F, changed, release, dtPose, reset, kick, mirror);
       F.y = max(0.155, F.y);
       const yaw =
-        (menu ? (lead ? -0.77 : -1.654) : lead ? -0.227 : -0.695) * (1 - kick);
+        (menu ? -1.57+s*.25 : lead ? -0.227 : -0.695) * (1 - kick);
       const ankle = F.clone().add(
         V(-0.087 * cos(yaw), 0.139, 0.087 * sin(yaw)),
       );
-      leg(L, ankle, V(1, 0.285, -s * 0.516));
+      leg(L, ankle, menu?V(s*.07,0,1):V(1, 0.285, -s * 0.516));
       shoe.position.copy(F);
       shoe.rotation.set(
         0,

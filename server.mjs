@@ -296,6 +296,8 @@ export function arena(options = {}) {
     };
   }
   function startMatch(seats, map) {
+    if(seats.length===2 && seats[0].play==="boss" && !seats[0].quick)
+      seats = [...seats,botSeat(7,2)];
     seats.forEach((p, i) => {
       p.seat = i;
       p.room = null;
@@ -306,7 +308,7 @@ export function arena(options = {}) {
       if (p.bot) p.send = () => {};
     });
     const host = seats.find((p) => !p.bot) || seats[0];
-    const play = host?.ranked ? "classic" : (validMode(host?.play) ? host.play : "classic");
+    const play = host?.ranked ? "classic" : (host?.play==="boss" || validMode(host?.play) ? host.play : "classic");
     const hazard = play !== "classic" && host?.hazard === true;
     const m = { players: seats, map, game: match(seats.map((p) => p.id), map, { mode: play, hazard }) };
     if (seats.every(p => p.bot || p.cinematic)) m.game.wait = seats.every(p => p.bot || p.requeue) ? 168 : 240;
@@ -463,6 +465,8 @@ export function arena(options = {}) {
     u.ranked = u.quick && msg.ranked === true;
     // ai11 娱乐玩法：仅好友房/本地可用；排位强制经典。
     u.play = u.quick || u.ranked ? "classic" : (validMode(msg.play) && msg.play !== "classic" ? msg.play : "classic");
+    if(msg.mode==="create" && msg.size!==2 && msg.play==="boss") u.play="boss";
+    if(u.play==="brawl" && msg.size!==2) u.play="classic";
     u.hazard = u.play !== "classic" && msg.hazard === true;
     u.cinematic = msg.cinematic === true;
     u.requeue = msg.requeue === true;

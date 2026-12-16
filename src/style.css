@@ -2176,3 +2176,8 @@ body.playing #land {filter:saturate(.89) blur(1.6px)}
 .playHazard {display:flex;align-items:center;gap:.5em;margin:.4em 0 1em;font-weight:700}
 .playHazard input {width:1.3em;height:1.3em;accent-color:#e47b2e}
 @media (orientation:portrait){.playList{grid-template-columns:1fr}}
+
+#objective:not(:empty){position:absolute;top:18%;left:50%;transform:translateX(-50%);font-size:clamp(11px,1.85vmin,17px);background:#0e183ddd;color:#fff2bd;border:1px solid #ffe9a455;border-radius:2em;padding:.36em 1em;white-space:nowrap;pointer-events:none}
+.quests button {color:white;background:linear-gradient(120deg,#383175,#1c254a);border:1px solid #9571df77}
+.quests button:first-child {grid-column:1/-1;background:linear-gradient(100deg,#743763,#363275);color:#ffdf90}
+.playList button.pick{outline:2px solid #ffcd51}

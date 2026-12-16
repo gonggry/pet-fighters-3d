@@ -40,11 +40,11 @@ export function entrance(el, g, me, peers, faces, sound) {
   add("strong", "匹配成功");
   const line = add("div","");
   for (let team = 0; team < 2; team++) {
-    if (team) add("em","VS",line);
+    if (team) add("em",g.mode==="brawl" ? "乱斗" : "VS",line);
     const side = add("section","",line);
     for (let i = 0; i < g.p.length; i++) {
       const p = g.p[i], who = peers?.[i];
-      if (p.team !== team) continue;
+      if ((g.mode==="brawl" ? i>>1 : p.team) !== team) continue;
       const card = add("div","",side);
       card.style.setProperty("--pet", pets[p.id][3]);
       const portrait = add("img","",card);

@@ -4,7 +4,7 @@ import { clamp, ease } from "./sculpt.js";
 // Stage coordinates. A special may bias the frame but cannot crop another fighter.
 export function frameTarget(g, ratio, viewportHeight, reduced = false) {
   const vertical = ratio <= 1,
-    many = g.p.length === 4;
+    many = g.p.length > 2;
   let left = Infinity,
     right = -Infinity,
     top = 0;

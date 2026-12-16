@@ -174,3 +174,12 @@ test("对局结束后双方投票原地再来一局，复用同一批玩家重�
   assert.deepEqual(restartedB.g.p.map((p) => p.id), ids);
   assert.deepEqual(restarted.g, restartedB.g);
 });
+
+test("自设房号双人合作，同步三席首领且双方同队",async t=>{
+ const {socket}=await lab(t),a=await socket(),b=await socket();
+ a.send({mode:"create",play:"boss",id:0,map:11,code:"483291",size:1});
+ const {room}=await a.until();assert.equal(room,"483291");
+ b.send({mode:"join",id:1,map:0,code:room});
+ const [x,y]=await Promise.all([a.until(m=>m.g),b.until(m=>m.g)]);
+ assert.deepEqual(x.g,y.g);assert.deepEqual(x.g.p.map(p=>p.team),[0,0,1]);assert.equal(x.g.p[2].hp,280);
+});

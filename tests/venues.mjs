@@ -39,6 +39,6 @@ try{
    }
  }
  assert.deepEqual(issues,[]);
- assert.equal(loaded.size,stages.length);
- console.log("Verified",loaded.size,"stages");
+ assert.equal(loaded.size,stages.length+2);
+ console.log("Verified",stages.length,"stages and both character atlases");
 } finally {await b.close();s.close()}

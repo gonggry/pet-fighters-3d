@@ -2,7 +2,7 @@ import { build } from "esbuild";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 const read = (p) => readFile(p, "utf8");
 const { outputFiles } = await build({
-  entryPoints: ["src/app.js"],
+  entryPoints: ["src/boot.js"],
   write: false,
   loader: { ".webp": "dataurl" },
   bundle: true,

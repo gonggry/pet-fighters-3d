@@ -126,7 +126,7 @@ const fighter = (id, i, size) => {
   };
 };
 export function match(ids, map = 0, opts = {}) {
-  const mode = validMode(opts.mode) ? opts.mode : "classic";
+  const mode = opts.mode === "boss" ? "boss" : validMode(opts.mode) ? opts.mode : "classic";
   const hazard = opts.hazard === true && mode !== "classic" ? hazardOf(map) : null;
   const g = {
     p: ids.map((id, i) => fighter(id, i, ids.length)),
@@ -152,6 +152,8 @@ export function match(ids, map = 0, opts = {}) {
   // 经典模式保持与原版完全一致的对象结构，回放基线逐字节不变。
   if (mode === "classic" || !hazard) delete g.hazard;
   if (mode === "classic") delete g.mode;
+  if (mode === "boss") { g.boss = 1; g.p[2].hp = 280; g.clock = 5400; g.p.forEach((p,i)=>p.x=[-3,-1.6,2.5][i]); }
+  if (mode === "brawl") g.score = ids.map(()=>0);
   if (mode === "brawl") g.p.forEach((p, i) => (p.team = i));
   return g;
 }
@@ -270,6 +272,7 @@ function impact(g, i, j, damage, push, lift = 0, ice = 0) {
   if (g.drill && i === 0) {
     g.drill.damage = (a.combo === 1 ? 0 : g.drill.damage) + damage;
     g.drill.chain = a.combo;
+    if (g.trial) g.trial.moves = a.combo===1 ? [a.act] : [...g.trial.moves,a.act].slice(-3);
   }
   const gain = g.mode === "mayhem" ? 2 : 1;
   if (a.act !== "super") energy(a, (damage + 4) * gain);
@@ -288,7 +291,7 @@ function hazardWalk(g, p) {
   switch (g.hazard) {
     case "boost":
       // 霓虹天台：位于中央加速带时提速
-      return Math.abs(p.x) < 1.7 ? 1.42 : 1;
+      return Math.abs(p.x) < 1.7 && g.tick%240<150 ? 1.42 : 1;
     case "wind":
       // 星空列车：周期性横风，方向由 tick 决定
       return 1 + 0.24 * Math.sin(hazardPhase(g, 240) / 240 * Math.PI * 2);
@@ -305,12 +308,13 @@ function hazardWalk(g, p) {
 // 落地反弹与重力修正
 function hazardVertical(g, p) {
   if (!g.hazard) return null;
-  if (g.hazard === "lowgrav" && p.y > 0) return 0.0062; // 深海遗迹低重力
-  if (g.hazard === "bounce" && p.landed === 7 && !p.y) {
+  if (g.hazard === "updraft" && p.y>0 && Math.abs(p.x)<1.8)return .0075;
+  if (g.hazard === "lowgrav" && p.y > 0 && Math.abs(p.x)<4.8) return 0.0062; // 深海遗迹低重力
+  if (g.hazard === "bounce" && p.landed === 6 && !p.y && Math.abs(p.x)<1.8 && !p.bounced) {
     // 糖果王国弹跳软糖：落地瞬间弹起
-    p.vy = 0.128;
+    p.vy = 0.128; p.bounced = true;
     p.landed = 0;
-    effect(g, "dust", p.id, p.x, 0.1);
+    effect(g, "dust", g.p.indexOf(p), p.x, 0.1);
   }
   return null;
 }
@@ -456,7 +460,12 @@ function move(g, i, mask) {
       two: 0.22,
     }[p.act] ?? 1;
   const walk = run * mobility * 0.082 * pets[p.id][7] * (p.slow ? 0.55 : 1) * hazardWalk(g, p);
-  p.x += walk;
+  if(g.hazard === "ice" && Math.abs(p.x)<3.8) {
+    p.slide = mobility ? (p.slide || 0)*.82 + walk*.18 : 0;
+    p.x += p.slide;
+  } else p.x += walk;
+  if(g.hazard==="wind") p.x += .023*Math.sin(g.tick*Math.PI/120);
+  if(g.hazard==="finale" && g.clock < 900 && Math.abs(p.x)<1.65) energy(p,.7);
   const target = p.act === "super" ? nearestEnemy(g, p, i) : null;
 
   if (p.act === "two" && [0, 3, 4, 6, 7].includes(p.id) && t > 3 && t < 15)
@@ -474,7 +483,7 @@ function move(g, i, mask) {
   p.y = Math.max(0, p.y + p.vy);
   p.vy = p.y ? p.vy - (grav ?? 0.012) : 0;
   if (wasAir && !p.y) {
-    p.landed = 7;
+    if(p.bounced) delete p.bounced; else p.landed = 7;
     if (p.act === "jump") p.act = run ? "run" : "idle";
     effect(g, "dust", i, p.x, 0.04);
   }
@@ -596,12 +605,26 @@ function separate(g) {
 // 娱乐模式的逐帧逻辑：随机变身、道具、据点、机关区域效果。
 function modeTick(g) {
   if (g.hazard) hazardArea(g);
+  if (g.boss) {
+    const chief = g.p[2];
+    const stage = chief.hp <= 84 ? 3 : chief.hp <= 180 ? 2 : 1;
+    if(stage > g.boss) {
+      g.boss = stage;
+      chief.sp = 100;
+      chief.inv = 35;
+      effect(g,"power",2,chief.x,1);
+    }
+    if(stage > 1 && g.tick % 240 === 0 && chief.hp>0)
+      for(let j=0;j<2;j++) if(g.p[j].y<.35)
+        impact(g,2,j,stage*3,.14,.12);
+  }
   if (g.mode === "morph" && --g.morphAt <= 0) {
     g.morphAt = 360;
     for (let i = 0; i < g.p.length; i++) {
       const p = g.p[i];
       const before = p.id;
-      while (p.id === before) p.id = (g.tick * 7 + i * 3) % pets.length;
+      if (!p.hp) continue;
+      p.id = (before + 1 + (g.tick + i*3) % (pets.length - 1)) % pets.length;
       pose(p, "idle", 12);
       p.cd = [0, 0, 0];
       energy(p, 30);
@@ -610,7 +633,7 @@ function modeTick(g) {
   }
   if (g.mode === "items" && g.tick % 180 === 0 && g.drops.length < 4) {
     // 道具落点由 tick 决定，两端一致。kind: 0 治疗 1 能量 2 冲击波 3 护盾
-    g.drops.push({ x: ((g.tick * 37) % 90) / 10 - 4.5, kind: (g.tick / 180 | 0) % 4, born: g.tick });
+    g.drops.push({ x: ((g.tick / 180 * 37 + g.map*11) % 83) / 10 - 4.1, kind: (g.tick / 180 | 0) % 4, born: g.tick });
   }
   if (g.mode === "items") {
     const kinds = ["heal", "energy", "burst", "shield"];
@@ -646,7 +669,7 @@ function modeTick(g) {
       }
     }
     if (holder >= 0 && count > 0) {
-      if (g.hold !== holder) g.hold = holder;
+      if (g.hold !== holder) { g.hold = holder; g.cap = 0; }
       g.cap = Math.min(100, g.cap + 1);
       if (g.cap >= 100) {
         g.capScore[holder]++;
@@ -658,7 +681,7 @@ function modeTick(g) {
     }
   }
 }
-export function step(g, keys) {
+function simulate(g, keys) {
   g.tick++;
   if (g.phase === "end") return;
   if (g.phase === "round" || g.phase === "ready") {
@@ -668,7 +691,7 @@ export function step(g, keys) {
       else {
         let next = match(
           g.p.map((p) => p.id),
-          g.map,
+          g.map, {mode:g.mode, hazard:!!g.hazard},
         );
         delete g.extra;
         Object.assign(g, next, {
@@ -694,7 +717,7 @@ export function step(g, keys) {
     delete g.held;
   }
   if (!g.ot && !g.drill) g.clock--;
-  if (g.mode && g.mode !== "classic") modeTick(g);
+  if (g.mode || g.hazard) modeTick(g);
   if (g.drill) {
     const fire = g.drill.returnFire && g.tick % 150 === 48;
     keys = [keys[0], g.drill.block ? K.guard : fire ? K.one : 0];
@@ -774,7 +797,8 @@ export function step(g, keys) {
   if (g.mode === "brawl") {
     const alive = g.p.filter((p) => p.hp > 0);
     if (alive.length <= 1 || !g.clock) {
-      const top = alive.sort((a, b) => b.hp - a.hp)[0];
+      alive.sort((a,b)=>b.hp-a.hp);
+      const top = alive[0]?.hp === alive[1]?.hp ? null : alive[0];
       g.phase = "end";
       g.winner = top ? top.team : -1;
       g.timeout = alive.length > 1;
@@ -784,18 +808,29 @@ export function step(g, keys) {
       }
       return;
     }
+    return;
+  }
+  if(g.boss) {
+    if(!g.p[2].hp || !g.clock || !g.p[0].hp && !g.p[1].hp) {
+      g.winner = g.p[2].hp ? 1 : 0; g.score[g.winner]++; g.phase="end";
+    }
+    return;
   }
   // 据点争夺：占领值满 2 分或时间耗尽时按占领分裁决，血量作平局裁决。
   if (g.mode === "control") {
     const decided = g.capScore[0] >= 2 || g.capScore[1] >= 2;
-    if (decided || !g.clock) {
+    const hp = [0,0];
+    for(const p of g.p) hp[p.team]+=p.hp;
+    if (decided || !g.clock || !hp[0] || !hp[1]) {
       g.phase = "end";
-      g.winner = g.capScore[0] === g.capScore[1] ? -1
-        : g.capScore[0] > g.capScore[1] ? 0 : 1;
-      g.timeout = !decided;
-      return;
+      const diff = !hp[0] || !hp[1] ? hp[0]-hp[1] : g.capScore[0]-g.capScore[1] || hp[0]-hp[1];
+      g.winner = diff>0 ? 0 : diff<0 ? 1 : -1;
+      g.score = g.capScore.slice();
+      g.timeout = !g.clock;
     }
+    return;
   }
+  if(g.bench && g.p.some((p,i)=>!p.hp && g.bench[i].length)) return;
   if (!g.p.some((p) => p.team === 0 && p.hp > 0) || !g.p.some((p) => p.team === 1 && p.hp > 0) || !g.clock) {
     const left = [0, 0];
     for (const p of g.p) left[p.team] += p.hp;
@@ -919,4 +954,69 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
                 ? 16
                 : away;
   return mem.keys;
+}
+
+export const chapters = [
+  ["春庭初遇",0,4,60,"赢下对决"],
+  ["逆风快车",6,3,40,"限时击倒"],
+  ["冰海追击",8,5,50,"完成 3 连击并获胜"],
+  ["竹林试心",1,2,55,"至少保留 35 生命获胜"],
+  ["决赛之夜",11,7,45,"限时击倒"],
+];
+export const trials = [
+  ["hit","two"],["hit","one"],["hit","hit","two"],["hit","two"],
+  ["hit","hit","two"],["hit","two"],["hit","two"],["hit","hit","two"]
+];
+export function challenge(kind, roster, n=0, life=100) {
+  const id=roster[0], chapter=chapters[n];
+  if(kind==="trial"){
+    const g=training([id,(id+1)%8],1);
+    g.p[0].x=-.7; g.p[1].x=.7;
+    g.trial={moves:[],grade:"",goal:trials[id]};
+    return g;
+  }
+  if(kind==="boss") return match([id,(id+1)%7,7],11,{mode:"boss"});
+  const story=kind==="story";
+  const g=match([id,story?chapter[2]:(id+1+n*3)%8],story?chapter[1]:(2+n)%12);
+  g.challenge=kind;
+  g.clock=60*(story?chapter[3]:60);
+  g.p[0].hp=life;
+  if(story){
+    g.chapter=n; g.best=0;
+    if(hazardOf(g.map)) g.hazard=hazardOf(g.map);
+  }
+  if(kind==="relay") g.bench=[roster.slice(1),[(id+3)%8,(id+6)%8]];
+  return g;
+}
+export function step(g,keys){
+  if(g.phase==="end" && (g.challenge || g.trial)) return;
+  simulate(g,keys);
+  if(g.trial){
+    const t=g.trial;
+    if(t.goal.every((move,i)=>move===t.moves.at(i-t.goal.length))){
+      t.grade=g.tick<=300?"S":g.tick<=900?"A":"B";
+      g.phase="end";g.winner=0;g.score[0]=1;
+    }
+    return;
+  }
+  if(!g.challenge)return;
+  if(g.chapter!==undefined) g.best=Math.max(g.best,g.p[0].combo);
+  if(g.bench && g.phase==="fight"){
+    for(let i=0;i<2;i++) if(!g.p[i].hp && g.bench[i].length) {
+      const next=fighter(g.bench[i].shift(),i,2);
+      next.inv=60;
+      g.p[i]=next;
+      g.shots=g.shots.filter(s=>s.i!==i);
+      effect(g,"power",i,next.x,1);
+    }
+  }
+  if(g.phase==="round" || g.clock===0 && g.phase==="fight"){
+    if(!g.clock) {
+      const diff=g.p[0].hp-g.p[1].hp+100*((g.bench?.[0].length||0)-(g.bench?.[1].length||0));
+      g.winner=diff===0?-1:diff>0?0:1;
+    }
+    if(g.chapter===2 && g.best<3 || g.chapter===3 && g.p[0].hp<35 ||
+       [1,4].includes(g.chapter) && g.p[1].hp>0) g.winner=1;
+    g.phase="end";g.score=[+(g.winner===0),+(g.winner===1)];
+  }
 }

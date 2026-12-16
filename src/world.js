@@ -428,6 +428,9 @@ export function world(canvas) {
     isFight = false,
     frameCounter = 0,
     slowFrames = 0;
+  const pickups=[0,1,2,3].map(()=>mesh(scene,new T.OctahedronGeometry(.19),new T.MeshStandardMaterial()));
+  const zone=mesh(scene,new T.RingGeometry(1.29,1.4,48),new T.MeshBasicMaterial({side:T.DoubleSide}));
+  zone.rotation.x=-Math.PI/2;zone.position.y=.045;
   const direct = cameraRig();
   const reduced = matchMedia("(prefers-reduced-motion:reduce)");
   const bg = document.getElementById("land");
@@ -500,7 +503,7 @@ export function world(canvas) {
     }
     lastTick = g?.tick;
     lastRound = g?.round;
-    const many = g?.p.length === 4;
+    const many = g?.p.length > 2;
     // Depth is for readability only. Contact and motion stay on the common X axis.
     const depth = (i) => (many ? (i % 2 === self % 2 ? 0.78 : -0.78) : 0);
     let impactKick = 0;
@@ -731,6 +734,7 @@ export function world(canvas) {
       const a = actors[i];
       slot.shadow.visible = !(preview && i);
       a.root.visible = true;
+      a.root.scale.y = a.root.scale.z = g?.boss && i===2 ? 1.23 : 1;
       a.root.rotation.y = preview ? preview.angle : 0;
       const sample = a.pose(
         p,
@@ -743,6 +747,7 @@ export function world(canvas) {
         reset || swapped,
         slot.recoil,
       );
+      a.root.scale.x *= a.root.scale.y;
       const z = combat ? depth(i) : i ? -0.312 : 0.27;
       a.root.position.z = z;
       slot.trace(a, p, dt, !combat, reset, reduced.matches);
@@ -887,6 +892,17 @@ export function world(canvas) {
     );
     cam.lookAt(focus + j, y + j * 0.44, 0);
     cam.updateProjectionMatrix();
+    zone.visible=!!g?.capScore;
+    if(zone.visible) zone.material.color.setHex(g.hold<0?0xffe8ab:g.hold===0?0x48eaff:0xff5c76);
+    pickups.forEach((item,i)=>{
+      const drop=g?.drops?.[i];
+      item.visible=!!drop;
+      if(!drop)return;
+      item.position.set(drop.x,.38+.075*sin(4*t),.43);
+      item.rotation.y=t*3;
+      item.material.color.setHex([0x25f57a,0xffc31c,0xfa3555,0x318cff][drop.kind]);
+      item.material.emissive.copy(item.material.color).multiplyScalar(.37);
+    });
     renderer.render(scene, cam);
   }
   return { draw, portraits };
