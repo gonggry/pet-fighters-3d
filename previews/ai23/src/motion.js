@@ -310,36 +310,76 @@ function settleOnMat(root,balance) {
   });
   if(lowest<0)balance.position.y-=lowest/root.scale.y;
 }
-// Retain only hull vertices for directional support queries. This is an
-// exact extremum over the source geometry, not a coarse bounding sphere.
+// Keep the same convex hull used for collision clearance. For a linear
+// projection on a convex hull, a vertex with no increasing incident edge
+// is a global support point. Walk its original edges instead of scanning
+// every hull vertex for each proposed separating plane.
 const surfaceCache=new WeakMap(), shapeCache=new Map();
 function surfacePoints(mesh,id) {
   if(surfaceCache.has(mesh))return surfaceCache.get(mesh);
   const key=id+":"+mesh.name+":"+(mesh.userData.side??0);
-  let points=shapeCache.get(key);
-  if(!points){
+  let surface=shapeCache.get(key);
+  if(!surface){
     const source=mesh.geometry.attributes.position;
     const all=Array.from({length:source.count},(_,i)=>V().fromBufferAttribute(source,i));
     const hull=new ConvexHull().setFromPoints(all);
-    const unique=new Set();
+    const index=new Map(), links=[];
+    function add(p) {
+      let k=index.get(p);
+      if(k===undefined){k=index.size;index.set(p,k);links.push(new Set());}
+      return k;
+    }
     for(const f of hull.faces){
       let e=f.edge;
-      do{unique.add(e.head().point);e=e.next;}while(e!==f.edge);
+      do{
+        const a=add(e.head().point),b=add(e.tail().point);
+        links[a].add(b);links[b].add(a);e=e.next;
+      }while(e!==f.edge);
     }
-    points=Float32Array.from(unique.size?[...unique].flatMap(p=>p.toArray()):source.array);
-    shapeCache.set(key,points);
+    const offsets=new Uint32Array(links.length+1), neighbors=new Uint32Array(links.reduce((n,row)=>n+row.size,0));
+    let next=0;
+    for(let i=0;i<links.length;i++){
+      offsets[i]=next;
+      for(const v of links[i])neighbors[next++]=v;
+    }
+    offsets[links.length]=next;
+    const points=Float32Array.from(index.size?[...index.keys()].flatMap(p=>p.toArray()):source.array);
+    surface={points,offsets,neighbors,last:0};
+    shapeCache.set(key,surface);
   }
-  surfaceCache.set(mesh,points);
-  return points;
+  surfaceCache.set(mesh,surface);
+  return surface;
 }
-function far(points,{x,y,z}) {
+function far(surface,{x,y,z}) {
+  const {points,offsets,neighbors}=surface;
+  if(offsets.length>1){
+    let index=surface.last, p=index*3;
+    let edge=points[p]*x+points[p+1]*y+points[p+2]*z;
+    for(;;){
+      let next=index,best=-Infinity;
+      for(let j=offsets[index],end=offsets[index+1];j<end;j++){
+        const k=neighbors[j],p=k*3;
+        const v=points[p]*x+points[p+1]*y+points[p+2]*z;
+        if(v>best){best=v;next=k;}
+      }
+      if(best<=edge){
+        surface.last=index;
+        // Near a face or edge normal, roundoff can hide a strictly
+        // increasing edge. Retain the exact previous full scan there.
+        if(edge-best>16*Number.EPSILON*(Math.abs(x)+Math.abs(y)+Math.abs(z)))return edge;
+        break;
+      }
+      index=next;edge=best;
+    }
+  }
   let edge=-Infinity;
-  for(let i=0;i<points.length;i+=3) {
+  for(let i=0;i<points.length;i+=3){
     const v=points[i]*x+points[i+1]*y+points[i+2]*z;
     if(v>edge)edge=v;
   }
   return edge;
 }
+
 // Both body and face are fixed convex support shapes in this query. Find
 // the minimum outward shift accepted by any separating plane; evaluating
 // alternatives avoids discontinuities when the nearest plane changes.

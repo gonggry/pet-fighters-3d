@@ -29,3 +29,9 @@
 - Keyboard accessibility and focus recovery for training; solo overtime HUD clearance on narrow viewports.
 - Chrome desktop and touch simulations passed. Overtime timing and combat rules are unchanged. This does not include 2v2 HUD changes or any final 3D roster replacement.
 - Exact offline entry SHA-256: 0595d993d18d4c20ee599b1df61513cfa0d12f330b22944516b5ae51e56d850f. Results: proof/training-access-overtime.json.
+
+## R13 independent candidate
+
+- A canceled offline touch no longer enters the next frame while the other finger, keyboard, or a completed tap remains valid.
+- Reduced motion collision-check CPU work without changing pose samples or authoritative combat state on the tested scenarios. This is not a general FPS claim or a verified reduction in live mobile stutter.
+- Same-artifact controls, 1v1 regular and overtime, and 2v2 replay comparisons passed. Exact offline entry SHA-256: b8aaa2bbc0b7b95e5ce3e980ec5448c60a464eff7a6a06c7f975378bdb688cc4. Results: proof/touch-cancel-motion.json.

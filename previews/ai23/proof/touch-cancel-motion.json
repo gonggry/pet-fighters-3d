@@ -1,0 +1,329 @@
+{
+  "checkedUTC": "2026-12-16T19:38:07.050Z",
+  "verified": true,
+  "baseline": "0595d993d18d4c20ee599b1df61513cfa0d12f330b22944516b5ae51e56d850f",
+  "entry": "b8aaa2bbc0b7b95e5ce3e980ec5448c60a464eff7a6a06c7f975378bdb688cc4",
+  "bytes": 8324734,
+  "combinedPatch": "e5be35ab38425ccaf4253b8c47b91a90edb7958c4cf79a2b60851935c451643d",
+  "files": [
+    {
+      "file": "src/app.js",
+      "sha256": "27af995dc82b03b78f1fafa9edb2fc1d74b3333c28452065c15f5b3c89377ab2",
+      "baselineSha": "340ce19d60505c51af336c8e9a12242fc310e9958920d56ca3013a037eb845c2",
+      "patchSha": "081b031ee706a5ec2717c147ed250f24668e329c6521cc97c12d0cd70e73fafa"
+    },
+    {
+      "file": "src/motion.js",
+      "sha256": "e31cb09f5340c341cc958f3a8b59113507820bcfeaba2771308ea8302832335d",
+      "baselineSha": "34cdab29d8f4aa8487ea60fb08ff35003a864b581509e0b7c7b635cf97c38781",
+      "patchSha": "3189097f51df369d2828ca9ff58775fced7176168bd8f42a015a5d58ed636530"
+    }
+  ],
+  "unchangedFiles": 62,
+  "authoritySource": "a41b7ea22e7217ef414f20a63eeac78d6e099e8a255610fa9d33475d233b75a4",
+  "style": "65afa002ee68caf9e198f66a52dd966dd5f8375e03e0c4b9b7b09bf4399a666f",
+  "quality": "f978fd124a488b89ba00c58476efc890c807eb2ceaf1cdc664b0ed0679cba88b",
+  "noV5SceneHUD": true,
+  "noServerChange": true,
+  "noDeployment": true,
+  "individualEvidence": {
+    "touch": {
+      "entry": "8ef07919d020d495f764889a684f30987889a72e92b1da72757e7001a58a6dfb",
+      "sourcePatch": "081b031ee706a5ec2717c147ed250f24668e329c6521cc97c12d0cd70e73fafa",
+      "verified": true,
+      "screenWitnessScope": "Local-only cancellation and focus, separate checkpoint."
+    },
+    "hull": {
+      "entry": "de273cec89bc9419f86e26935253449d7a079f2d2ab030b6b2350aa828c66611",
+      "sourcePatch": "3189097f51df369d2828ca9ff58775fced7176168bd8f42a015a5d58ed636530",
+      "unitTests": 70,
+      "exactGeometryComparisons": 928152,
+      "originalBrowserPairedRecords": 6380,
+      "onlySeparatePerformanceNumbers": true
+    }
+  },
+  "jointEvidence": {
+    "controls": {
+      "sha": "a05a589e634904f0524e2bbd2db29ef84f48a2130b134c7e9d828b5c9f8a7ec2",
+      "browserZoom": [
+        100,
+        140,
+        200
+      ],
+      "keyboardEvents": 311,
+      "regressions": {
+        "guide": 14,
+        "cancel": 9,
+        "keyboard": 27,
+        "teachingTrusted": 28,
+        "observedDesktopBlur": true,
+        "quick-plain-trusted": {
+          "layouts": 48,
+          "touches": 60
+        },
+        "settled-quick-wechat-trusted": {
+          "layouts": 50,
+          "touches": 61
+        }
+      },
+      "firstAuthorityFrames": [
+        {
+          "view": [
+            568,
+            320
+          ],
+          "event": "multi",
+          "action": "guard",
+          "keyboard": false,
+          "authorityFirstFrame": [
+            34,
+            0
+          ]
+        },
+        {
+          "view": [
+            568,
+            320
+          ],
+          "event": "move",
+          "action": "hit",
+          "keyboard": false,
+          "authorityFirstFrame": [
+            22,
+            0
+          ]
+        },
+        {
+          "view": [
+            568,
+            320
+          ],
+          "event": "normal",
+          "action": "hit",
+          "keyboard": false,
+          "authorityFirstFrame": [
+            18,
+            18
+          ]
+        },
+        {
+          "view": [
+            568,
+            320
+          ],
+          "event": "multi",
+          "action": "hit",
+          "keyboard": true,
+          "authorityFirstFrame": [
+            18,
+            16
+          ]
+        },
+        {
+          "view": [
+            390,
+            844
+          ],
+          "event": "multi",
+          "action": "guard",
+          "keyboard": false,
+          "authorityFirstFrame": [
+            34,
+            0
+          ]
+        },
+        {
+          "view": [
+            390,
+            844
+          ],
+          "event": "move",
+          "action": "hit",
+          "keyboard": false,
+          "authorityFirstFrame": [
+            22,
+            0
+          ]
+        },
+        {
+          "view": [
+            390,
+            844
+          ],
+          "event": "normal",
+          "action": "hit",
+          "keyboard": false,
+          "authorityFirstFrame": [
+            18,
+            18
+          ]
+        },
+        {
+          "view": [
+            390,
+            844
+          ],
+          "event": "multi",
+          "action": "hit",
+          "keyboard": true,
+          "authorityFirstFrame": [
+            18,
+            16
+          ]
+        }
+      ],
+      "singleTouch": [
+        {
+          "kind": "lose-right-capture",
+          "view": [
+            568,
+            320
+          ],
+          "old": 34,
+          "now": 32
+        },
+        {
+          "kind": "lose-action-capture",
+          "view": [
+            568,
+            320
+          ],
+          "old": 18,
+          "now": 2
+        },
+        {
+          "kind": "dual-same-action",
+          "view": [
+            568,
+            320
+          ],
+          "old": 18,
+          "now": 18
+        },
+        {
+          "kind": "already committed edge",
+          "view": [
+            568,
+            320
+          ],
+          "old": "accepted",
+          "now": "accepted"
+        },
+        {
+          "kind": "lose-right-capture",
+          "view": [
+            390,
+            844
+          ],
+          "old": 34,
+          "now": 32
+        },
+        {
+          "kind": "lose-action-capture",
+          "view": [
+            390,
+            844
+          ],
+          "old": 18,
+          "now": 2
+        },
+        {
+          "kind": "dual-same-action",
+          "view": [
+            390,
+            844
+          ],
+          "old": 18,
+          "now": 18
+        },
+        {
+          "kind": "already committed edge",
+          "view": [
+            390,
+            844
+          ],
+          "old": "accepted",
+          "now": "accepted"
+        }
+      ],
+      "nextInputChecks": {
+        "sameButton": 2,
+        "editor": 4,
+        "rotation": 4,
+        "browserDialog": 4,
+        "exactHtmlWithoutObserver": 6
+      },
+      "animationMeasurement": {
+        "scenario": "return-editor",
+        "initialMeasurement": 43.9,
+        "noSourceChange": true,
+        "validatedAfterSettled": true,
+        "measurementUsed": "actual animation stopped rather than fixed wall time",
+        "proof": "ad4dced808094825499d78a3d4ec5fa705208d522f337030747723dfbb3bd31a"
+      },
+      "checks": [
+        {
+          "test": "fixed-interrupt-v2",
+          "cases": 8,
+          "sha": "ba21ce37e5d3c20809a2cd2ebfdeb9d302144fd6f94f7ea0e8ec8162893bc08d"
+        },
+        {
+          "test": "fixed-composition-v4",
+          "cases": 8,
+          "sha": "d1c9d5bc8f776cbfc458bdde2e6e073052d658c80c2c1ae441b38b28fc281aa8"
+        },
+        {
+          "test": "fixed-same-button-v4",
+          "cases": 2,
+          "sha": "a7ddfea78bbe5419859f287b3fdb9a89c4196a7fe3fdfe957638778d1438ea84"
+        },
+        {
+          "test": "fixed-native-dialog-v2",
+          "cases": 4,
+          "sha": "ea7b0fe680975c48455410fa77c83cbdf950344b2267b0ab247f7b5515595f46"
+        },
+        {
+          "test": "fixed-layout-v2",
+          "cases": 4,
+          "sha": "341080d1a7c4ee79a07ea1a533a8dd2f131b6c779cbce659748764f3b7c1f7eb"
+        },
+        {
+          "test": "fixed-lifecycle-v4-rotation",
+          "cases": 4,
+          "sha": "d0ed2eb212f1af64026394b0c617705970e6896b9eb4a36caac92975cb956a40"
+        }
+      ]
+    },
+    "poseAuthority": {
+      "sha": "739a744b3e4d7ec30e6d03c2a1284f097204d56be03b9efc76c822bdfbc30201",
+      "states": 816,
+      "poses": 3264,
+      "rigNodes": 121584,
+      "knockoutFrames": 291,
+      "exactPoseFingerprint": "eda78c679d018785a13e980834a5a60d5ccf6b33fadba0a45315a9704a6bb470",
+      "unchangedAuthorityFingerprint": "3343b122c101cf4b0001b574edba7f0bb0e39d16da5cd4dc058a9395e1ba1346",
+      "comparedAtBothIdenticalAuthorityInputs": true
+    },
+    "vfx1v1": {
+      "sha": "bdb303cfe570a1b74138272267fa3af62ff79048b7f743859157891152418f1c",
+      "entry": "b8aaa2bbc0b7b95e5ce3e980ec5448c60a464eff7a6a06c7f975378bdb688cc4",
+      "ordinaryProfiles": 4,
+      "overtimeProfiles": 8,
+      "authoritySteps": 67040,
+      "visibleTitleFrames": 5136,
+      "comparisonFrames": 8,
+      "byteEqualCapturedFrames": 0,
+      "maxTitleOverlap": [
+        0,
+        0
+      ],
+      "nearestHpBar": 2.3828125,
+      "cutoutsDidNotMoveHUD": true
+    }
+  },
+  "notes": [
+    "Same artifact received actual browser inputs; separately named instrumentation only reads current step masks. The recorded-poses pass is exact equality from a fixed legitimate 2v2 tape and is not a commercial performance claim.",
+    "1v1 HUD dimensions and ordinary/overtime outcome paths replayed independently. Any original CPU improvement figures relate only to the standalone hull patch, not a new benchmark of this combined build.",
+    "Headless Chrome, no real mobile OS-focus claim, no real network test for this release package, no physical controller or live production change."
+  ]
+}

@@ -188,7 +188,7 @@ let hero = 3,
 const inputs = new Map(),
   captures = new Map(),
   pressed = new Map(),
-  pendingPracticeTaps = new Map();
+  pendingLocalTaps = new Map();
 let keyboard = loadKeys(), codes = codesFor(keyboard);
 const labels = {
   left:"左", right:"右", jump:"跳跃", dash:"冲刺", hit:"普攻",
@@ -346,12 +346,12 @@ function updateKeys(source, contribution = 0) {
   if (!net) {
     const edge = next & ~mask;
     tap |= edge;
-    // Training only. Retain each source until the next simulation update so a
+    // Retain each offline source until the next simulation update so a
     // browser cancellation can discard its own unconsumed edges, not someone
     // else's held key or an intentional tap released with pointerup.
     const pending = tap & contribution;
-    if (practice && source !== undefined && pending)
-      pendingPracticeTaps.set(source, (pendingPracticeTaps.get(source) || 0) | pending);
+    if (source !== undefined && pending)
+      pendingLocalTaps.set(source, (pendingLocalTaps.get(source) || 0) | pending);
   }
   mask = next;
   net?.keys(mask);
@@ -366,7 +366,7 @@ function reset() {
   inputs.clear();
   updateKeys();
   tap = 0;
-  pendingPracticeTaps.clear();
+  pendingLocalTaps.clear();
 }
 function home() {
   run=null;
@@ -2381,9 +2381,9 @@ function clearPointer(e) {
   captures.delete(e.pointerId);
   endPad(e);
   if (inputs.delete(e.pointerId)) updateKeys();
-  if (practice && e.type !== "pointerup" && pendingPracticeTaps.delete(contact)) {
+  if (e.type !== "pointerup" && pendingLocalTaps.delete(contact)) {
     tap = 0;
-    for (const edge of pendingPracticeTaps.values()) tap |= edge;
+    for (const edge of pendingLocalTaps.values()) tap |= edge;
   }
 }
 addEventListener("pointerup", clearPointer, true);
@@ -2752,7 +2752,7 @@ function loop(now) {
       }
       book.update(g);
       tap = 0;
-      pendingPracticeTaps.clear();
+      pendingLocalTaps.clear();
       sum -= 1000 / 60;
       if (lesson) checkLesson();
     }
