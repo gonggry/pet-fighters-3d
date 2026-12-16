@@ -1,3 +1,4 @@
+import {markersFor} from "./markers.js";
 import { cameraRig } from "./director.js";
 import * as T from "three";
 import { trail, burst, sweep } from "./impact.js";
@@ -698,6 +699,8 @@ export function world(canvas) {
       focus+=.27*reveal;
     }
     isFight = combat;
+    const markerUnit=vertical ? max(.39,zoom*22/H) : max(.33,zoom*17/H);
+    const marks=many ? markersFor(g.p,markerUnit) : [];
     for (let i = 0; i < slots.length; i++) {
       let p = null;
       if (preview) {
@@ -786,29 +789,21 @@ export function world(canvas) {
       const { shadow, shield, aura, arc, badge, tag } = slot;
       shadow.position.set(p.x, 0.012, z);
       shadow.material.opacity = max(0.12, 0.62 - p.y * 0.165);
-      const ally = many && g.p[i ^ 1];
-      const crowded =
-        ally && ally.hp > 0 && p.hp > 0
-          ? ease((1.28 - abs(ally.x - p.x)) / 0.66) *
-            ease((1.65 - abs(ally.y - p.y)) / 0.71)
-          : 0;
+      const mark=marks[i];
+      const crowded=mark?.alpha || 0;
       badge.visible = many && (i === self || crowded > 0) && p.hp > 0;
       tag.visible = crowded > 0;
       if (badge.visible) {
-        const unit = vertical
-          ? max(0.39, (zoom * 22) / H)
-          : max(0.33, (zoom * 17) / H);
-        // Exchange places on opposite arcs so neither icon jumps as allies pass.
-        const phase = pi * ease(0.5 + (p.x - ally.x) / (2 * unit));
-        const x = p.x - cos(phase) * crowded * unit * 0.56;
-        const tagY =
-          p.y + 2.91 - sin(phase) * crowded * unit * 0.54 * Math.sign(z);
+        const unit=markerUnit;
+        const x=mark?.x ?? p.x;
+        const tagY=p.y+2.93;
         badge.position.set(x, tagY, 0);
         badge.scale.setScalar(unit / 0.39);
         badge.material.opacity = i === self ? 1 : crowded;
         badge.material.color.set(
           i === self
             ? 0xffef61
+            : g.mode==='brawl' ? [0xff7575,0x5cefff,0x99ff85,0xea9eff][i]
             : p.team === g.p[self]?.team
               ? 0x63eaff
               : 0xff5f63,

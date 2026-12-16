@@ -168,7 +168,7 @@ export function connect(options, recv) {
     get status() {
       return (
         (playing && performance.now() - last > 790 ? "等待同步" : method) +
-        (prediction.ms > 0 ? " · " + prediction.ms + " ms" : "")
+        (prediction.inputMs > 0 ? " · " + prediction.inputMs + " ms" : "")
       );
     },
     stop() {

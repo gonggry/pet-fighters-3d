@@ -58,4 +58,17 @@ test("序列确认前先显示本地跳攻，过期快照无效，预演不改�
   assert(!sim.accept({ g: saved, i: 1, ack: 0 }, 70));
   assert.equal(sim.view(s, 400), s);
   assert.equal(sim.ms, 45);
+  assert.equal(sim.inputMs, 61);
+});
+
+import {markersFor} from "../src/markers.js";
+test("四人重叠时图标分离且不移动角色，首领无需配对",()=>{
+  const p=Array.from({length:4},()=>({x:2,y:0,hp:100}));
+  const marks=markersFor(p,.48);
+  assert.ok(marks.every(m=>m.alpha===1));
+  for(let i=1;i<4;i++)assert.ok(marks[i].x-marks[i-1].x>=.48);
+  assert.ok(p.every(a=>a.x===2));
+  p[1].hp=0;
+  assert.equal(markersFor(p,.48)[1],undefined);
+  assert.deepEqual(markersFor([p[0]],.4)[0],{x:2,y:0,i:0,alpha:0});
 });

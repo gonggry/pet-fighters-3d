@@ -542,6 +542,11 @@ try {
   console.log("2v2 好友房邀请、电脑补位、双人同队、手机四人血量同步通过");
   await click(mate, "#pause");
   await click(mate, "#leave");
+  await host.waitForFunction(()=>document.querySelector('#hud .hp[data-i="1"] .name')?.textContent.startsWith("电脑"));
+  assert.equal(await host.locator("#fight").isVisible(),true);
+  assert.equal(await host.locator("#hud .hp").count(),4);
+  console.log("好友离席后电脑接管原座位，其余玩家继续对局");
+  await click(host,"#pause");await click(host,"#leave");
   await host.waitForSelector("#home:not([hidden])");
   await mate.addInitScript(() => {
     window.WebSocket = class { constructor() { throw Error("本地测试强制 HTTP 备用"); } };

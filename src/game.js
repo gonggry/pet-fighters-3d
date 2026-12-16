@@ -892,7 +892,7 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
     towards = a.x > b.x ? K.left : K.right;
   let away = towards === K.left ? K.right : K.left;
   if (g.tick < mem.next) return mem.keys;
-  mem.next = g.tick + [23, a.id===1?18:a.id===5?11:13, 12][level] + Math.floor(rng() * 7);
+  mem.next = g.tick + [19, a.id===1?18:a.id===5?11:13, 14][level] + Math.floor(rng() * 7);
   // Being interrupted clears queued commands. Release the stale key before
   // attempting the next press, otherwise both bots can wait forever at full meter.
   if (
@@ -927,7 +927,7 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
       return (mem.keys = away | K.dash);
     if (!a.cd[1] && d > 2.25 && r < .17) return (mem.keys = K.one);
   }
-  if (level === 2 && g.phase === "fight" && (r > .32 || a.shield < 36)) {
+  if (level === 2 && g.phase === "fight" && (r > .59 || a.shield < 36)) {
     // Decide from visible poses on the existing reaction timer, never from raw input.
     const open = b.act === "hit" && b.len - b.left >= (b.chain === 3 ? 10 : 7);
     const retreat = (a.x > b.x ? 5.65 - a.x : a.x + 5.65) > 1.13;
@@ -953,13 +953,13 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
     if (!danger && d < 1.94 && r < 0.58) return (mem.keys = towards | K.hit);
   }
   mem.keys =
-    danger && r < [0.19, a.id===5 ? .61 : .56, .61][level]
+    danger && r < [.34, a.id===5 ? .61 : .56, .57][level]
       ? a.id === 1 && !a.cd[2] && r < [0.05, 0.08, 0.34][level]
         ? 128
         : 32
       : a.sp >= 100 && d < 4.65
         ? 256
-        : r < [0.29, 0.13, 0.04][level]
+        : r < [.22, .13, .08][level]
           ? 0
           : d > 1.92
             ? !a.cd[1] && rng() < 0.32

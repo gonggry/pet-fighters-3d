@@ -1647,6 +1647,10 @@ function setupMeters() {
   return g.p.map((p, i) => {
     const h = $("hud").querySelector('.hp[data-i="' + i + '"]');
     const name = h.querySelector(".name"), peer = peers?.[i];
+    if(g.mode==="brawl"){
+      const tint=i===me?"#ffef61":["#ff7575","#5cefff","#99ff85","#ea9eff"][i];
+      h.querySelector(".fighterIcon").style.boxShadow="0 0 0 2px "+tint;
+    }
     const role = g.boss && i===2 ? "首领" : me === i ? "你" : g.drill ? "陪练" : peer?.bot ? "电脑" :
       p.team === myTeam ? "队友" : peer ? "对手" : "电脑";
     const span = (cls, text) => {

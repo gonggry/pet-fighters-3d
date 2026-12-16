@@ -367,10 +367,12 @@ export function arena(options = {}) {
     if (queued >= 0) pool2.splice(queued, 1);
     if (u.m) {
       const m = u.m;
-      if (u.quick && u.cinematic && m.game.phase !== "end" && active.has(m)) {
+      if (u.cinematic && (u.quick || m.players.length >= 3) && m.game.phase !== "end" && active.has(m)) {
         const others = m.players.filter(p => p !== u && !p.bot);
-        if (others.length && m.players.length === 4 && !u.ranked) {
-          const replacement = botSeat(u.id, u.i);
+        if (others.length && m.players.length >= 3 && !u.ranked) {
+          const replacement = botSeat(m.game.p[u.i].id, u.i);
+          replacement.play = m.game.mode;
+          replacement.hazard = !!m.game.hazard;
           replacement.send = () => {};
           m.players[u.i] = replacement;
           u.m = null;
@@ -866,10 +868,12 @@ export function arena(options = {}) {
         if (m.game.phase === "end" && m.game.winner >= 0 && m.players.every(p => p.verified))
           m.receipt = resultReceipt(rankKey, m.players.map(p => p.uid), m.game.winner);
         // Keep peers on identical snapshots, including the first KO frame.
-        // Send at 20 Hz while idle and up to 30 Hz during input.
+        // Reuse idle time for an early confirmation, never exceed 30 Hz sustained.
         const gap = m.game.tick - (m.sentTick || 0);
-        if (gap >= 3 || (gap >= 2 && m.players.some(p => !p.bot && p.ack > p.sentAck)) ||
+        m.credit = Math.min(3, (m.credit ?? 2) + 1);
+        if (gap >= 3 || (m.credit >= 2 && m.players.some(p => !p.bot && p.ack > p.sentAck)) ||
             m.game.phase === "end") {
+          m.credit -= 2;
           m.sentTick = m.game.tick;
           for (const p of m.players) {
             if (p.bot) continue;

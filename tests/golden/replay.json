@@ -51,28 +51,28 @@
         2,
         2
       ],
-      "digest": "3ae183bcfdd04c39533c0c3ed620a0acdf85bebe8cc3ce3f42e598c585074635",
+      "digest": "4095ba48e2a400ddd5b84e9074fe1df1ade1e2079be6ade9e3e323b8d987ab8b",
       "summary": {
         "phase": "fight",
         "round": 2,
         "tick": 1800,
-        "clock": 3094,
+        "clock": 3133,
         "score": [
           1,
           0
         ],
         "winner": -1,
         "hp": [
-          72,
-          22
+          67,
+          8
         ],
         "sp": [
-          0,
-          0
+          26.24,
+          6.8
         ],
         "x": [
-          2.9372,
-          4.9562
+          0.7127,
+          3.0783
         ],
         "shots": 0
       }

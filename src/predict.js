@@ -39,6 +39,7 @@ export function predictor() {
     seq = 0,
     history = [],
     lag = 0,
+    roundTrip = 0,
     lastTime = 0,
     tick = -1,
     index = 0,
@@ -53,7 +54,7 @@ export function predictor() {
       if (!s.g) return true;
       // A new match in the same room resets both the clock and the server's ack.
       if(ended && s.g.phase==="ready" && s.g.round===1){
-        ack=0;tick=-1;history=[];lag=0;ended=false;
+        ack=0;tick=-1;history=[];lag=0;roundTrip=0;ended=false;
       }
       if (s.g.tick < tick) return false;
       ended=s.g.phase==="end";
@@ -64,6 +65,7 @@ export function predictor() {
       if (enabled && s.ack > ack) {
         const item = history.find((x) => x.seq === s.ack);
         if (item && now - item.now < 600) {
+          roundTrip = roundTrip ? roundTrip*.72+(now-item.now)*.28 : now-item.now;
           const measured = Math.min(160, Math.max(0, now - item.now - 16));
           lag = lag ? lag * 0.72 + measured * 0.28 : measured;
         }
@@ -72,6 +74,7 @@ export function predictor() {
       }
       return true;
     },
+    get inputMs() { return Math.round(roundTrip); },
     get ms() {
       return Math.round(lag);
     },
