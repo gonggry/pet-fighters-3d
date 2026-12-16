@@ -1576,3 +1576,366 @@ body.playing #toast {
     ) !important;
   }
 }
+
+/* ---------- ai04: per-key layout, direct pad editor, 4-player HUD, account, lobby ---------- */
+.pad button {
+  translate: var(--dx, 0px) var(--dy, 0px);
+  scale: calc(var(--bs, 1) * var(--press, 1));
+  transform-origin: center;
+}
+.pad button:hover,
+.pad button:active {
+  scale: calc(var(--bs, 1) * var(--press, 1));
+}
+.pad .pressed {
+  --press: 0.94;
+}
+#controls .pressed {
+  --press: 1;
+}
+.pad-handle {
+  display: none;
+  position: absolute;
+  right: -0.16em;
+  bottom: -0.16em;
+  width: 31%;
+  height: 31%;
+  min-width: 16px;
+  min-height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6c7, #ffd142 55%, #ff9d1c);
+  border: 2px solid #192346;
+  box-shadow: 0 2px 6px #000a;
+  z-index: 3;
+  pointer-events: auto;
+  touch-action: none;
+}
+body.pad-editing .pad-handle {
+  display: block;
+}
+body.pad-editing #pause {
+  display: none !important;
+}
+body.pad-editing #hud,
+body.pad-editing #timer,
+body.pad-editing #announce,
+body.pad-editing #tip,
+body.pad-editing #quality {
+  opacity: 0.32;
+}
+body.pad-editing .pad button {
+  outline: 2px dashed #fff9;
+  outline-offset: 2px;
+  cursor: grab;
+}
+body.pad-editing .pad button:hover {
+  filter: none;
+}
+#editBar {
+  position: fixed;
+  z-index: 40;
+  top: calc(8px + var(--t));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5em 0.8em;
+  width: max-content;
+  max-width: 96vw;
+  padding: 0.5em 0.8em;
+  border-radius: 1em;
+  border: 2px solid #ffd142aa;
+  background: #101d3ef2;
+  color: #fff;
+  font-size: clamp(11px, min(1.5vw, 2.4dvh), 16px);
+  box-shadow: 0 0.4em 1.4em #0008;
+}
+#editBar > span {
+  white-space: nowrap;
+}
+#editBar > div {
+  display: flex;
+  gap: 0.4em;
+}
+#editBar button {
+  font-size: 0.95em;
+  padding: 0.36em 0.9em;
+  border-width: 2px;
+  white-space: nowrap;
+}
+
+/* 2v2 HUD: two stacked bars per side, still readable on phone portrait */
+#hud.hud4 {
+  align-items: flex-start;
+}
+#hud .team {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  width: 43%;
+  min-width: 0;
+}
+#hud .team.side-b {
+  align-items: flex-end;
+}
+#hud.hud4 .hp {
+  width: 100%;
+  min-width: 0;
+}
+#hud.hud4 .fighterIcon > img:first-child {
+  width: 4.55em;
+  height: 4.55em;
+}
+#hud.hud4 .name {
+  font-size: max(9px, 1.02em);
+  padding: 0 0.8em 0.1em;
+  max-width: 100%;
+  line-height: 1.35;
+}
+#hud.hud4 .bar {
+  height: 1.28em;
+  border-width: 0.18em;
+}
+#hud.hud4 .mp,
+#hud.hud4 .guard {
+  height: 0.62em;
+  margin-top: 0.26em;
+  border-width: 0.13em;
+}
+#hud.hud4 .hp.b .mp,
+#hud.hud4 .hp.b .guard {
+  float: right;
+}
+@media (orientation: portrait) {
+  #hud.hud4 {
+    top: calc(4.2% + var(--t));
+  }
+  #hud .team {
+    width: 46%;
+    gap: 0.4em;
+  }
+  #hud.hud4 .fighterIcon > img:first-child {
+    width: 3.35em;
+    height: 3.35em;
+  }
+  #hud.hud4 .name {
+    font-size: clamp(8px, 2.7vw, 12px);
+    padding: 0 0.4em 0.08em;
+  }
+  #hud.hud4 .bar {
+    height: 0.95em;
+  }
+  #hud.hud4 .mp,
+  #hud.hud4 .guard {
+    height: 0.5em;
+  }
+}
+
+/* OTP account panel */
+.loginTabs {
+  display: flex;
+  gap: 0.5em;
+  margin: 0.6em 0 0.3em;
+}
+.loginTabs button {
+  flex: 1;
+  padding: 0.5em 0.4em;
+  border-width: 2px;
+}
+.loginForm {
+  display: block;
+}
+.loginForm .idLabel {
+  margin-top: 0.6em;
+}
+.loginForm input {
+  width: 100%;
+  text-align: left;
+  padding: 0.72em 0.85em;
+  font-size: 1em;
+}
+.otpRow {
+  display: flex;
+  gap: 0.5em;
+  align-items: stretch;
+}
+.otpRow input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.otpRow button {
+  flex: none;
+  border-width: 2px;
+  padding: 0.5em 0.85em;
+  font-size: 0.94em;
+  white-space: nowrap;
+}
+#otpMsg {
+  min-height: 1.45em;
+  margin: 0.35em 0 0.2em;
+}
+#otpSubmit {
+  margin-top: 0.3em;
+}
+
+/* 2v2 lobby */
+.lobbyTeams {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.6em;
+  align-items: stretch;
+  margin-top: 0.85em;
+}
+.lobbyTeam {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+  padding: 0.55em;
+  border-radius: 0.7em;
+  background: #e7eef8;
+  min-width: 0;
+}
+.lobbyTeam h3 {
+  margin: 0;
+  font-size: 0.95em;
+  color: #27355e;
+  letter-spacing: 0.08em;
+}
+.lobbyTeams .vs {
+  align-self: center;
+  font: 1000 italic 1.1em/1 Arial;
+  color: #d73921;
+}
+.seat {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.42em 0.5em;
+  border-radius: 0.55em;
+  background: #ffffff;
+  border: 1px solid #b9c6df;
+  min-width: 0;
+  position: relative;
+}
+.seat.empty {
+  border-style: dashed;
+  background: #f5f8ff;
+  color: #6b7896;
+}
+.seat img {
+  width: 2.6em;
+  height: 2.6em;
+  border-radius: 50%;
+  background: #ffd142;
+  flex: none;
+}
+.seat .seatInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.seat b {
+  font-size: 0.86em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat small {
+  font-size: 0.72em;
+  color: #5c6a8a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat .seatNo {
+  position: absolute;
+  right: 0.35em;
+  top: 0.22em;
+  font-size: 0.62em;
+  color: #8a96b2;
+}
+.lobbyInvite .inviteSide {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .lobbyTeams {
+    grid-template-columns: 1fr;
+  }
+  .lobbyTeams .vs {
+    text-align: center;
+  }
+  article {
+    max-height: calc(96dvh - var(--t) - var(--b));
+  }
+}
+
+/* WeChat in-app browser notice and compact landscape fit */
+#wxTip {
+  position: fixed;
+  z-index: 60;
+  top: calc(6px + var(--t));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  width: max-content;
+  max-width: 94vw;
+  padding: 0.42em 0.7em;
+  border-radius: 1em;
+  background: #101d3ee8;
+  color: #fff;
+  font-size: clamp(10px, 1.5vw, 13px);
+  line-height: 1.45;
+  border: 1px solid #ffd14266;
+}
+#wxTip b {
+  color: var(--gold);
+}
+#wxTip button {
+  flex: none;
+  font-size: 0.95em;
+  padding: 0.26em 0.7em;
+  border-width: 2px;
+}
+body.playing #wxTip {
+  display: none;
+}
+body.wechat.playing #controls {
+  bottom: calc(2.4% + var(--b) + 10px);
+}
+body.wechat.pad-editing #editBar {
+  font-size: clamp(10px, 1.4vw, 14px);
+}
+
+/* WeChat in-app browser long-press: never select UI text or open callout menus. */
+html,
+body,
+#home,
+#fight,
+#fight button,
+#controls,
+#controls *,
+#editBar,
+#editBar *,
+#tools,
+#tools *,
+#shade button,
+.pad,
+.pad * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}

@@ -224,15 +224,13 @@ export function world(canvas) {
   sun.shadow.bias = -0.0005;
   sun.shadow.intensity = 0.48;
   const portraits = [],
-    cast = [],
-    dupes = [],
+    actors = [null, null, null, null],
     levels = [];
-  const make = (id) => (cast[id] ??= animal(id));
   const photo = new T.OrthographicCamera(-0.975, 0.975, 0.93, -1.02, 0.01, 20);
   renderer.setSize(172, 172, false);
   renderer.shadowMap.enabled = false;
   for (let id = 0; id < pets.length; id++) {
-    const a = make(id);
+    const a = animal(id);
     scene.add(a.root);
     a.pose({ x: 0, y: 0, act: "idle", dir: 1, id }, 0.42, true);
     const h = a.head.position.y + (id === 1 ? 0.195 : -0.052);
@@ -257,7 +255,7 @@ export function world(canvas) {
     scene.add(o);
     return o;
   }
-  const slots = [0, 1].map(() => {
+  const slots = [0, 1, 2, 3].map(() => {
     const shadow = plane(
       scene,
       new T.MeshBasicMaterial({
@@ -326,6 +324,8 @@ export function world(canvas) {
     dummy = new T.Object3D();
   bits.frustumCulled = false;
   scene.add(bits);
+  const IDLE_PROBE = { id: 0, act: "idle", chain: 0, dir: 1, len: 0, left: 0 },
+    EMPTY_ACTOR = { limbs: [] };
   let lastSerial = 0,
     map = -1,
     ratio,
@@ -426,8 +426,9 @@ export function world(canvas) {
       f.star.material.uniforms.phase.value = e.key * 1.357;
       f.direction = g.p[e.i].dir * (e.kind === "block" ? -1 : 1);
       f.strong = strong;
-      if (impact)
-        slots[1 - e.i].flash = reduced.matches ? 0 : strong ? 0.34 : 0.205;
+      const target = e.t ?? 1 - e.i;
+      if (impact && slots[target])
+        slots[target].flash = reduced.matches ? 0 : strong ? 0.34 : 0.205;
       f.scale = f.dust ? 0.26 : strong ? 1.56 : 0.77;
       f.life = f.dust ? 0.23 : strong ? 0.39 : 0.26;
       if ((impact || e.kind === "ko") && !reduced.matches) {
@@ -485,15 +486,23 @@ export function world(canvas) {
       height = 5,
       floor = 0;
     if (g) {
-      const [a, b] = g.p;
-      middle = (a.x + b.x) / 2;
-      const h = max(a.y, b.y),
-        spread = abs(a.x - b.x);
+      let minX = Infinity,
+        maxX = -Infinity,
+        h = 0;
+      for (const p of g.p) {
+        minX = min(minX, p.x);
+        maxX = max(maxX, p.x);
+        h = max(h, p.y);
+      }
+      const many = g.p.length > 2,
+        spread = maxX - minX;
+      middle = (minX + maxX) / 2;
       floor = (vertical ? 0.599 : H <= 540 ? 0.72 : 0.792) + 0.049 * min(1, h);
       height = max(
-        (spread + (vertical ? 2.39 : 3.52)) / ratio,
+        (spread + (many ? (vertical ? 2.3 : 3.9) : vertical ? 2.39 : 3.52)) /
+          ratio,
         (3.06 + h * 0.83) / (floor - (vertical ? 0.145 : 0.102)),
-        vertical ? 5.96 : 4.72,
+        vertical ? 5.96 : many ? 4.55 : 4.72,
       );
       const special = g.p.find((a) => a.act === "super" && a.left >= 49);
       if (special) {
@@ -505,7 +514,11 @@ export function world(canvas) {
         );
       }
       if (g.phase === "round" && g.winner >= 0 && g.wait < 92) {
-        middle = g.p[g.winner].x;
+        const champ =
+          g.p.find((p) => p.team === g.winner && p.hp > 0) ??
+          g.p.find((p) => p.team === g.winner) ??
+          g.p[0];
+        middle = champ.x;
         height = max(4, 3.5 / ratio, 3.06 / (floor - 0.128));
       }
     } else {
@@ -526,30 +539,43 @@ export function world(canvas) {
       zoom = mix(zoom, height, 1 - Math.exp(-dt * (height > zoom ? 22 : 9)));
     }
     isFight = combat;
-    for (let o of [...cast, ...dupes]) if (o) o.root.visible = false;
-    for (let i = 0; i < 2; i++) {
-      slots[i].shadow.visible = !(preview && i);
-      if (preview && i) {
-        slots[i].shield.visible =
-          slots[i].aura.visible =
-          slots[i].arc.visible =
+    for (let i = 0; i < slots.length; i++) {
+      let p = null;
+      if (preview) {
+        if (!i)
+          p = { id: ids[0], dir: 1, x: 0, y: 0, act: "idle" };
+      } else if (g) {
+        if (i < g.p.length) p = g.p[i];
+      } else if (i < 2) {
+        p = {
+          id: ids[i] ?? ids[0],
+          dir: i ? -1 : 1,
+          x: (i ? 1 : -1) * (vertical ? 0.93 : 1.057),
+          y: 0,
+          act: "idle",
+        };
+      }
+      const slot = slots[i];
+      if (!p) {
+        if (actors[i]) actors[i].root.visible = false;
+        slot.shadow.visible =
+          slot.shield.visible =
+          slot.aura.visible =
+          slot.arc.visible =
             false;
+        slot.trace(actors[i] || EMPTY_ACTOR, IDLE_PROBE, 0, 0xffffff, true);
         continue;
       }
-      const p = preview
-        ? { id: ids[0], dir: 1, x: 0, y: 0, act: "idle", showAngle: 0.14 }
-        : (g?.p[i] ?? {
-            id: ids[i],
-            dir: i ? -1 : 1,
-            x: (i ? 1 : -1) * (vertical ? 0.93 : 1.057),
-            y: 0,
-            act: "idle",
-          });
-      let a =
-        i && p.id === (g?.p[0].id ?? ids[0])
-          ? (dupes[p.id] ??= animal(p.id))
-          : make(p.id);
-      if (!a.root.parent) scene.add(a.root);
+      const key = p.id;
+      if (!actors[i] || actors[i].dataId !== key) {
+        if (actors[i]) scene.remove(actors[i].root);
+        const fresh = animal(key);
+        fresh.dataId = key;
+        scene.add(fresh.root);
+        actors[i] = fresh;
+      }
+      const a = actors[i];
+      slot.shadow.visible = !(preview && i);
       a.root.visible = true;
       a.root.rotation.y = preview ? preview.angle : 0;
       const stop = paused;
@@ -562,11 +588,11 @@ export function world(canvas) {
         stop,
         sub,
       );
-      const slot = slots[i];
-      slot.trace(a, p, g?.tick || 0, pets[p.id][3], !combat);
+      slot.trace(a, p, g?.tick || 0, pets[p.id][3], !combat || paused);
       a.flash.value = slot.flash;
       slot.flash *= Math.exp(-dt * 28);
       if (!combat) a.root.position.z = i ? -0.312 : 0.27;
+      else a.root.position.z = 0;
       const { shadow, shield, aura, arc } = slots[i];
       shadow.position.set(p.x, 0.012, a.root.position.z);
       shadow.material.opacity = 0.62 - p.y * 0.165;

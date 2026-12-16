@@ -10,12 +10,16 @@ test("首次生成本地身份：昵称非空且头像在合法范围", () => {
   assert.ok(me.avatar >= 0 && me.avatar < AVATAR_COUNT);
 });
 
-test("设置后读取稳定，读取不生成新身份", () => {
+test("设置后读取稳定，读取不生成新身份，短码保持不变", () => {
   reset();
   const saved = set("阿狸", 5);
-  assert.deepEqual(saved, { name: "阿狸", avatar: 5 });
-  assert.deepEqual(get(), { name: "阿狸", avatar: 5 });
+  assert.match(saved.tag, /^[A-Z0-9]{4}$/);
+  assert.deepEqual(saved, { name: "阿狸", avatar: 5, tag: saved.tag });
+  assert.deepEqual(get(), saved);
   assert.deepEqual(get(), get());
+  const renamed = set("小狸", 6);
+  assert.equal(renamed.tag, saved.tag);
+  assert.equal(normalize({ name: "阿狸", avatar: 5, tag: saved.tag }).tag, saved.tag);
 });
 
 test("normalize 过滤控制字符与标签，限制长度，纠正越界头像", () => {

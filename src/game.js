@@ -63,39 +63,56 @@ export const ultCount = [1, 2, 1, 9, 6, 1, 4, 2];
 // Authored distances from the body origin in arena units. Keep gameplay independent of rendering.
 export const reach = [0.75, 0.66, 0.74, 0.69, 0.71, 0.72, 0.74, 0.79];
 export const extent = (p) => (p.chain === 3 ? 1.56 : 1.32);
+// 2v2 area skills strike every enemy in range. Single-target moves only hit the nearest one.
+const multiTwo = new Set([2, 5]);
+const multiSuper = new Set([2, 5]);
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const fighter = (id, i) => ({
-  id,
-  x: i ? 2.45 : -2.45,
-  y: 0,
-  vx: 0,
-  vy: 0,
-  dir: i ? -1 : 1,
-  hp: 100,
-  sp: 0,
-  shield: 100,
-  cd: [0, 0, 0],
-  act: "idle",
-  left: 0,
-  len: 0,
-  prev: 0,
-  chain: 0,
-  combo: 0,
-  grace: 0,
-  inputs: [],
-  run: 0,
-  stride: 0,
-  gait: 0,
-  trauma: 0,
-  landed: 0,
-  parry: 0,
-  slow: 0,
-  inv: 0,
-});
+export const teamOf = (g, i) => g.p[i].team ?? (g.p.length === 2 ? i : i < g.p.length / 2 ? 0 : 1);
+export const fightersPerTeam = (g) => g.p.length / 2;
+const fighter = (id, i, size) => {
+  const half = size / 2,
+    team = i < half ? 0 : 1,
+    slot = i % half,
+    x =
+      size === 2
+        ? i
+          ? 2.45
+          : -2.45
+        : (team ? 1 : -1) * (1.5 + (half - 1 - slot) * 1.85);
+  return {
+    id,
+    team,
+    x,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    dir: team ? -1 : 1,
+    hp: 100,
+    sp: 0,
+    shield: 100,
+    cd: [0, 0, 0],
+    act: "idle",
+    left: 0,
+    len: 0,
+    prev: 0,
+    chain: 0,
+    combo: 0,
+    grace: 0,
+    inputs: [],
+    run: 0,
+    stride: 0,
+    gait: 0,
+    trauma: 0,
+    landed: 0,
+    parry: 0,
+    slow: 0,
+    inv: 0,
+  };
+};
 export function match(ids, map = 0) {
   return {
-    p: ids.map(fighter),
+    p: ids.map((id, i) => fighter(id, i, ids.length)),
     map,
     score: [0, 0],
     phase: "ready",
@@ -113,7 +130,7 @@ export function match(ids, map = 0) {
 }
 // Created only by the offline client. Live matches never inherit a training flag.
 export function training(ids, map = 0) {
-  const g = match(ids, map);
+  const g = match(ids.slice(0, 2), map);
   g.drill = { block: false, damage: 0, chain: 0 };
   g.p[0].sp = 100;
   g.p[0].x = -1.35;
@@ -122,9 +139,9 @@ export function training(ids, map = 0) {
   g.wait = 0;
   return g;
 }
-function effect(g, kind, i, x, y, n = 0) {
-  g.fx.push({ key: ++g.serial, kind, i, x, y, n, t: g.tick });
-  if (g.fx.length > 14) g.fx.shift();
+function effect(g, kind, i, x, y, n = 0, t = -1) {
+  g.fx.push({ key: ++g.serial, kind, i, t, x, y, n, tick: g.tick });
+  if (g.fx.length > 24) g.fx.shift();
 }
 function pose(p, act, t) {
   p.act = act;
@@ -133,11 +150,30 @@ function pose(p, act, t) {
 function energy(p, v) {
   p.sp = clamp(p.sp + v, 0, 100);
 }
-function impact(g, i, damage, push, lift = 0, ice = 0) {
+// Nearest living enemy along the ground. Falls back to the current facing when none remain.
+function nearestEnemy(g, p, self = -1) {
+  let best = null,
+    dist = Infinity;
+  for (let j = 0; j < g.p.length; j++) {
+    const e = g.p[j];
+    if (j === self || e === p || e.team === p.team || e.hp <= 0) continue;
+    const d = Math.abs(e.x - p.x);
+    if (d < dist) {
+      dist = d;
+      best = e;
+    }
+  }
+  return best;
+}
+function facing(g, p, self = -1) {
+  const e = nearestEnemy(g, p, self);
+  return e ? Math.sign(e.x - p.x) || p.dir : p.dir;
+}
+function impact(g, i, j, damage, push, lift = 0, ice = 0) {
   let a = g.p[i],
-    b = g.p[1 - i],
-    dir = b.x >= a.x ? 1 : -1;
-  if (b.inv > 0 || b.hp <= 0) return;
+    b = g.p[j];
+  if (!b || a.team === b.team || b.inv > 0 || b.hp <= 0) return;
+  const dir = b.x >= a.x ? 1 : -1;
   const from = a.x + dir * Math.min(Math.abs(b.x - a.x), extent(a));
   const tx =
     Math.abs(b.x - from) < 1.2
@@ -152,8 +188,8 @@ function impact(g, i, damage, push, lift = 0, ice = 0) {
     a.hp = Math.max(0, a.hp - 9);
     energy(b, 15);
     b.inv = 16;
-    effect(g, "counter", 1 - i, b.x, 1.1);
-    g.freeze = 5;
+    effect(g, "counter", j, b.x, 1.1, 0, i);
+    g.freeze = Math.max(g.freeze, 5);
     return;
   }
   let broken = false;
@@ -163,8 +199,8 @@ function impact(g, i, damage, push, lift = 0, ice = 0) {
       b.vx = dir * push * 0.39;
       b.parry = 6;
       energy(b, 5);
-      effect(g, "block", 1 - i, tx, 1.2);
-      g.freeze = 3;
+      effect(g, "block", i, tx, 1.2, damage, j);
+      g.freeze = Math.max(g.freeze, 3);
       return;
     }
     broken = true;
@@ -187,7 +223,7 @@ function impact(g, i, damage, push, lift = 0, ice = 0) {
   }
   if (a.act !== "super") energy(a, damage + 4);
   energy(b, damage * 0.68);
-  effect(g, broken ? "break" : "hit", i, tx, b.y + 1.24, damage);
+  effect(g, broken ? "break" : "hit", i, tx, b.y + 1.24, damage, j);
   g.freeze = Math.max(
     g.freeze,
     broken ? 9 : damage >= 15 ? 7 : damage >= 10 ? 5 : damage <= 4 ? 2 : 3,
@@ -196,8 +232,7 @@ function impact(g, i, damage, push, lift = 0, ice = 0) {
 // A direction is continuous. Presses are retained individually until consumed or expired.
 function move(g, i, mask) {
   const p = g.p[i],
-    b = g.p[1 - i],
-    d = Math.sign(b.x - p.x) || p.dir;
+    d = facing(g, p, i);
   const edge = mask & ~p.prev;
   p.prev = mask;
   const run = (p.run = Number(!!(mask & K.right)) - Number(!!(mask & K.left)));
@@ -292,6 +327,7 @@ function move(g, i, mask) {
     }[p.act] ?? 1;
   const walk = run * mobility * 0.082 * pets[p.id][7] * (p.slow ? 0.55 : 1);
   p.x += walk;
+  const target = p.act === "super" ? nearestEnemy(g, p, i) : null;
 
   if (p.act === "two" && [0, 3, 4, 6, 7].includes(p.id) && t > 3 && t < 15)
     p.x += p.dir * (p.id === 3 ? 0.221 : 0.14);
@@ -299,8 +335,8 @@ function move(g, i, mask) {
     effect(g, "swish", i, p.x, p.y + 1.04, p.chain);
   if (p.act === "hit" && t < 6 && !run)
     p.x += p.dir * [0, 0.01, 0.025, 0.063, 0.095, 0.077][t];
-  if (p.act === "super" && t >= 19 && t < 29)
-    p.x += p.dir * Math.min(0.36, Math.max(0, Math.abs(b.x - p.x) - 1.82));
+  if (p.act === "super" && t >= 19 && t < 29 && target)
+    p.x += p.dir * Math.min(0.36, Math.max(0, Math.abs(target.x - p.x) - 1.82));
   p.x = clamp(p.x + p.vx, -5.65, 5.65);
   p.vx *= p.act === "dash" ? 0.978 : 0.72;
   const wasAir = p.y > 0;
@@ -312,25 +348,47 @@ function move(g, i, mask) {
     effect(g, "dust", i, p.x, 0.04);
   }
 }
+function enemyHits(
+  g,
+  i,
+  source,
+  inRange,
+  damage,
+  push,
+  lift = 0,
+  ice = 0,
+  multi = false,
+) {
+  let best = -1,
+    bestDist = Infinity;
+  for (let j = 0; j < g.p.length; j++) {
+    const b = g.p[j];
+    if (j === i || b.team === source.team || b.hp <= 0 || b.inv > 0) continue;
+    const dist = (b.x - source.x) * source.dir;
+    if (dist >= -0.25 && inRange(dist, b, source)) {
+      if (multi) impact(g, i, j, damage, push, lift, ice);
+      else if (dist < bestDist) {
+        best = j;
+        bestDist = dist;
+      }
+    }
+  }
+  if (!multi && best >= 0) impact(g, i, best, damage, push, lift, ice);
+}
 function strike(g, i, source = g.p[i]) {
   const a = source,
-    b = g.p[1 - i],
-    t = a.len - a.left,
-    dist = (b.x - a.x) * a.dir;
-  const near = (r) => dist >= -0.25 && dist < r && Math.abs(a.y - b.y) < 1.52;
-  if (
-    a.act === "hit" &&
-    t === (a.chain === 3 ? 9 : 6) &&
-    near(extent(a) + reach[b.id] + 0.025)
-  ) {
-    impact(
+    t = a.len - a.left;
+  if (a.act === "hit" && t === (a.chain === 3 ? 9 : 6))
+    enemyHits(
       g,
       i,
+      a,
+      (dist, b) =>
+        dist < extent(a) + reach[b.id] + 0.025 && Math.abs(a.y - b.y) < 1.52,
       [0, 5, 6, 10][a.chain] + (a.id === 2 ? 1 : 0),
       a.chain === 3 ? 0.225 : 0.066,
       a.chain === 3 ? 0.112 : 0,
     );
-  }
   if (a.act === "one" && t === 12) {
     g.shots.push({
       i,
@@ -345,15 +403,18 @@ function strike(g, i, source = g.p[i]) {
     if (times.includes(t)) {
       const last = t === times.at(-1);
       effect(g, "wave", i, a.x, a.y + 0.92);
-      if (near([2.42, 2.86, 3.44, 2.38, 2.3, 3.24, 2.65, 2.65][a.id]))
-        impact(
-          g,
-          i,
-          [16, 10, 19, 6, 5, 13, 9, 11][a.id],
-          last ? 0.26 : 0.02,
-          last ? 0.128 : 0,
-          a.id === 5 ? 120 : 0,
-        );
+      const range = [2.42, 2.86, 3.44, 2.38, 2.3, 3.24, 2.65, 2.65][a.id];
+      enemyHits(
+        g,
+        i,
+        a,
+        (dist, b) => dist < range && Math.abs(a.y - b.y) < 1.52,
+        [16, 10, 19, 6, 5, 13, 9, 11][a.id],
+        last ? 0.26 : 0.02,
+        last ? 0.128 : 0,
+        a.id === 5 ? 120 : 0,
+        multiTwo.has(a.id),
+      );
     }
   }
   if (a.act === "super") {
@@ -363,21 +424,42 @@ function strike(g, i, source = g.p[i]) {
     if (
       t >= 29 &&
       t < 29 + gap * count &&
-      (t - 29) % gap === 0 &&
-      Math.abs(b.x - a.x) < [5.4, 5, 5, 5, 5, 6, 5, 5][a.id] &&
-      Math.abs(a.y - b.y) < 2
+      (t - 29) % gap === 0
     ) {
       const last = t === 29 + gap * (count - 1);
-      impact(
+      const range = [5.4, 5, 5, 5, 5, 6, 5, 5][a.id];
+      enemyHits(
         g,
         i,
+        a,
+        (dist, b) => Math.abs(dist) < range && Math.abs(a.y - b.y) < 2,
         [34, 16, 38, 4, 6, 31, 9, 18][a.id],
         last ? 0.47 : 0,
         last ? 0.195 : 0,
         a.id === 5 ? 160 : 0,
+        multiSuper.has(a.id),
       );
     }
   }
+}
+function separate(g) {
+  const n = g.p.length;
+  for (let a = 0; a < n; a++)
+    for (let b = a + 1; b < n; b++) {
+      const p = g.p[a],
+        q = g.p[b];
+      if (Math.abs(p.y - q.y) >= 1.32) continue;
+      const radius = (reach[p.id] + reach[q.id] + 0.17) / 2;
+      let gap = q.x - p.x;
+      if (Math.abs(gap) >= 2 * radius) continue;
+      if (gap === 0) gap = a < b ? -0.001 : 0.001;
+      const sign = gap < 0 ? -1 : 1,
+        mid = clamp((p.x + q.x) / 2, -5.65 + radius, 5.65 - radius);
+      p.x = mid - radius * sign;
+      q.x = mid + radius * sign;
+    }
+  // Clamp after any chain push so bodies never leave the arena.
+  for (const p of g.p) p.x = clamp(p.x, -5.65, 5.65);
 }
 export function step(g, keys) {
   g.tick++;
@@ -413,20 +495,11 @@ export function step(g, keys) {
     keys = keys.map((k, i) => k | g.held[i]);
     delete g.held;
   }
-  const [a, b] = g.p;
   if (!g.ot && !g.drill) g.clock--;
   if (g.drill) keys = [keys[0], g.drill.block ? K.guard : 0];
-  const starts = [a.x, b.x];
-  move(g, 0, keys[0]);
-  move(g, 1, keys[1]);
-  let gap = b.x - a.x;
-  const radius = (reach[a.id] + reach[b.id] + 0.17) / 2;
-  if (Math.abs(gap) < 2 * radius && Math.abs(b.y - a.y) < 1.32) {
-    let mid = clamp((a.x + b.x) / 2, -5.65 + radius, 5.65 - radius),
-      sign = gap < 0 ? -1 : 1;
-    a.x = mid - radius * sign;
-    b.x = mid + radius * sign;
-  }
+  const starts = g.p.map((p) => p.x);
+  for (let i = 0; i < g.p.length; i++) move(g, i, keys[i] | 0);
+  separate(g);
   // Drive the foot cycle from distance actually travelled after separation and stage limits.
   for (const [i, p] of g.p.entries()) {
     const dx = p.x - starts[i];
@@ -438,24 +511,34 @@ export function step(g, keys) {
         : 0;
     if (p.gait) p.stride += (dx * p.dir * 2 * Math.PI) / 1.64;
   }
-  // Collect simultaneous hits before either player's hurt state can erase the other attack.
-  const simultaneous =
-    b.act === "hit" || b.act === "one" || b.act === "two" || b.act === "super";
-  const intent = simultaneous ? { ...b } : b;
-  strike(g, 0);
-  strike(g, 1, intent);
+  // Collect simultaneous hits before any fighter's hurt state can erase another attack.
+  const snaps = g.p.map((p) => ({ ...p }));
+  for (let i = 0; i < g.p.length; i++) strike(g, i, snaps[i]);
   g.shots = g.shots.filter((s) => {
     s.x += s.v;
-    let p = g.p[1 - s.i],
-      id = g.p[s.i].id;
-    if (
-      Math.abs(p.x - s.x) < 0.9 &&
-      Math.abs(p.y + 1 - s.y) < 1.13 &&
-      p.inv <= 0
-    ) {
+    let hit = -1,
+      best = Infinity;
+    const owner = g.p[s.i];
+    for (let j = 0; j < g.p.length; j++) {
+      const p = g.p[j];
+      if (j === s.i || p.team === owner.team || p.inv > 0 || p.hp <= 0) continue;
+      if (
+        Math.abs(p.x - s.x) < 0.9 &&
+        Math.abs(p.y + 1 - s.y) < 1.13
+      ) {
+        const d = Math.abs(p.x - s.x);
+        if (d < best) {
+          best = d;
+          hit = j;
+        }
+      }
+    }
+    if (hit >= 0) {
+      const id = owner.id;
       impact(
         g,
         s.i,
+        hit,
         [11, 10, 13, 9, 10, 9, 10, 12][id],
         0.157,
         0,
@@ -466,34 +549,48 @@ export function step(g, keys) {
     return Math.abs(s.x) < 7;
   });
   if (g.drill) {
+    const a = g.p[0],
+      b = g.p[1];
     if (b.hp === 0 || !a.combo) b.hp = 100;
     if (a.act !== "super") a.sp = 100;
     return;
   }
-  if (a.hp <= 0 || b.hp <= 0 || !g.clock) {
-    if (a.hp === b.hp) {
+  if (!g.p.some((p) => p.team === 0 && p.hp > 0) || !g.p.some((p) => p.team === 1 && p.hp > 0) || !g.clock) {
+    const left = [0, 0];
+    for (const p of g.p) left[p.team] += p.hp;
+    if (left[0] === left[1]) {
       g.ot = true;
       g.clock = 0;
-      if (!a.hp) a.hp = b.hp = 1;
+      if (!left[0]) {
+        // Both teams down to the last fighter: revive one representative each.
+        for (const team of [0, 1]) {
+          const alive = g.p.find((p) => p.team === team);
+          if (alive) alive.hp = 1;
+        }
+      }
       return;
     }
-    g.winner = a.hp > b.hp ? 0 : 1;
+    g.winner = left[0] > left[1] ? 0 : 1;
     g.score[g.winner]++;
     g.phase = "round";
     g.wait = 138;
     g.shots = [];
-    g.p.forEach((p, i) => {
+    g.p.forEach((p) => {
       p.y = 0;
-      pose(p, g.winner === i ? "win" : "ko", 0);
+      pose(p, p.team === g.winner ? "win" : "ko", 0);
     });
-    effect(g, "ko", g.winner, 0, 1);
+    const star = g.p.findIndex((p) => p.team === g.winner);
+    effect(g, "ko", star < 0 ? 0 : star, 0, 1);
   }
 }
-export function bot(g, level, mem, rng = Math.random) {
-  let a = g.p[1],
-    b = g.p[0],
-    d = Math.abs(a.x - b.x),
-    towards = a.x > b.x ? 1 : 2;
+export function bot(g, level, mem, rng = Math.random, index = 1) {
+  let a = g.p[index];
+  if (!a) return 0;
+  let b = nearestEnemy(g, a, index);
+  if (!b) return (mem.keys = 0);
+  let d = Math.abs(a.x - b.x),
+    towards = a.x > b.x ? K.left : K.right;
+  let away = towards === K.left ? K.right : K.left;
   if (g.tick < mem.next) return mem.keys;
   mem.next = g.tick + [25, 14, 8][level] + Math.floor(rng() * 7);
   // Being interrupted clears queued commands. Release the stale key before
@@ -507,13 +604,20 @@ export function bot(g, level, mem, rng = Math.random) {
     mem.next = g.tick + 3;
     return (mem.keys = 0);
   }
-  let danger =
-    g.shots.some((s) => s.i === 0 && Math.abs(s.x - a.x) < 3) ||
-    (d < 2.55 && ["hit", "two", "super"].includes(b.act));
+  const threats = [];
+  for (let j = 0; j < g.p.length; j++) {
+    const e = g.p[j];
+    if (j === index || e.team === a.team || e.hp <= 0) continue;
+    if (Math.abs(e.x - a.x) < 2.55 && ["hit", "two", "super"].includes(e.act))
+      threats.push(e);
+  }
+  const enemyShot = g.shots.some(
+    (s) => g.p[s.i].team !== a.team && Math.abs(s.x - a.x) < 3,
+  );
+  let danger = enemyShot || threats.length > 0;
   let r = rng();
   if (level === 2 && g.phase === "fight") {
     // Decide from visible poses on the existing reaction timer, never from raw input.
-    const away = 3 - towards;
     const open = b.act === "hit" && b.len - b.left >= (b.chain === 3 ? 10 : 7);
     const retreat = (a.x > b.x ? 5.65 - a.x : a.x + 5.65) > 1.13;
     const blocked = a.parry || a.act === "guard";
@@ -554,6 +658,6 @@ export function bot(g, level, mem, rng = Math.random) {
               ? 128
               : rng() < 0.82
                 ? 16
-                : 3 - towards;
+                : away;
   return mem.keys;
 }

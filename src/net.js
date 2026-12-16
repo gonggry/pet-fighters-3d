@@ -119,8 +119,15 @@ export function connect(options, recv) {
     }
   }
   if (config.cloudEnv) {
-    method = "P2P";
-    transport = cloud(config, options, accept);
+    if (options.size === 2) {
+      setTimeout(
+        () => accept({ error: "2v2 联机需要 Node 服务，当前静态 P2P 通道仅支持 1v1" }),
+        0,
+      );
+    } else {
+      method = "P2P";
+      transport = cloud(config, options, accept);
+    }
   } else {
     socket();
     heartbeat = setInterval(() => {
@@ -141,6 +148,11 @@ export function connect(options, recv) {
     },
     view(g, now) {
       return prediction.view(g, now);
+    },
+    action(data) {
+      if (closed) return;
+      if (ws?.readyState === 1) send(data);
+      else if (token) post({ token, ...data }).catch(() => {});
     },
     get status() {
       return (

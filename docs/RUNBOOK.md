@@ -12,6 +12,14 @@
 - 挂载在子路径时，将游戏放在以斜杠结尾的目录中，保持同目录下的 arena 与 api/arena 路由可达。若前后端分离，可在 src/config.js 将 ws 设置为实际的 wss 地址并重建。指定外部 ws 后不回落到其他主机。
 - 服务不托管项目目录，只返回打包网页与指定接口。不要把源码目录、配置和云服务管理权限当成公开资源。
 
+## 账号与 2v2 排位（ai04）
+
+- 客户端已改为手机号/邮箱验证码登录（`cloud.auth.sendOtp` / `verifyOtp`），不再展示微信扫码。邮箱验证码默认可用；**手机号验证码需在 WorkBuddy 云服务管理页的登录方式中开启 Phone**，否则前端会提示发送失败并建议改用邮箱。
+- 1v1 仍调用已有 `settle_match`；2v2 调用新增 `settle_team`，按对方队伍平均分计算同一套 ELO。部署前需在应用专属云数据库执行一次 [rank-2v2.sql](../cloud/rank-2v2.sql)。未执行时 2v2 积分结算会报错并提示；不影响对局本身。
+- 游客身份只保存在浏览器本机；登录后 `attachPlayer`/`syncProfile` 读写 `players` 表的 `owner_name`、`avatar`、`rating`、`wins`、`losses`，表结构沿用 ai02 既有云端表与 RLS。
+- 2v2 房间、随机匹配和 AI 补位由 Node 服务（`server.mjs`）承载；静态 P2P 通道只支持 1v1。
+- 微信内置浏览器顶部标题栏不能由网页隐藏，首页提示「在浏览器打开」；不要把它当成可隐藏项验收。
+
 ## 可选路径：静态页面配合 CloudBase PostgreSQL
 
 WorkBuddy 的具体项目能否执行自定义 SQL、访问公开客户端密钥及放行 WebRTC，要在实际环境中确认。若网站应用不能运行常驻 Node，且具备以下能力，再使用此方案。

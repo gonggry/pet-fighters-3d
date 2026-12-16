@@ -4,7 +4,7 @@ import { get, set, reset, normalize, DEFAULTS } from "../src/layout.js";
 
 test("默认布局值完整", () => {
   assert.deepEqual({ ...DEFAULTS }, {
-    scale: 1, leftX: 0, leftY: 0, rightX: 0, rightY: 0,
+    scale: 1, leftX: 0, leftY: 0, rightX: 0, rightY: 0, keys: {},
   });
 });
 
@@ -24,4 +24,14 @@ test("设置后读取稳定，reset 恢复默认", () => {
   assert.equal(saved.scale, 1.3);
   assert.deepEqual(get(), saved);
   assert.deepEqual(reset(), { ...DEFAULTS });
+});
+
+test("直接拖拽布局保存每个按键的偏移与缩放，并钳制越界值", () => {
+  reset();
+  const saved = set({ keys: { hit: { x: 99, y: -0.5, s: 9 }, left: { x: 0.25, y: 0.1, s: 1.3 }, jump: { x: 0, y: 0, s: 1 } } });
+  assert.deepEqual(saved.keys.hit, { x: 4, y: -0.5, s: 1.8 });
+  assert.deepEqual(saved.keys.left, { x: 0.25, y: 0.1, s: 1.3 });
+  assert.equal(saved.keys.jump, undefined);
+  assert.deepEqual(get().keys, saved.keys);
+  assert.deepEqual(reset().keys, {});
 });

@@ -6,6 +6,7 @@
 <body>
 <div id="land"></div><canvas id="view"></canvas>
 <div id="loading"><span>正在准备擂台…</span></div>
+<div id="wxTip" hidden><span>微信内置浏览器会保留顶部标题栏，页面无法隐藏它。点右上角 <b>···</b> → <b>在浏览器打开</b> 可全屏；当前页面已按可视高度适配。</span><button id="wxTipClose" type="button" aria-label="知道了">知道了</button></div>
 <main id="home" hidden>
  <div class="brand">
   <div class="flare"><i></i><i></i><i></i></div>
@@ -38,6 +39,7 @@
  <div id="announce"></div><div id="tip"></div><div id="quality"></div>
  <div id="controls"></div>
  <button id="pause" aria-label="对局菜单" data-icon="pause"></button>
+ <div id="editBar" hidden><span>按住按键拖动位置，拖右下角圆点缩放</span><div><button id="editReset" type="button">恢复默认</button><button id="editCancel" type="button">取消</button><button id="editSave" type="button" class="primary">保存</button></div></div>
 </section>
 <div id="shade" hidden><article id="panel"></article></div>
 <div id="toast" role="status" hidden></div>

@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { randomInt, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { WebSocketServer } from "ws";
-import { match, step, pets } from "./src/game.js";
+import { match, step, bot, pets } from "./src/game.js";
 import { pathToFileURL } from "node:url";
 const version = JSON.parse(
   readFileSync(new URL("version.json", import.meta.url)),
@@ -13,17 +13,116 @@ const home = readFileSync(new URL("dist/index.html", import.meta.url));
 export function arena() {
   const rooms = new Map(),
     pool = new Set(),
+    pool2 = [],
+    poolRank = new Set(),
+    poolRank2 = [],
     users = new Map(),
     active = new Set();
+  function broadcastLobby(r) {
+    for (const p of r.seats) if (p)
+      p.send({
+        lobby: {
+          code: r.code,
+          size: r.size,
+          map: r.map,
+          you: p.seat,
+          hostSeat: r.host.seat,
+          seats: r.seats.map((s, seat) =>
+            s
+              ? {
+                  ...identity(s),
+                  seat,
+                  pet: s.id,
+                  ready: true,
+                }
+              : null,
+          ),
+        },
+        room: r.code,
+      });
+  }
+  function botSeat(id, seat) {
+    return {
+      bot: true,
+      id,
+      seat,
+      name: "电脑",
+      tag: "",
+      avatar: id,
+      uid: "",
+      ack: 0,
+      keys: 0,
+      tap: 0,
+      mem: {},
+      level: 1,
+    };
+  }
+  function startMatch(seats, map) {
+    seats.forEach((p, i) => {
+      p.seat = i;
+      p.room = null;
+      p.ack = 0;
+      p.keys = p.tap = 0;
+      if (p.bot) p.send = () => {};
+    });
+    const m = { players: seats, game: match(seats.map((p) => p.id), map) };
+    active.add(m);
+    seats.forEach((p, i) => {
+      p.m = m;
+      p.i = i;
+      if (!p.bot) p.send(snapshot(p));
+    });
+    return m;
+  }
+  function startLobby(r) {
+    if (r.started) return;
+    r.started = true;
+    rooms.delete(r.code);
+    const used = new Set(r.seats.filter(Boolean).map((p) => p.id));
+    r.seats = r.seats.map((p, seat) => {
+      if (p) return p;
+      let id = 0;
+      while (used.has(id)) id++;
+      used.add(id);
+      return botSeat(id, seat);
+    });
+    startMatch(r.seats, r.map);
+  }
   function drop(u) {
     if (!users.delete(u.token)) return;
-    rooms.delete(u.room);
+    if (u.room) {
+      const r = rooms.get(u.room);
+      if (r && r.seats) {
+        if (r.host === u) {
+          for (const p of r.seats)
+            if (p && p !== u) {
+              p.room = null;
+              p.send({ error: "房主已离开房间" });
+            }
+          rooms.delete(r.code);
+        } else {
+          r.seats[u.seat] = null;
+          broadcastLobby(r);
+        }
+      } else if (r === u) rooms.delete(u.room);
+      u.room = null;
+    }
     pool.delete(u);
+    poolRank.delete(u);
+    for (const q of [pool2, poolRank2]) {
+      const queued = q.indexOf(u);
+      if (queued >= 0) q.splice(queued, 1);
+    }
     if (u.m) {
-      active.delete(u.m);
-      let other = u.m.players[1 - u.i];
-      other.m = null;
-      if (u.m.game.phase !== "end") other.send({ error: "对手已离开对局" });
+      const m = u.m;
+      active.delete(m);
+      const two = m.players.length === 2;
+      for (const p of m.players) {
+        if (p === u || p.bot) continue;
+        p.m = null;
+        if (m.game.phase !== "end")
+          p.send({ error: two ? "对手已离开对局" : "有玩家离开对局" });
+      }
       u.m = null;
     }
   }
@@ -45,6 +144,19 @@ export function arena() {
       }
       return;
     }
+    // 2v2 lobby control messages arrive after the seat was created.
+    if (u.room) {
+      const r = rooms.get(u.room);
+      if (r?.seats) {
+        if (msg.start) {
+          if (r.host !== u) return u.send({ error: "只有房主可以开始对战" });
+          if (r.started) return;
+          startLobby(r);
+          return;
+        }
+        return;
+      }
+    }
     if (u.busy) return;
     u.busy = true;
     if (
@@ -57,48 +169,98 @@ export function arena() {
     u.canResume = !!u.ws && msg.recover === true;
     u.id = msg.id;
     u.map = msg.map;
-    // 玩家本地身份（昵称+头像），用于联机时互相识别。严格校验，防止注入与超长。
+    // 玩家本地身份（昵称+头像+短码），用于联机时互相识别。严格校验，防止注入与超长。
     u.name =
       typeof msg.name === "string"
         ? msg.name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 12) ||
           "玩家"
         : "玩家";
-    u.avatar = Number.isInteger(msg.avatar) && msg.avatar >= 0 && msg.avatar < 8
-      ? msg.avatar
-      : 0;
+    u.avatar =
+      Number.isInteger(msg.avatar) && msg.avatar >= 0 && msg.avatar < 8
+        ? msg.avatar
+        : 0;
+    u.tag =
+      typeof msg.tag === "string"
+        ? msg.tag.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)
+        : "";
     u.uid = typeof msg.uid === "string" ? msg.uid.slice(0, 64) : "";
+    const size = msg.size === 2 ? 2 : 1,
+      ranked = msg.ranked === true;
     let host;
     if (msg.mode === "create") {
+      let code;
       do {
-        u.room = String(randomInt(100000, 1000000));
-      } while (rooms.has(u.room));
-      rooms.set(u.room, u);
-      u.send({ room: u.room, host: identity(u) });
+        code = String(randomInt(100000, 1000000));
+      } while (rooms.has(code));
+      if (size === 2) {
+        const lobby = {
+          code,
+          size: 2,
+          map: u.map,
+          host: u,
+          seats: [u, null, null, null],
+          started: false,
+        };
+        u.room = code;
+        u.seat = 0;
+        rooms.set(code, lobby);
+        broadcastLobby(lobby);
+        return;
+      }
+      u.room = code;
+      u.seat = 0;
+      rooms.set(code, u);
+      u.send({ room: code, host: identity(u) });
       return;
     } else if (msg.mode === "join") {
-      host = rooms.get(String(msg.code));
-      if (!host) return u.send({ error: "房间不存在或已满" });
+      const found = rooms.get(String(msg.code));
+      if (!found) return u.send({ error: "房间不存在或已满" });
+      if (found.seats) {
+        if (found.started) return u.send({ error: "房间已开始对战" });
+        const seat = found.seats.findIndex((p) => !p);
+        if (seat < 0) return u.send({ error: "房间不存在或已满" });
+        found.seats[seat] = u;
+        u.room = found.code;
+        u.seat = seat;
+        if (found.seats.every(Boolean)) startLobby(found);
+        else broadcastLobby(found);
+        return;
+      }
+      host = found;
       rooms.delete(host.room);
       host.room = null;
     } else if (msg.mode === "random") {
-      host = pool.values().next().value;
+      const queue2 = ranked ? poolRank2 : pool2,
+        queue1 = ranked ? poolRank : pool;
+      if (size === 2) {
+        if (queue2.length >= 3) {
+          const seats = [...queue2.splice(0, 3), u],
+            first = seats[0];
+          startMatch(seats, first.map);
+        } else {
+          queue2.push(u);
+          u.send({ waiting: true });
+        }
+        return;
+      }
+      host = queue1.values().next().value;
       if (!host) {
-        pool.add(u);
+        queue1.add(u);
         u.send({ waiting: true });
         return;
       }
-      pool.delete(host);
+      queue1.delete(host);
     } else return u.send({ error: "无效模式" });
-    const m = { players: [host, u], game: match([host.id, u.id], host.map) };
-    active.add(m);
-    m.players.forEach((p, i) => {
-      p.m = m;
-      p.i = i;
-      p.send(snapshot(p));
-    });
+    startMatch([host, u], host.map);
   }
   function identity(p) {
-    return { name: p.name, avatar: p.avatar, uid: p.uid || "" };
+    return {
+      name: p.name,
+      avatar: p.avatar,
+      uid: p.uid || "",
+      tag: p.tag || "",
+      bot: !!p.bot,
+    };
   }
   function snapshot(p) {
     return {
@@ -124,6 +286,7 @@ export function arena() {
       name: "玩家",
       avatar: 0,
       uid: "",
+      tag: "",
     };
     users.set(u.token, u);
     return u;
@@ -157,7 +320,7 @@ export function arena() {
           return json({ ok: true });
         }
         handle(u, data);
-        return json({ ...u.msg, token: u.token });
+        return json({ ...(u.msg || {}), token: u.token });
       } catch {
         return json({}, 400);
       }
@@ -251,7 +414,8 @@ export function arena() {
       for (let m of active) {
         step(
           m.game,
-          m.players.map((p) => {
+          m.players.map((p, i) => {
+            if (p.bot) return bot(m.game, p.level, p.mem, Math.random, i);
             let k = p.keys | p.tap;
             p.tap = 0;
             return k;
@@ -259,7 +423,7 @@ export function arena() {
         );
         // 广播降到 ~20Hz（每 3 步），显著减少多对局时的序列化与发送开销。
         if (m.game.tick % 3 === 0 || m.game.phase === "end")
-          m.players.forEach((p) => p.send(snapshot(p)));
+          m.players.forEach((p) => p.bot || p.send(snapshot(p)));
         if (m.game.phase === "end") active.delete(m);
       }
     }

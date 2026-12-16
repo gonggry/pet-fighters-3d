@@ -57,9 +57,8 @@ export function predictor() {
       const frame = structuredClone(state);
       const keys = frame.p.map((p) => p.prev);
       // Two intervening positions between 20 Hz broadcasts. Never carry
-      // a predicted collision or decision into the authoritative opponent.
-      const opponent = state.p[1 - index];
-      const path = [opponent];
+      // a predicted collision or decision into an authoritative opponent.
+      const path = state.p.map((p, i) => (i === index ? null : [p]));
       let j = 0;
       for (let i = 0; i < count; i++) {
         let edges = 0;
@@ -75,16 +74,21 @@ export function predictor() {
         input[index] |= edges;
         step(frame, input);
         if (frame.phase !== state.phase || frame.freeze) break;
-        const other = frame.p[1 - index];
-        if (
-          i < 2 &&
-          path.length === i + 1 &&
-          other.act === opponent.act &&
-          other.dir === opponent.dir &&
-          other.hp === opponent.hp &&
-          other.chain === opponent.chain
-        )
-          path.push({ ...other });
+        if (i < 2) {
+          for (let k = 0; k < frame.p.length; k++) {
+            if (k === index) continue;
+            const other = frame.p[k],
+              orig = state.p[k];
+            if (
+              path[k].length === i + 1 &&
+              other.act === orig.act &&
+              other.dir === orig.dir &&
+              other.hp === orig.hp &&
+              other.chain === orig.chain
+            )
+              path[k].push({ ...other });
+          }
+        }
       }
       const predicted = frame.p[index],
         original = state.p[index];
@@ -101,14 +105,19 @@ export function predictor() {
         sp: original.sp,
         shield: original.shield,
       };
-      if (path.length > 1 && elapsed > 0) {
-        const u = Math.min(path.length - 1, elapsed / ms);
-        const lo = path[Math.floor(u)],
-          hi = path[Math.ceil(u)];
-        const pawn = (p[1 - index] = { ...opponent });
-        for (const k of ["x", "y", "stride", "left", "gait"]) {
-          if (Number.isFinite(lo[k]) && Number.isFinite(hi[k]))
-            pawn[k] = lo[k] + (u % 1) * (hi[k] - lo[k]);
+      if (elapsed > 0) {
+        for (let k = 0; k < p.length; k++) {
+          if (k === index || !path[k] || path[k].length < 2) continue;
+          const u = Math.min(path[k].length - 1, elapsed / ms),
+            fraction = u % 1,
+            lo = path[k][Math.floor(u)],
+            hi = path[k][Math.ceil(u)];
+          if (!lo || !hi) continue;
+          const pawn = (p[k] = { ...state.p[k] });
+          for (const key of ["x", "y", "stride", "left", "gait"]) {
+            if (Number.isFinite(lo[key]) && Number.isFinite(hi[key]))
+              pawn[key] = lo[key] + fraction * (hi[key] - lo[key]);
+          }
         }
       }
       return { ...state, p };
