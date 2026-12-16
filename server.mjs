@@ -57,13 +57,23 @@ export function arena() {
     u.canResume = !!u.ws && msg.recover === true;
     u.id = msg.id;
     u.map = msg.map;
+    // 玩家本地身份（昵称+头像），用于联机时互相识别。严格校验，防止注入与超长。
+    u.name =
+      typeof msg.name === "string"
+        ? msg.name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 12) ||
+          "玩家"
+        : "玩家";
+    u.avatar = Number.isInteger(msg.avatar) && msg.avatar >= 0 && msg.avatar < 8
+      ? msg.avatar
+      : 0;
+    u.uid = typeof msg.uid === "string" ? msg.uid.slice(0, 64) : "";
     let host;
     if (msg.mode === "create") {
       do {
         u.room = String(randomInt(100000, 1000000));
       } while (rooms.has(u.room));
       rooms.set(u.room, u);
-      u.send({ room: u.room });
+      u.send({ room: u.room, host: identity(u) });
       return;
     } else if (msg.mode === "join") {
       host = rooms.get(String(msg.code));
@@ -87,11 +97,15 @@ export function arena() {
       p.send(snapshot(p));
     });
   }
+  function identity(p) {
+    return { name: p.name, avatar: p.avatar, uid: p.uid || "" };
+  }
   function snapshot(p) {
     return {
       g: p.m.game,
       i: p.i,
       ack: p.ack,
+      peers: p.m.players.map(identity),
       ...(p.canResume ? { resume: p.token } : {}),
     };
   }
@@ -107,6 +121,9 @@ export function arena() {
       ack: 0,
       keys: 0,
       tap: 0,
+      name: "玩家",
+      avatar: 0,
+      uid: "",
     };
     users.set(u.token, u);
     return u;
@@ -226,8 +243,11 @@ export function arena() {
     let now = performance.now();
     acc += Math.min(200, now - prev);
     prev = now;
-    while (acc >= 1000 / 60) {
+    // 预算保护：单次循环最多模拟 4 步，避免落后时 while 追赶拖死事件循环（卡顿螺旋）。
+    let steps = 0;
+    while (acc >= 1000 / 60 && steps < 4) {
       acc -= 1000 / 60;
+      steps++;
       for (let m of active) {
         step(
           m.game,
@@ -237,11 +257,13 @@ export function arena() {
             return k;
           }),
         );
-        if (m.game.tick % 2 === 0 || m.game.phase === "end")
+        // 广播降到 ~20Hz（每 3 步），显著减少多对局时的序列化与发送开销。
+        if (m.game.tick % 3 === 0 || m.game.phase === "end")
           m.players.forEach((p) => p.send(snapshot(p)));
         if (m.game.phase === "end") active.delete(m);
       }
     }
+    if (acc > 250) acc = 0;
   }, 8);
   const gc = setInterval(() => {
     for (let u of users.values())
