@@ -11,7 +11,10 @@
     "build": "node build.mjs",
     "dev": "npm run build && npm start",
     "bump": "node scripts/bump-version.mjs",
-    "push:main": "node scripts/push.mjs"
+    "push:main": "node scripts/push.mjs",
+    "test:load": "node scripts/load-test.mjs --pairs=10 --seconds=12",
+    "test:load:2v2": "node scripts/load-test.mjs --pairs=6 --mode=2v2 --seconds=12",
+    "test:load:weak": "node scripts/load-test.mjs --pairs=6 --delay=120 --jitter=40 --loss=0.03 --seconds=12"
   },
   "keywords": [],
   "author": "",

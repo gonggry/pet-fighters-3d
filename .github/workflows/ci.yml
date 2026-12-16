@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "ai05-*"]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # 产物必须可由源码重建：build 后 dist 应与仓库内提交的版本逐字节一致。
+      - run: npm run build
+      - run: git diff --exit-code -- dist/index.html
+      - name: Unit and network tests
+        run: npm test
+      - name: Packaged self-test
+        run: node scripts/play.mjs --self-test
+      # 性能/弱网冒烟为信息项：共享 runner 抖动可能触发阈值，不作为合并阻断。
+      - name: Load smoke 1v1 (informational)
+        continue-on-error: true
+        run: node scripts/load-test.mjs --pairs=4 --seconds=6
+      - name: Load smoke 2v2 (informational)
+        continue-on-error: true
+        run: node scripts/load-test.mjs --pairs=3 --mode=2v2 --seconds=6

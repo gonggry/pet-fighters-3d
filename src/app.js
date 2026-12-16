@@ -1025,14 +1025,32 @@ function select(kind, code = "") {
 function wait(msg, extra = "") {
   dialog(
     "联机对战",
-    '<p class="center">' +
+    '<p class="center" id="waitMsg">' +
       msg +
-      "</p>" +
+      '</p><p class="center waitHint" id="waitHint"></p>' +
       extra +
       '<button class="action" id="cancel">取消</button>',
     home,
   );
   $("cancel").onclick = home;
+}
+// 队列心跳（服务端每秒推送）：展示已等待时长与电脑补位倒计时，排位明确不补电脑。
+function noteQueue(q) {
+  const el = $("waitHint");
+  if (!el || !q) return;
+  const waited = q.waitedMs || 0,
+    sec = Math.max(0, Math.round(waited / 1000));
+  let text = "已等待 " + sec + " 秒";
+  if (q.ranked) text += " · 排位赛只匹配真实玩家，不会安排电脑";
+  else if (q.fillMs > 0) {
+    const left = Math.max(0, Math.ceil((q.fillMs - waited) / 1000)),
+      vs = q.size === 2 ? "电脑队友/对手" : "电脑对手";
+    text +=
+      left > 0
+        ? " · " + left + " 秒后仍未匹配将安排" + vs
+        : " · 正在安排" + vs;
+  }
+  if (el.textContent !== text) el.textContent = text;
 }
 function online(type, code) {
   if (
@@ -1250,6 +1268,7 @@ function online(type, code) {
               : "正在寻找在线对手…",
         );
       }
+      if (d.queue && state === "q") noteQueue(d.queue);
     },
   );
 }

@@ -23,6 +23,16 @@
 - **分享链接网关**：线上 `https://pet-fighters-3d.app.workbuddy.host/?sharecode=PKO4EA4P6B` 的 `/`、`/api/health`、`/arena`、`/api/arena` 均要求 `sharecode` 查询参数，缺失返回 403；客户端 `src/net.js` 已把 `location.search` 保留到 WebSocket 与 HTTP 备用 URL，后续改动联机代码不要丢掉。`/.cloud/**` 数据面不要求 sharecode。部署冒烟请带上该参数访问 `/api/health`。
 - **覆盖发布参数**：沿用发布目录 `D:/workbuubby/2026-12-15-22-34-50/work/pet-fighters-3d/repo`、`appId=wbapp_Vdzboe1NQ5CRuvjsI62wWs`，`installCmd="npm ci && npm run build"`、`startCmd="npm run build && npm start"`，否则沙箱旧 `dist` 可能不更新或启动失败。
 
+## 运行观测、压缩与队列策略（ai05-deepseek）
+
+- **结构化日志**：入口进程默认输出 JSON 行（`ts/level/event/...`）。`LOG_LEVEL=debug|info|warn|error|silent` 控制级别，默认 `info`。事件：`listening`、`match_start`、`match_end`、`queue_bot_fill`、`reconnect_ok`、`reconnect_failed`、`rate_limited`、`ws_rejected`、`slow_loop`、`snapshot_skipped`、`heartbeat`（每 60 秒汇总活跃对局与关键计数）。日志不包含昵称、uid 或 token。
+- **运行指标**：配置 `ARENA_STATS_KEY=<随机串>` 后，`GET /api/stats` 需带 `x-stats-key: <串>` 或 `?key=<串>` 才返回 JSON；未配置该环境变量时端点恒为 404。返回连接/对局/队列/快照字节数/事件循环滞后等计数与 `html.rawBytes/gzipBytes/brBytes`。测试或脚本可直接读 `server.arenaStats()`。
+- **首页压缩与缓存**：首页按 `Accept-Encoding` 返回 `br` 或 `gzip`（BroTli q5 / gzip 6，进程内只压缩一次），带 `Vary: Accept-Encoding`、按编码区分的 `ETag` 与 `304`；`Cache-Control: public, max-age=0, must-revalidate`。当前 2,447,421 字节的 `dist/index.html` 压后 gzip 约 1.49 MB、br 约 1.47 MB。已知剩余空间：贴图仍 base64 内联，外置需先确认线上分享链接网关是否放行不带 `sharecode` 的 `/assets/*` 路径。
+- **休闲队列超时电脑补位**：`ARENA_QUEUE_FILL_MS`（默认 20000 ms，`0` 关闭；也可在代码里传 `arena({ queueFillMs })`）。1v1 休闲超时补 1 名电脑对手；2v2 休闲超时把当时排队的真人全部拉入并补齐 4 人，真人按 A1/B1 优先落位保持两队各 1 真人 + 1 电脑。**排位队列只发心跳、不补电脑**。排队期间每秒推送 `queue: { size, ranked, waitedMs, fillMs }`，客户端显示已等待秒数与补位倒计时；取消排队沿用 `leave` 立即出队。
+- **画质自适应**：`src/quality.js` 提供 `pixelRatio/nextQuality/shadowsEnabled`。慢帧（>28 ms）在 100 帧窗口中超过 54 帧时每次降 0.2，最低 0.6；降档现在能真正低于物理分辨率（旧实现被 `min(devicePixelRatio, dpr)` 卡在 1.0）。降到 1 及以下同时关闭阴影。
+- **压测与弱网注入**：`npm run test:load`（1v1 10 场 12 秒）、`npm run test:load:2v2`（2v2 6 场 12 秒）、`npm run test:load:weak`（120 ms 延迟 + 40 ms 抖动 + 3% 丢包）。脚本支持 `--mode=1v1|2v2`、`--delay/--jitter/--loss`，为客户端侧近似扰动，不等价真实公网，线上仍需实测。
+- **CI**：`.github/workflows/ci.yml` 在 push/PR 上执行 `npm ci → npm run build → git diff --exit-code -- dist/index.html → npm test → node scripts/play.mjs --self-test`，并附带不阻断合并的 1v1/2v2 压测冒烟。
+
 ## 可选路径：静态页面配合 CloudBase PostgreSQL
 
 WorkBuddy 的具体项目能否执行自定义 SQL、访问公开客户端密钥及放行 WebRTC，要在实际环境中确认。若网站应用不能运行常驻 Node，且具备以下能力，再使用此方案。

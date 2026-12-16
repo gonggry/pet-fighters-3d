@@ -1939,3 +1939,13 @@ textarea,
   user-select: text;
   -webkit-touch-callout: default;
 }
+
+.waitHint {
+  min-height: 1.2em;
+  font-size: clamp(10px, 1.35vw, 13px);
+  font-weight: 700;
+  opacity: 0.72;
+}
+.waitHint:empty {
+  display: none;
+}

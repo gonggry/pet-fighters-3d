@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
-import { randomInt, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { gzipSync, brotliCompressSync, constants as zlib } from "node:zlib";
 import { WebSocketServer } from "ws";
 import { match, step, bot, pets } from "./src/game.js";
 import { fileURLToPath } from "node:url";
@@ -10,7 +11,105 @@ const version = JSON.parse(
 if (!existsSync(new URL("dist/index.html", import.meta.url)))
   await import("./build.mjs");
 const home = readFileSync(new URL("dist/index.html", import.meta.url));
-export function arena() {
+const homeHash = createHash("sha1").update(home).digest("hex").slice(0, 16);
+// 压缩结果进程内只算一次；br(q5) 对已内联 base64 贴图的页面仍有收益且首包可省数百 KB。
+let encodedHome;
+function encodeHome() {
+  if (!encodedHome)
+    encodedHome = {
+      identity: home,
+      br: brotliCompressSync(home, {
+        params: { [zlib.BROTLI_PARAM_QUALITY]: 5 },
+      }),
+      gzip: gzipSync(home, { level: 6 }),
+    };
+  return encodedHome;
+}
+const LOG_LEVELS = { debug: 10, info: 20, warn: 30, error: 40, silent: 99 };
+export function jsonLogger(level = "info", sink = console) {
+  const min = LOG_LEVELS[level] ?? LOG_LEVELS.info;
+  const method = { debug: "log", info: "log", warn: "warn", error: "error" };
+  return (entry) => {
+    if ((LOG_LEVELS[entry.level] ?? LOG_LEVELS.info) < min) return;
+    sink[method[entry.level] || "log"](JSON.stringify(entry));
+  };
+}
+export function arena(options = {}) {
+  const logger =
+    typeof options.logger === "function"
+      ? options.logger
+      : options.logger
+        ? jsonLogger(options.logger.level, options.logger.sink)
+        : null;
+  // 休闲队列超过该毫秒数仍凑不齐真人时由电脑补位；排位队列永不由电脑补位。0 表示关闭。
+  const queueFillMs = Math.max(
+    0,
+    options.queueFillMs ??
+      (Number(process.env.ARENA_QUEUE_FILL_MS ?? 20000) || 0),
+  );
+  const statsKey = options.statsKey ?? process.env.ARENA_STATS_KEY ?? "";
+  const gcMs = Math.max(20, options.gcMs ?? 1000);
+  const started = Date.now();
+  const stats = {
+    wsOpened: 0,
+    wsClosed: 0,
+    wsRejected: 0,
+    messagesIn: 0,
+    messagesInvalid: 0,
+    rateLimited: 0,
+    httpArena: 0,
+    httpErrors: 0,
+    matchesStarted: 0,
+    matchesEnded: 0,
+    queueFilled: 0,
+    queueBots: 0,
+    reconnects: 0,
+    reconnectFailures: 0,
+    snapshots: 0,
+    snapshotBytes: 0,
+    snapshotsSkipped: 0,
+    htmlServed: 0,
+    htmlBytes: 0,
+    ticks: 0,
+    loop: { maxLagMs: 0, lastLagMs: 0, slowLoops: 0 },
+  };
+  let lastSkipLog = 0,
+    lastSlowLog = 0,
+    lastHeartbeat = Date.now();
+  function log(level, event, fields) {
+    if (logger)
+      logger({ ts: new Date().toISOString(), level, event, ...fields });
+  }
+  function statsSnapshot() {
+    return {
+      version,
+      uptimeSec: +((Date.now() - started) / 1000).toFixed(1),
+      ...stats,
+      loop: {
+        maxLagMs: +stats.loop.maxLagMs.toFixed(1),
+        lastLagMs: +stats.loop.lastLagMs.toFixed(1),
+        slowLoops: stats.loop.slowLoops,
+      },
+      gauges: {
+        users: users.size,
+        rooms: rooms.size,
+        matches: active.size,
+        queues: {
+          "1v1": pool.size,
+          "1v1-ranked": poolRank.size,
+          "2v2": pool2.length,
+          "2v2-ranked": poolRank2.length,
+        },
+      },
+      html: {
+        hash: homeHash,
+        rawBytes: home.length,
+        gzipBytes: encodeHome().gzip.length,
+        brBytes: encodeHome().br.length,
+      },
+      config: { queueFillMs, statsProtected: !!statsKey },
+    };
+  }
   const rooms = new Map(),
     pool = new Set(),
     pool2 = [],
@@ -18,6 +117,84 @@ export function arena() {
     poolRank2 = [],
     users = new Map(),
     active = new Set();
+  function queuePayload(u, waitedMs = 0) {
+    const q = u.q;
+    return {
+      queue: {
+        size: q.size,
+        ranked: q.ranked,
+        waitedMs: Math.max(0, waitedMs),
+        fillMs: q.ranked ? 0 : queueFillMs,
+      },
+    };
+  }
+  function waitPayload(u) {
+    return { waiting: true, ...queuePayload(u) };
+  }
+  // 队列中每秒的心跳与超时补位，由 gc 定时器调用。
+  function processQueues() {
+    const now = Date.now();
+    for (const u of [...pool]) {
+      if (!u.q) continue;
+      const waited = now - u.q.since;
+      if (!queueFillMs || waited < queueFillMs) {
+        u.send(queuePayload(u, waited));
+        continue;
+      }
+      pool.delete(u);
+      u.q = null;
+      const mate = botSeat(
+        (u.id + 1 + randomInt(0, pets.length - 1)) % pets.length,
+        1,
+      );
+      mate.level = 1;
+      startMatch([u, mate], u.map);
+      stats.queueFilled++;
+      stats.queueBots++;
+      log("info", "queue_bot_fill", {
+        size: 1,
+        humans: 1,
+        bots: 1,
+        waitedMs: waited,
+      });
+    }
+    if (pool2.length) {
+      const first = pool2[0];
+      if (first?.q) {
+        const waited = now - first.q.since;
+        if (!queueFillMs || waited < queueFillMs) {
+          for (const u of pool2) if (u.q) u.send(queuePayload(u, now - u.q.since));
+        } else {
+          // 2v2 休闲超时：已排队的真人全部入局，空位按队伍均衡补电脑。
+          const humans = pool2.splice(0, 4).filter((p) => p && p.q);
+          const waitedMs = waited;
+          humans.forEach((p) => (p.q = null));
+          const slots = [0, 2, 1, 3],
+            seats = Array(4).fill(null);
+          humans.forEach((p, i) => (seats[slots[i]] = p));
+          const used = new Set(humans.map((p) => p.id));
+          let nextId = 0;
+          seats.forEach((p, seat) => {
+            if (p) return;
+            while (used.has(nextId)) nextId++;
+            used.add(nextId);
+            seats[seat] = botSeat(nextId % pets.length, seat);
+          });
+          startMatch(seats, humans[0].map);
+          stats.queueFilled++;
+          stats.queueBots += 4 - humans.length;
+          log("info", "queue_bot_fill", {
+            size: 2,
+            humans: humans.length,
+            bots: 4 - humans.length,
+            waitedMs,
+          });
+        }
+      }
+    }
+    for (const u of poolRank) if (u.q) u.send(queuePayload(u, now - u.q.since));
+    for (const u of poolRank2) if (u.q) u.send(queuePayload(u, now - u.q.since));
+  }
   function broadcastLobby(r) {
     for (const p of r.seats) if (p)
       p.send({
@@ -63,10 +240,17 @@ export function arena() {
       p.room = null;
       p.ack = 0;
       p.keys = p.tap = 0;
+      p.q = null;
       if (p.bot) p.send = () => {};
     });
     const m = { players: seats, game: match(seats.map((p) => p.id), map) };
     active.add(m);
+    stats.matchesStarted++;
+    log("info", "match_start", {
+      seats: seats.length,
+      bots: seats.filter((p) => p.bot).length,
+      map,
+    });
     seats.forEach((p, i) => {
       p.m = m;
       p.i = i;
@@ -109,6 +293,7 @@ export function arena() {
     }
     pool.delete(u);
     poolRank.delete(u);
+    if (u.q) u.q = null;
     for (const q of [pool2, poolRank2]) {
       const queued = q.indexOf(u);
       if (queued >= 0) q.splice(queued, 1);
@@ -238,15 +423,17 @@ export function arena() {
             first = seats[0];
           startMatch(seats, first.map);
         } else {
+          u.q = { size: 2, ranked, since: Date.now() };
           queue2.push(u);
-          u.send({ waiting: true });
+          u.send(waitPayload(u));
         }
         return;
       }
       host = queue1.values().next().value;
       if (!host) {
+        u.q = { size: 1, ranked, since: Date.now() };
         queue1.add(u);
-        u.send({ waiting: true });
+        u.send(waitPayload(u));
         return;
       }
       queue1.delete(host);
@@ -301,7 +488,17 @@ export function arena() {
     };
     const path = req.url.split("?")[0];
     if (path === "/api/health") return json({ ok: true, version });
+    if (path === "/api/stats") {
+      const given =
+        req.headers["x-stats-key"] ||
+        new URL(req.url, "http://local").searchParams.get("key") ||
+        "";
+      // 未配置 ARENA_STATS_KEY 时该端点等同不存在，避免默认暴露运行数据。
+      if (!statsKey || given !== statsKey) return json({}, 404);
+      return json(statsSnapshot());
+    }
     if (req.method === "POST" && path === "/api/arena") {
+      stats.httpArena++;
       try {
         if (!req.headers["content-type"]?.startsWith("application/json"))
           return json({}, 415);
@@ -322,24 +519,63 @@ export function arena() {
         handle(u, data);
         return json({ ...(u.msg || {}), token: u.token });
       } catch {
+        stats.httpErrors++;
         return json({}, 400);
       }
     }
-    if (path === "/" || path === "/index.html") {
-      res.writeHead(200, {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "no-cache",
-      });
-      return res.end(home);
+    if ((req.method === "GET" || req.method === "HEAD") && (path === "/" || path === "/index.html")) {
+      const enc = encodeHome(),
+        ae = String(req.headers["accept-encoding"] || "");
+      let coding = "";
+      if (/\bbr\b/.test(ae) && !/\bbr\s*;\s*q=0/.test(ae)) coding = "br";
+      else if (/\bgzip\b/.test(ae) && !/\bgzip\s*;\s*q=0/.test(ae)) coding = "gzip";
+      const etag = `"${homeHash}-${coding || "raw"}"`,
+        headers = {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=0, must-revalidate",
+          Vary: "Accept-Encoding",
+          ETag: etag,
+        };
+      if (req.headers["if-none-match"] === etag) {
+        res.writeHead(304, headers);
+        return res.end();
+      }
+      const body = coding === "br" ? enc.br : coding === "gzip" ? enc.gzip : enc.identity;
+      if (coding) headers["Content-Encoding"] = coding;
+      headers["Content-Length"] = body.length;
+      stats.htmlServed++;
+      stats.htmlBytes += body.length;
+      res.writeHead(200, headers);
+      return res.end(req.method === "HEAD" ? undefined : body);
     }
     json({}, 404);
   });
   const wss = new WebSocketServer({ server, path: "/arena", maxPayload: 2048 });
   wss.on("connection", (ws) => {
-    if (users.size >= 500) return ws.close();
+    if (users.size >= 500) {
+      stats.wsRejected++;
+      log("warn", "ws_rejected", { reason: "capacity", users: users.size });
+      return ws.close();
+    }
+    stats.wsOpened++;
     function send(v) {
-      if (ws.readyState === 1 && ws.bufferedAmount < 65536)
-        ws.send(JSON.stringify(v));
+      if (ws.readyState === 1 && ws.bufferedAmount < 65536) {
+        const text = JSON.stringify(v);
+        ws.send(text);
+        if (v.g) {
+          stats.snapshots++;
+          stats.snapshotBytes += text.length;
+        }
+        return true;
+      }
+      if (v.g) {
+        stats.snapshotsSkipped++;
+        if (Date.now() - lastSkipLog > 5000) {
+          lastSkipLog = Date.now();
+          log("warn", "snapshot_skipped", { total: stats.snapshotsSkipped });
+        }
+      }
+      return false;
     }
     let u = user(send),
       first = true,
@@ -354,9 +590,12 @@ export function arena() {
           windowStart = Date.now();
         }
         if (++hits > 230) {
+          stats.rateLimited++;
+          log("warn", "rate_limited", {});
           ws.close(1008);
           return;
         }
+        stats.messagesIn++;
         const msg = JSON.parse(data);
         if (first && msg?.resume) {
           first = false;
@@ -367,6 +606,8 @@ export function arena() {
             !player.until ||
             player.until < Date.now()
           ) {
+            stats.reconnectFailures++;
+            log("info", "reconnect_failed", {});
             send({ error: "未能恢复对局，请重新组局" });
             return;
           }
@@ -376,6 +617,8 @@ export function arena() {
           u.ws = ws;
           u.until = 0;
           u.last = Date.now();
+          stats.reconnects++;
+          log("info", "reconnect_ok", {});
           handle(u, msg);
           send(snapshot(u));
           return;
@@ -384,11 +627,12 @@ export function arena() {
         if (!users.has(u.token)) return;
         handle(u, msg);
       } catch {
+        stats.messagesInvalid++;
         ws.close(1003);
       }
     });
     ws.on("close", () => {
-      if (u.ws !== ws) return;
+      if (u.ws === ws) stats.wsClosed++;
       if (
         u.canResume &&
         u.m &&
@@ -403,14 +647,31 @@ export function arena() {
   let prev = performance.now(),
     acc = 0;
   const loop = setInterval(() => {
-    let now = performance.now();
-    acc += Math.min(200, now - prev);
+    let now = performance.now(),
+      gap = now - prev;
+    acc += Math.min(200, gap);
     prev = now;
+    // 计划 8ms 一次的模拟循环实际晚了多少：持续走高说明事件循环被阻塞。
+    const lag = Math.max(0, gap - 8);
+    stats.loop.lastLagMs = lag;
+    if (lag > stats.loop.maxLagMs) stats.loop.maxLagMs = lag;
+    if (gap > 50) {
+      stats.loop.slowLoops++;
+      if (Date.now() - lastSlowLog > 5000) {
+        lastSlowLog = Date.now();
+        log("warn", "slow_loop", {
+          gapMs: +gap.toFixed(1),
+          active: active.size,
+          total: stats.loop.slowLoops,
+        });
+      }
+    }
     // 预算保护：单次循环最多模拟 4 步，避免落后时 while 追赶拖死事件循环（卡顿螺旋）。
     let steps = 0;
     while (acc >= 1000 / 60 && steps < 4) {
       acc -= 1000 / 60;
       steps++;
+      stats.ticks += active.size;
       for (let m of active) {
         step(
           m.game,
@@ -424,7 +685,16 @@ export function arena() {
         // 广播降到 ~20Hz（每 3 步），显著减少多对局时的序列化与发送开销。
         if (m.game.tick % 3 === 0 || m.game.phase === "end")
           m.players.forEach((p) => p.bot || p.send(snapshot(p)));
-        if (m.game.phase === "end") active.delete(m);
+        if (m.game.phase === "end") {
+          active.delete(m);
+          stats.matchesEnded++;
+          log("info", "match_end", {
+            seats: m.players.length,
+            score: m.game.score,
+            winner: m.game.winner,
+            ticks: m.game.tick,
+          });
+        }
       }
     }
     if (acc > 250) acc = 0;
@@ -435,12 +705,29 @@ export function arena() {
         drop(u);
         u.ws?.terminate();
       }
-  }, 1000);
+    processQueues();
+    if (Date.now() - lastHeartbeat >= 60000) {
+      lastHeartbeat = Date.now();
+      const s = statsSnapshot();
+      log("info", "heartbeat", {
+        uptimeSec: s.uptimeSec,
+        gauges: s.gauges,
+        snapshots: s.snapshots,
+        snapshotBytes: s.snapshotBytes,
+        matchesStarted: s.matchesStarted,
+        matchesEnded: s.matchesEnded,
+        queueFilled: s.queueFilled,
+        reconnects: s.reconnects,
+        loop: s.loop,
+      });
+    }
+  }, gcMs);
   server.on("close", () => {
     clearInterval(loop);
     clearInterval(gc);
     wss.close();
   });
+  server.arenaStats = statsSnapshot;
   return server;
 }
 // 作为服务入口启动：直接执行 server.mjs，或在注入 PORT 的托管环境（npm start）中启动。
@@ -453,12 +740,29 @@ try {
 } catch {}
 if (isEntry || process.env.PORT) {
   const port = Number(process.env.PORT || 3000);
-  const server = arena();
+  const log = jsonLogger(process.env.LOG_LEVEL || "info");
+  const server = arena({ logger: log });
   server.on("error", (err) => {
     console.error("Pet Fighters failed to start on port", port, "-", err.message);
+    log?.({
+      ts: new Date().toISOString(),
+      level: "error",
+      event: "listen_failed",
+      port,
+      message: err.message,
+    });
     process.exit(1);
   });
-  server.listen(port, "0.0.0.0", () =>
-    console.log("Pet Fighters", version, "listening on http://0.0.0.0:" + port),
-  );
+  server.listen(port, "0.0.0.0", () => {
+    console.log("Pet Fighters", version, "listening on http://0.0.0.0:" + port);
+    const enc = encodeHome();
+    log?.({
+      ts: new Date().toISOString(),
+      level: "info",
+      event: "listening",
+      port,
+      version,
+      html: { rawBytes: home.length, gzipBytes: enc.gzip.length, brBytes: enc.br.length },
+    });
+  });
 }

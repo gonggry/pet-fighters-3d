@@ -23,6 +23,12 @@ import {
   max,
 } from "./sculpt.js";
 import { pets } from "./game.js";
+import {
+  pixelRatio,
+  nextQuality,
+  shadowsEnabled,
+  SLOW_FRAME,
+} from "./quality.js";
 export const scenery = [spring, moon, coast];
 const palettes = [
   ["#ae4d24", "#dc8743", "#ffce7a", "#ffaca8", "#d53a20"],
@@ -332,7 +338,7 @@ export function world(canvas) {
     vertical,
     W,
     H,
-    dpr = 1.5,
+    quality = 1.5,
     then = 0,
     focus = 0,
     zoom = 5,
@@ -351,11 +357,9 @@ export function world(canvas) {
     H = innerHeight;
     vertical = W <= H;
     ratio = W / H;
-    renderer.setPixelRatio(
-      min(devicePixelRatio, dpr, Math.sqrt(2450000 / (W * H))),
-    );
+    renderer.setPixelRatio(pixelRatio(devicePixelRatio, W, H, quality));
     renderer.setSize(W, H, false);
-    renderer.shadowMap.enabled = W > 760 && dpr > 1;
+    renderer.shadowMap.enabled = shadowsEnabled(W, quality);
   }
   rescale();
   addEventListener("resize", rescale);
@@ -365,10 +369,11 @@ export function world(canvas) {
     then = t;
     if (paused && g) t = g.tick / 60;
     if (dt > 0 && dt < 0.25 && !document.hidden) {
-      slowFrames += dt > 0.028 ? 1 : 0;
+      slowFrames += dt > SLOW_FRAME ? 1 : 0;
       if (++frameCounter === 100) {
-        if (slowFrames > 54 && dpr > 0.85) {
-          dpr -= 0.25;
+        const next = nextQuality(quality, slowFrames, frameCounter);
+        if (next !== quality) {
+          quality = next;
           rescale();
         }
         slowFrames = frameCounter = 0;
