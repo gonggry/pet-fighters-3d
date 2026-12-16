@@ -153,6 +153,30 @@ function openGame() {
 }
 const orientationQuery = matchMedia("(orientation: portrait)");
 orientationQuery.addEventListener("change", reset);
+// 安卓微信 X5 内核锁竖屏，页面无法强制旋转，改为引导用户切换横屏
+(() => {
+  const guide = $("rotateGuide");
+  if (!guide) return;
+  const inWeChat = /MicroMessenger/i.test(navigator.userAgent);
+  const dismissedKey = "rotateGuideDismissed";
+  let dismissed = false;
+  try {
+    dismissed = sessionStorage.getItem(dismissedKey) === "1";
+  } catch {}
+  const sync = () => {
+    const show = inWeChat && orientationQuery.matches && !dismissed;
+    guide.hidden = !show;
+  };
+  $("rgLater").onclick = () => {
+    dismissed = true;
+    try {
+      sessionStorage.setItem(dismissedKey, "1");
+    } catch {}
+    sync();
+  };
+  orientationQuery.addEventListener("change", sync);
+  sync();
+})();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) reset();
 });
