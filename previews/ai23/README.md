@@ -41,3 +41,10 @@
 - Offline 2v2: focus stays inside the pause modal, returns to the arena on continue, and starts on Play Again after a loss.
 - Keyboard, narrow portrait and landscape touch playthroughs passed. Held Space cannot trigger rematch, and intact controls work after return.
 - Only the offline app UI changed. Exact offline entry SHA-256: 77eb0555edcfa50a5b28393e095289faa46cb50e6beb2342077228f748aa892e. Results: proof/offline-team-return.json.
+
+## R15 local candidate
+
+- Resolve attack-phase combo credit without favoring seat order; new anti-combo protection starts after already-committed same-tick attacks. Practice and adventure mode mechanics were separately checked.
+- Read opponent facing positions from the same move-phase snapshot instead of blending earlier and later seat updates.
+- 146/146 isolated regression tests passed against the revised documented replay expectation. Eighty mirrored pairs, including 46 team fights, found no damage or outcome discrepancies after the fixes; one pre-existing meter difference remains. Real loopback 1v1 and 2v2 confirmed browser/Node rules match, including normal HTTP fallback and clean exits.
+- Offline entry SHA-256: 473ef8e3ff142bd05f13f61fe25b74e5d4c445c8ba7331e7ca6b532556bcd027. Node and browser rule source SHA-256: 3b7bf7268626c99e36dc11aa49381c5ee67188ac8f883d0fe29f8cd57c9edc41.

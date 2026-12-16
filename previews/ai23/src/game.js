@@ -182,13 +182,14 @@ function energy(p, v) {
   p.sp = clamp(p.sp + v, 0, 100);
 }
 // Nearest living enemy along the ground. Falls back to the current facing when none remain.
-function nearestEnemy(g, p, self = -1) {
+function nearestEnemy(g, p, self = -1, facingX = null) {
+  const ownX = facingX === null ? p.x : facingX[self];
   let best = null,
     dist = Infinity;
   for (let j = 0; j < g.p.length; j++) {
     const e = g.p[j];
     if (j === self || e === p || e.team === p.team || e.hp <= 0) continue;
-    const d = Math.abs(e.x - p.x);
+    const d = Math.abs((facingX === null ? e.x : facingX[j]) - ownX);
     if (d < dist) {
       dist = d;
       best = e;
@@ -196,11 +197,13 @@ function nearestEnemy(g, p, self = -1) {
   }
   return best;
 }
-function facing(g, p, self = -1) {
-  const e = nearestEnemy(g, p, self);
-  return e ? Math.sign(e.x - p.x) || p.dir : p.dir;
+function facing(g, p, self = -1, facingX = null) {
+  const e = nearestEnemy(g, p, self, facingX);
+  if (!e) return p.dir;
+  const dx = facingX === null ? e.x - p.x : facingX[g.p.indexOf(e)] - facingX[self];
+  return Math.sign(dx) || p.dir;
 }
-function impact(g, i, j, damage, push, lift = 0, ice = 0) {
+function impact(g, i, j, damage, push, lift = 0, ice = 0, comboFrame) {
   let a = g.p[i],
     b = g.p[j];
   if (!b || a.team === b.team || b.inv > 0 || b.hp <= 0) return;
@@ -248,9 +251,11 @@ function impact(g, i, j, damage, push, lift = 0, ice = 0) {
     }
     broken = true;
   }
-  // Scale long strings, but keep multi-hit finishers at their authored damage.
-  if (a.act !== "super" && a.grace && a.combo >= 4)
-    damage = Math.max(1, Math.round(damage * Math.max(.6, 1 - (a.combo - 3) * .08)));
+  // Use the strike-phase credit. A simultaneous incoming hit must not
+  // change this attack, but previous landed targets of the same attack still count.
+  const credit = comboFrame ? comboFrame.attack[i] : a;
+  if (credit.act !== "super" && credit.grace && credit.combo >= 4)
+    damage = Math.max(1, Math.round(damage * Math.max(.6, 1 - (credit.combo - 3) * .08)));
   if (a.id === 7 && a.act === "two" && broken) damage += 4;
   if (a.id === 4 && a.act === "two" && a.combo >= 2) energy(a, 2);
   if(a.id===6 && a.evadedAt && g.tick-a.evadedAt<27 && a.act==="hit")damage+=3;
@@ -262,14 +267,25 @@ function impact(g, i, j, damage, push, lift = 0, ice = 0) {
   const braced = b.id === 0 && b.act === "two" && b.len-b.left < 14 && damage <= 6;
   if (!braced && (b.act !== "super" || broken))
     pose(b, "hurt", broken ? 43 : lift ? 26 : 14);
-  if (b.act === "hurt" && a.act !== "super" && a.grace && a.combo >= 7) {
-    b.inv = 22;
+  if (b.act === "hurt" && credit.act !== "super" && credit.grace && credit.combo >= 7) {
+    // Only this newly earned anti-loop protection waits until all currently
+    // committed strikes and projectiles have resolved. Legacy mode events
+    // and other existing invulnerability/guard branches remain immediate.
+    if (comboFrame) comboFrame.pendingAntiLoop |= 1 << j;
+    else b.inv = 22;
     b.left = Math.min(b.left, 10);
     b.vx = dir * .25;
   }
   b.chain = 0;
   b.inputs.length = 0;
   b.combo = 0;
+  if (comboFrame) {
+    comboFrame.interrupted |= 1 << j;
+    credit.combo = credit.grace ? credit.combo + 1 : 1;
+    credit.grace = 48;
+  }
+  // Keep the ordinary live counter for legacy on-hit effects and drill
+  // bookkeeping; strike-phase credit controls damage separately.
   a.combo = a.grace ? a.combo + 1 : 1;
   a.grace = 48;
   if (g.drill && i === 0) {
@@ -354,9 +370,9 @@ function hazardArea(g) {
   }
 }
 // A direction is continuous. Presses are retained individually until consumed or expired.
-function move(g, i, mask) {
+function move(g, i, mask, facingX) {
   const p = g.p[i],
-    d = facing(g, p, i);
+    d = facing(g, p, i, facingX);
   const edge = mask & ~p.prev;
   p.prev = mask;
   const run = (p.run = Number(!!(mask & K.right)) - Number(!!(mask & K.left)));
@@ -507,6 +523,7 @@ function enemyHits(
   g,
   i,
   source,
+  comboFrame,
   inRange,
   damage,
   push,
@@ -521,16 +538,16 @@ function enemyHits(
     if (j === i || b.team === source.team || b.hp <= 0 || b.inv > 0) continue;
     const dist = (b.x - source.x) * source.dir;
     if (dist >= -0.25 && inRange(dist, b, source)) {
-      if (multi) impact(g, i, j, damage, push, lift, ice);
+      if (multi) impact(g, i, j, damage, push, lift, ice, comboFrame);
       else if (dist < bestDist) {
         best = j;
         bestDist = dist;
       }
     }
   }
-  if (!multi && best >= 0) impact(g, i, best, damage, push, lift, ice);
+  if (!multi && best >= 0) impact(g, i, best, damage, push, lift, ice, comboFrame);
 }
-function strike(g, i, source = g.p[i]) {
+function strike(g, i, source, comboFrame) {
   const a = source,
     t = a.len - a.left;
   if (a.act === "hit" && t === (a.chain === 3 ? 9 : 6))
@@ -538,6 +555,7 @@ function strike(g, i, source = g.p[i]) {
       g,
       i,
       a,
+      comboFrame,
       (dist, b) =>
         dist < extent(a) + reach[b.id] + 0.025 && Math.abs(a.y - b.y) < 1.52,
       [0, 5, 6, 10][a.chain] + (a.id === 2 ? 1 : 0),
@@ -563,6 +581,7 @@ function strike(g, i, source = g.p[i]) {
         g,
         i,
         a,
+        comboFrame,
         (dist, b) => dist < range && Math.abs(a.y - b.y) < 1.52,
         [16, 10, 19, 6, 5, 13, 9, 11][a.id]+(a.id===0 ? Math.floor((a.charged||0)/4) : 0),
         last ? 0.26 : 0.02,
@@ -587,6 +606,7 @@ function strike(g, i, source = g.p[i]) {
         g,
         i,
         a,
+        comboFrame,
         (dist, b) => Math.abs(dist) < range && Math.abs(a.y - b.y) < 2,
         [34, 16, 38, 4, 6, 31, 9, 18][a.id],
         last ? 0.47 : 0,
@@ -740,8 +760,11 @@ function simulate(g, keys) {
     keys = [keys[0], g.drill.block ? K.guard : dummy];
   }
   const starts = g.p.map((p) => p.x);
+  // In classic 2v2, all early facing decisions see the same positions.
+  // Crossing updates the next eligible move; authored action locks remain.
+  const facingX = g.p.length === 4 && !g.mode ? starts : null;
   for (let i = 0; i < g.p.length; i++)
-    if (g.p[i].hp > 0) move(g, i, keys[i] | 0);
+    if (g.p[i].hp > 0) move(g, i, keys[i] | 0, facingX);
   separate(g);
   // Drive the foot cycle from distance actually travelled after separation and stage limits.
   for (const [i, p] of g.p.entries()) {
@@ -756,8 +779,11 @@ function simulate(g, keys) {
   }
   // Collect simultaneous hits before any fighter's hurt state can erase another attack.
   const snaps = g.p.map((p) => ({ ...p }));
+  // Drills, lessons and timed trials keep their legacy impact and combo
+  // lifecycle. In particular, the dummy's heal-on-combo-end uses that timing.
+  const comboFrame = g.drill ? null : { attack: snaps, interrupted: 0, pendingAntiLoop: 0 };
   for (let i = 0; i < g.p.length; i++)
-    if (snaps[i].hp > 0) strike(g, i, snaps[i]);
+    if (snaps[i].hp > 0) strike(g, i, snaps[i], comboFrame);
   g.shots = g.shots.filter((s) => {
     s.x += s.v;
     let hit = -1,
@@ -788,11 +814,18 @@ function simulate(g, keys) {
         0.157,
         0,
         id === 5 ? 98 : 0,
+        comboFrame,
       );
       return false;
     }
     return Math.abs(s.x) < 7;
   });
+  // An incoming damaging hit ends the uninterrupted combo for next tick,
+  // regardless of which of the simultaneous impacts was applied first.
+  if (comboFrame) for (let i = 0; i < g.p.length; i++) {
+    if (comboFrame.interrupted & (1 << i)) g.p[i].combo = 0;
+    if (comboFrame.pendingAntiLoop & (1 << i)) g.p[i].inv = Math.max(g.p[i].inv, 22);
+  }
   if (g.drill) {
     const a = g.p[0],
       b = g.p[1];
