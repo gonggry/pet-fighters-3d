@@ -376,7 +376,7 @@ function finish(receipt = null) {
     vs = g.score[myTeam] + " ∶ " + g.score[1 - myTeam],
     teamMode = g.p.length > 2;
   const doSettle =
-    pendingSettle === "rank" && account && peers && peers.length === g.p.length;
+    g.winner >= 0 && pendingSettle === "rank" && account && peers && peers.length === g.p.length;
   const uids = g.p
     .map((p, i) => (p.team !== myTeam ? peers?.[i]?.uid : ""))
     .filter(Boolean);
@@ -407,7 +407,7 @@ function finish(receipt = null) {
   }
   sound(win ? "victory" : "defeat");
   const replay = mode === "ai" ? "再来一场" : mode === "friend" ? "重新组局" : "再匹配一局";
-  dialog(win ? "胜利！" : "惜败",
+  dialog(g.winner < 0 ? "平局 · 加时结束" : g.forfeit ? "对方离场 · 胜利" : win ? "胜利！" : "惜败",
     resultCard(book.stats[me], vs, w.portraits[g.p[me].id], pets[g.p[me].id][0] + "　·　" + stages[g.map], replay, win),
     home);
   $("back").onclick = home;
@@ -425,18 +425,18 @@ function finish(receipt = null) {
 function guide() {
   dialog(
     "操作说明",
-    '<p>每回合 60 秒，先赢两局获胜。时间耗尽时血量高者获胜，平血加时至分出胜负。</p><div class="story"><b>A / D</b> 左右移动　<b>W</b> 跳跃　<b>K</b> 冲刺<br><b>J</b> 按住三连击　<b>L</b> 按住防御　<b>Esc</b> 菜单<br><b>U</b> 远程技　<b>I</b> 专属技　<b>O</b> 满能量必杀</div><p>横竖屏都能多指操作，按住方向可左右滑动换向，也能上滑起跳，右手同时按普攻就能打出移动跳攻。跳跃和普攻同按也可跳攻，冲刺中可接普攻，普通攻击后可接技能。绿色护盾条耗尽会破防，松开防御会逐渐恢复。打中对方或受到攻击可积累紫色能量。跳跃能躲开飞行道具。</p><p>人机的练习档可无限时试招，必杀会自动充能。暂停菜单可重置站位或切换陪练防御。</p><p>好友房间由房主选地图，随机匹配沿用先入队玩家的地图。联机时打开菜单不会暂停。</p>',
+    '<p>每回合 60 秒，先赢两局获胜。时间耗尽时血量高者获胜，平血加时 15 秒，先造成血量优势的一方得分。仍平血时按已有局分结束，同分则平局。</p><div class="story"><b>A / D</b> 左右移动　<b>W</b> 跳跃　<b>K</b> 冲刺<br><b>J</b> 按住三连击　<b>L</b> 按住防御　<b>Esc</b> 菜单<br><b>U</b> 远程技　<b>I</b> 专属技　<b>O</b> 满能量必杀</div><p>横竖屏都能多指操作，按住方向可左右滑动换向，也能上滑起跳，右手同时按普攻就能打出移动跳攻。跳跃和普攻同按也可跳攻，冲刺中可接普攻，普通攻击后可接技能。绿色护盾条耗尽会破防，松开防御会逐渐恢复。打中对方或受到攻击可积累紫色能量。跳跃能躲开飞行道具。命中前一瞬点防御可精准格挡。被击飞后下落时点冲刺可以受身。持续连击伤害递减。</p><p>人机的练习档可无限时试招，必杀会自动充能。暂停菜单可重置站位或切换陪练防御。</p><p>好友房间由房主选地图，随机匹配沿用先入队玩家的地图。联机时打开菜单不会暂停。</p>',
   );
 }
 const specials = [
-  "向前冲出一记重拳",
-  "短暂反弹来袭的攻击",
-  "近距离重击并击飞",
+  "突进重拳，起手能扛住轻击",
+  "反弹攻击，精准格挡时间更长",
+  "重击击飞，攻击额外削盾",
   "快速突进，连续攻击三次",
-  "贴身四连击",
+  "贴身四连击，连击额外回能",
   "命中后减缓对手移动",
-  "滑步近身，接两段连击",
-  "冲上前使出两记重掌",
+  "滑步双击，冲刺恢复更快",
+  "穿云双掌，破防时额外伤害",
 ];
 function skills(i) {
   const p = pets[i];
@@ -1343,7 +1343,12 @@ function online(type, code, requeue = false) {
         g = d.g;
         me = d.i;
         format = g.p.length > 2 ? 2 : 1;
+        const takeover = active && d.peers?.some((p, i) => p.bot && !peers?.[i]?.bot);
         if (d.peers) peers = d.peers;
+        if (takeover) {
+          meters = setupMeters();
+          toast("玩家已离开，电脑接手本局");
+        }
         if (!active) openGame();
         book.update(g);
         const offline = d.offline?.map(({ seat, seconds }) => {
@@ -1471,7 +1476,7 @@ function hud() {
   $("timer").firstChild.textContent = g.drill
     ? "∞"
     : g.ot
-      ? "OT"
+      ? "加时 " + Math.ceil((g.extra ?? 900) / 60)
       : Math.ceil(g.clock / 60);
   $("timer").lastChild.textContent = g.drill
     ? "练习"
@@ -1488,9 +1493,12 @@ function hud() {
           ? "回合胜利"
           : "回合落败"
         : "";
+  const self = g.p[me];
   $("tip").textContent =
     g.phase !== "fight"
       ? ""
+      : g.tick - self.perfectAt < 36 ? "精准格挡！"
+      : g.tick - self.recovered < 36 ? "空中受身！"
       : who
         ? pets[who.id][6]
         : g.drill

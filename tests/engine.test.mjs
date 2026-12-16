@@ -183,3 +183,27 @@ test("离线练习无限时与自动补能，能切换防御且不影响正常�
   assert(g.p[1].shield < 100);
   assert.equal(match([3, 7]).drill, undefined);
 });
+
+test("加时耗尽以局分裁决，双方不操作也会结束",()=>{
+ for (const ids of [[0,1],[0,1,2,3]]) {
+   const g=match(ids);
+   for(let i=0;i<4632;i++)step(g,ids.map(()=>0));
+   assert.equal(g.phase,"end");
+   assert.equal(g.winner,-1);
+   assert.equal(g.timeout,true);
+ }
+});
+test("精准格挡免削盾，下落点冲刺受身",()=>{
+ const g=start([3,0]), [a,b]=g.p;
+ Object.assign(a,{act:"hit",len:17,left:12,chain:1,x:-.82});
+ b.x=.82;
+ step(g,[0,K.guard]);
+ assert.equal(b.hp,100);
+ assert.equal(b.shield,100);
+ assert.equal(b.perfectAt,g.tick);
+ g.freeze=0;
+ Object.assign(b,{act:"hurt",left:12,len:26,y:.55,vy:-.08});
+ step(g,[0,K.dash]);
+ assert.equal(b.act,"dash");
+ assert(b.inv>0 && b.cd[0]>0);
+});

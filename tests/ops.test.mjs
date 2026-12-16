@@ -277,3 +277,28 @@ test("休闲 2v2 倒计时跟随队首，队首离开后按新队首重新计算
   const next = (await b.until(m=>m.queue?.count===1)).queue;
   assert.equal(next.remainingMs + next.waitedMs,5000);
 });
+
+test("新版快速对战有开赛时钟，单挑退出判负，组队退出由电脑接手", async t => {
+  const {port} = await boot(t);
+  for(const size of [1,2]) {
+    const seats = [];
+    for(let id=0; id<size*2;id++) {
+      const u=await socket(t,port);
+      seats.push(u);
+      u.send({mode:"random", id, map:0, size, cinematic:true});
+    }
+    const seen=await seats[0].until(m=>m.g);
+    assert.equal(seen.g.wait,240);
+    seats.at(-1).send({leave:true});
+    const next=await seats[0].until(m=>m.g?.forfeit || m.peers?.some(p=>p.bot));
+    if(size===1) {
+      assert.equal(next.g.winner,0);
+      assert.equal(next.g.phase,"end");
+    } else {
+      assert.equal(next.g.p.length,4);
+      assert.equal(next.peers.filter(p=>p.bot).length,1);
+      assert.notEqual(next.g.phase,"end");
+    }
+    for(const seat of seats) seat.ws.close();
+  }
+});

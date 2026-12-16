@@ -192,9 +192,21 @@ function impact(g, i, j, damage, push, lift = 0, ice = 0) {
     g.freeze = Math.max(g.freeze, 5);
     return;
   }
+  // A timed guard preserves shield and grants a short opportunity to retaliate.
+  if (guard && b.precise && !b.guardLock) {
+    b.guardLock = 45;
+    b.precise = 0;
+    b.parry = 12;
+    b.inv = 8;
+    energy(b, 13);
+    effect(g, "block", i, tx, 1.2, 0, j);
+    b.perfectAt = g.tick;
+    g.freeze = Math.max(g.freeze, 3);
+    return;
+  }
   let broken = false;
   if (guard) {
-    b.shield = Math.max(0, b.shield - damage * 3.4 - 4);
+    b.shield = Math.max(0, b.shield - damage * (a.id === 2 ? 3.85 : 3.4) - 4);
     if (b.shield > 0) {
       b.vx = dir * push * 0.39;
       b.parry = 6;
@@ -205,13 +217,24 @@ function impact(g, i, j, damage, push, lift = 0, ice = 0) {
     }
     broken = true;
   }
+  // Scale long strings, but keep multi-hit finishers at their authored damage.
+  if (a.act !== "super" && a.grace && a.combo >= 4)
+    damage = Math.max(1, Math.round(damage * Math.max(.6, 1 - (a.combo - 3) * .08)));
+  if (a.id === 7 && a.act === "two" && broken) damage += 4;
+  if (a.id === 4 && a.act === "two" && a.combo >= 2) energy(a, 2);
   b.hp = Math.max(0, b.hp - damage);
   b.trauma = broken ? 1 : Math.min(1, 0.35 + damage * 0.035);
   b.vx = dir * push;
   b.vy = Math.max(b.vy, lift);
   b.slow = Math.max(b.slow, ice);
-  if (b.act !== "super" || broken)
+  const braced = b.id === 0 && b.act === "two" && b.len-b.left < 14 && damage <= 6;
+  if (!braced && (b.act !== "super" || broken))
     pose(b, "hurt", broken ? 43 : lift ? 26 : 14);
+  if (b.act === "hurt" && a.act !== "super" && a.grace && a.combo >= 7) {
+    b.inv = 22;
+    b.left = Math.min(b.left, 10);
+    b.vx = dir * .25;
+  }
   b.chain = 0;
   b.inputs.length = 0;
   b.combo = 0;
@@ -238,6 +261,17 @@ function move(g, i, mask) {
   const run = (p.run = Number(!!(mask & K.right)) - Number(!!(mask & K.left)));
   for (let k = 0; k < 3; k++) p.cd[k] = Math.max(0, p.cd[k] - 1);
   for (const k of ["grace", "inv", "slow", "landed", "parry"]) if (p[k]) p[k]--;
+  if (p.precise) p.precise--;
+  if (p.guardLock) p.guardLock--;
+  if (edge & K.guard && !p.left && !p.y && !p.guardLock)
+    p.precise = p.id === 1 ? 6 : 4;
+  if (p.act === "hurt" && p.y > 0 && p.vy < 0 && p.left <= 14 &&
+      edge & K.dash && !p.cd[0]) {
+    p.left = 0;
+    p.vy = -.045;
+    p.inv = 8;
+    p.recovered = g.tick;
+  }
   if (!p.grace) p.combo = 0;
   // Keep one fully charged command alive through recovery while its key is
   // actually held. Taps still expire normally, and consuming it never auto-repeats.
@@ -295,8 +329,8 @@ function move(g, i, mask) {
     } else if (has(K.dash) && !p.cd[0]) {
       begin("dash", 12, K.dash);
       p.vx = (run || d) * 0.21;
-      p.cd[0] = cds[0];
-      p.inv = 6;
+      p.cd[0] = p.id === 6 ? 31 : cds[0];
+      p.inv = p.recovered === g.tick || (run === -d && p.id === 6) ? 8 : 6;
       effect(g, "dust", i, p.x, 0.1);
     } else if (!air && mask & K.guard && p.shield > 1 && !p.left)
       p.act = "guard";
@@ -474,6 +508,7 @@ export function step(g, keys) {
           g.p.map((p) => p.id),
           g.map,
         );
+        delete g.extra;
         Object.assign(g, next, {
           round: g.round + 1,
           score: g.score,
@@ -576,6 +611,13 @@ export function step(g, keys) {
     const left = [0, 0];
     for (const p of g.p) left[p.team] += p.hp;
     if (left[0] === left[1]) {
+      if (!g.ot) g.extra = 900;
+      else if (--g.extra <= 0) {
+        g.phase = "end";
+        g.winner = g.score[0] === g.score[1] ? -1 : g.score[0] > g.score[1] ? 0 : 1;
+        g.timeout = true;
+        return;
+      }
       g.ot = true;
       g.clock = 0;
       if (!left[0]) {
@@ -612,7 +654,7 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
     towards = a.x > b.x ? K.left : K.right;
   let away = towards === K.left ? K.right : K.left;
   if (g.tick < mem.next) return mem.keys;
-  mem.next = g.tick + [25, 14, 8][level] + Math.floor(rng() * 7);
+  mem.next = g.tick + [25, 13, 10][level] + Math.floor(rng() * 7);
   // Being interrupted clears queued commands. Release the stale key before
   // attempting the next press, otherwise both bots can wait forever at full meter.
   if (
@@ -636,7 +678,15 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
   );
   let danger = enemyShot || threats.length > 0;
   let r = rng();
-  if (level === 2 && g.phase === "fight") {
+  // Read visible recovery frames, never the opponent's pending input.
+  if (level === 1 && g.phase === "fight" && b.act === "hit" && d < 2.65) {
+    if (b.len - b.left >= (b.chain === 3 ? 10 : 7) && r < .20 && !a.left)
+      return (mem.keys = towards | K.hit);
+    if (!a.cd[0] && a.shield < 40 && (a.x - b.x) * a.x <= 0 && r < .5)
+      return (mem.keys = away | K.dash);
+    if (!a.cd[1] && d > 2.25 && r < .17) return (mem.keys = K.one);
+  }
+  if (level === 2 && g.phase === "fight" && (r > .19 || a.shield < 36)) {
     // Decide from visible poses on the existing reaction timer, never from raw input.
     const open = b.act === "hit" && b.len - b.left >= (b.chain === 3 ? 10 : 7);
     const retreat = (a.x > b.x ? 5.65 - a.x : a.x + 5.65) > 1.13;
@@ -662,8 +712,8 @@ export function bot(g, level, mem, rng = Math.random, index = 1) {
     if (!danger && d < 1.94 && r < 0.58) return (mem.keys = towards | K.hit);
   }
   mem.keys =
-    danger && r < [0.14, 0.48, 0.76][level]
-      ? a.id === 1 && !a.cd[2]
+    danger && r < [0.14, 0.56, 0.67][level]
+      ? a.id === 1 && !a.cd[2] && r < [0.08, 0.24, 0.54][level]
         ? 128
         : 32
       : a.sp >= 100 && d < 4.65

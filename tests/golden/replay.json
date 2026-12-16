@@ -11,28 +11,28 @@
       "map": 0,
       "seed": 20261216,
       "ticks": 1800,
-      "digest": "854b779b2f1e4a3fa1389a50496d2e19509bc6affd400b776335c85c169c3b07",
+      "digest": "9864f6b39390b2fe148b8317a770e24b5a7f845515de376d24db83f312d465a9",
       "summary": {
         "phase": "fight",
         "round": 2,
         "tick": 1800,
-        "clock": 3387,
+        "clock": 3355,
         "score": [
           1,
           0
         ],
         "winner": -1,
         "hp": [
-          91,
-          89
+          82,
+          74
         ],
         "sp": [
-          21.12,
-          20.48
+          46.24,
+          47.68
         ],
         "x": [
-          -3.3792,
-          0.6109
+          -3.1306,
+          -1.5206
         ],
         "shots": 0
       }
@@ -51,30 +51,30 @@
         2,
         2
       ],
-      "digest": "7bf0a1b4ff6e9ccc296a0aa33b00a3444a65ff59ccb167c93931d9e8fa8b433a",
+      "digest": "ba7cf59ded9b04a47187c1e245ba67b6a08dcfcfd39e02fcdd92f90be2d516dc",
       "summary": {
         "phase": "fight",
         "round": 2,
         "tick": 1800,
-        "clock": 3107,
+        "clock": 3049,
         "score": [
           1,
           0
         ],
         "winner": -1,
         "hp": [
-          28,
-          28
+          21,
+          20
         ],
         "sp": [
-          12.24,
-          21.76
+          27.4,
+          0
         ],
         "x": [
-          -4.1118,
-          0.9635
+          -2.2899,
+          -0.03
         ],
-        "shots": 0
+        "shots": 1
       }
     },
     "2v2 熊猫+橘猫 vs 雪兔+企鹅 · 脚本输入 1200 tick": {

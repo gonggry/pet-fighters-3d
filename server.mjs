@@ -186,12 +186,9 @@ export function arena(options = {}) {
             seats = Array(4).fill(null);
           humans.forEach((p, i) => (seats[slots[i]] = p));
           const used = new Set(humans.map((p) => p.id));
-          let nextId = 0;
           seats.forEach((p, seat) => {
             if (p) return;
-            while (used.has(nextId)) nextId++;
-            used.add(nextId);
-            seats[seat] = botSeat(nextId % pets.length, seat);
+            seats[seat] = botSeat(reservePet(used), seat);
           });
           startMatch(seats, humans[0].map);
           stats.queueFilled++;
@@ -264,6 +261,12 @@ export function arena(options = {}) {
     }
     broadcastLobby(r);
   }
+  function reservePet(used) {
+    const options = pets.map((_,id) => id).filter(id => !used.has(id));
+    const id = options[randomInt(options.length)];
+    used.add(id);
+    return id;
+  }
   function botSeat(id, seat) {
     return {
       bot: true,
@@ -312,10 +315,7 @@ export function arena(options = {}) {
     const used = new Set(r.seats.filter(Boolean).map((p) => p.id));
     r.seats = r.seats.map((p, seat) => {
       if (p) return p;
-      let id = 0;
-      while (used.has(id)) id++;
-      used.add(id);
-      return botSeat(id, seat);
+      return botSeat(reservePet(used), seat);
     });
     startMatch(r.seats, r.map);
   }
@@ -347,6 +347,28 @@ export function arena(options = {}) {
     if (queued >= 0) pool2.splice(queued, 1);
     if (u.m) {
       const m = u.m;
+      if (u.quick && u.cinematic && m.game.phase !== "end" && active.has(m)) {
+        const others = m.players.filter(p => p !== u && !p.bot);
+        if (others.length && m.players.length === 4 && !u.ranked) {
+          const replacement = botSeat(u.id, u.i);
+          replacement.send = () => {};
+          m.players[u.i] = replacement;
+          u.m = null;
+          return;
+        }
+        if (others.length) {
+          const g = m.game;
+          g.winner = 1 - g.p[u.i].team;
+          g.forfeit = true;
+          g.score[g.winner] = 2;
+          g.phase = "end";
+          // Deliver the final snapshot before releasing the match.
+          if (m.players.every(p => p.verified))
+            m.receipt = resultReceipt(rankKey, m.players.map(p=>p.uid), g.winner);
+          for (const p of others) p.send(snapshot(p));
+          stats.matchesEnded++;
+        }
+      }
       active.delete(m);
       const two = m.players.length === 2;
       for (const p of m.players) {
@@ -406,6 +428,8 @@ export function arena(options = {}) {
       ![0, 1, 2].includes(msg.map)
     )
       return u.send({ error: "角色或场地无效" });
+    u.quick = msg.mode === "random";
+    u.ranked = u.quick && msg.ranked === true;
     u.cinematic = msg.cinematic === true;
     u.requeue = msg.requeue === true;
     u.canResume = !!u.ws && msg.recover === true;
@@ -771,7 +795,7 @@ export function arena(options = {}) {
             return k;
           }),
         );
-        if (m.game.phase === "end" && m.players.every(p => p.verified))
+        if (m.game.phase === "end" && m.game.winner >= 0 && m.players.every(p => p.verified))
           m.receipt = resultReceipt(rankKey, m.players.map(p => p.uid), m.game.winner);
         // 广播降到 ~20Hz（每 3 步），显著减少多对局时的序列化与发送开销。
         if (m.game.tick % 3 === 0 || m.game.phase === "end")
