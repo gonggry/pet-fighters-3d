@@ -1,5 +1,5 @@
 import test from "node:test";
-import { once } from "node:events";
+import { once, on } from "node:events";
 import { WebSocket } from "ws";
 import { arena } from "../server.mjs";
 import assert from "node:assert/strict";
@@ -13,16 +13,22 @@ async function lab(t) {
     async socket() {
       const ws = new WebSocket("ws://" + base + "/arena");
       t.after(() => ws.terminate());
+      // Keep a single reader. The final snapshot and leave notification can arrive together.
+      const messages = on(ws, "message", {
+        signal: AbortSignal.timeout(40000),
+        close: ["close"],
+      });
+      t.after(() => messages.return());
       await once(ws, "open");
       return {
         send: (o) => ws.send(JSON.stringify(o)),
         close: () => ws.close(),
         async until(check = () => true) {
-          for (let i = 0; i < 180; i++) {
-            const [s] = await once(ws, "message", {
-              signal: AbortSignal.timeout(5000),
-            });
-            let m = JSON.parse(s);
+          for (let i = 0; i < 1150; i++) {
+            const next = await messages.next();
+            if (next.done)
+              throw Error("socket closed while waiting for match state");
+            const m = JSON.parse(next.value[0]);
             if (check(m)) return m;
           }
           throw Error("no event");
@@ -78,13 +84,12 @@ test("HTTP 备用传输与 WebSocket 同池匹配、退出通知", async (t) => 
   const s = await post({ token: a.token, k: 0 });
   assert.equal(s.i, 0);
   assert.equal(s.g.p[1].id, 2);
-  const end = b.until((m) => m.error);
-  await post({ token: a.token, leave: true });
-  assert((await end).error);
+  assert.deepEqual(await post({ token: a.token, leave: true }), { ok: true });
+  assert.match((await b.until((m) => m.error)).error, /离开/);
 });
 test("HTTP 两端加入同房、无效房号与越界角色", async (t) => {
   const { post } = await lab(t);
-  assert((await post({ id: 7, map: 1, mode: "random" })).error);
+  assert((await post({ id: 8, map: 1, mode: "random" })).error);
   assert((await post({ id: 1, map: 1, mode: "join", code: "000000" })).error);
   const a = await post({ id: 5, map: 0, mode: "create" }),
     b = await post({ id: 3, map: 2, mode: "join", code: a.room });
@@ -93,4 +98,47 @@ test("HTTP 两端加入同房、无效房号与越界角色", async (t) => {
     [5, 3],
   );
   assert.equal((await post({ token: a.token, k: 2 })).i, 0);
+});
+test("短线恢复接回原位，拒绝重复恢复；两端收到相同血量和两回合最终结果", async (t) => {
+  const { socket } = await lab(t);
+  const a = await socket(),
+    b = await socket();
+  a.send({ mode: "create", id: 7, map: 1, recover: true });
+  const { room } = await a.until();
+  const first = a.until();
+  b.send({ mode: "join", id: 6, map: 0, code: room, recover: true });
+  const [host, other] = await Promise.all([first, b.until()]);
+  assert.ok(host.resume && other.resume && host.resume !== other.resume);
+  a.close();
+  await new Promise((r) => setTimeout(r, 100));
+  const c = await socket();
+  c.send({ resume: host.resume, k: 2 | 16, seq: 4 });
+  const s = await c.until();
+  assert.equal(s.i, 0);
+  assert.equal(s.g.p[0].id, 7);
+  assert.equal(s.ack, 4);
+  assert.ok(s.g.tick > host.g.tick);
+  const d = await socket();
+  d.send({ resume: host.resume });
+  assert.ok((await d.until()).error);
+  d.close();
+  const ping = setInterval(() => {
+    b.send({ k: 0, seq: 0 });
+    c.send({ k: 2 | 16, seq: 4 });
+  }, 700);
+  t.after(() => clearInterval(ping));
+  c.send({ k: 1, seq: 3 });
+  const outcome = (m) => m.g?.phase === "round";
+  for (let round = 1; round <= 2; round++) {
+    const check = (m) => outcome(m) && m.g.round === round;
+    const [l, r] = await Promise.all([c.until(check), b.until(check)]);
+    assert.deepEqual(l.g, r.g);
+    assert.equal(l.ack, 4);
+    assert.equal(l.g.p[1].hp, 0);
+    assert.deepEqual(l.g.score, [round, 0]);
+  }
+  const end = (m) => m.g?.phase === "end";
+  const [l, r] = await Promise.all([c.until(end), b.until(end)]);
+  assert.deepEqual(l.g, r.g);
+  assert.equal(l.g.winner, 0);
 });

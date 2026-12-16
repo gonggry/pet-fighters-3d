@@ -1,21 +1,35 @@
 import { cloud } from "./peer.js";
+import { predictor } from "./predict.js";
 export function connect(options, recv) {
-  const config = window.PET_CONFIG;
-  if (config.cloudEnv) return cloud(config, options, recv);
-  let ws,
-    closed = false,
-    opened = false,
+  const config = window.PET_CONFIG,
+    prediction = predictor();
+  let closed = false,
+    ws,
     token = "",
+    resume = "",
     k = 0,
     tap = 0,
+    seq = 0,
     playing = false,
-    last = Date.now();
-  const accept = (d) => {
+    last = performance.now(),
+    method = "连接中",
+    retry = 0,
+    opening,
+    retryTimer,
+    transport,
+    pollTimer,
+    heartbeat;
+  function accept(d) {
     if (closed) return;
-    last = Date.now();
-    playing ||= !!d.g;
+    last = performance.now();
+    if (d.resume) resume = d.resume;
+    if (d.g) {
+      playing = true;
+      retry = 0;
+      if (!prediction.accept(d, last)) return;
+    }
     recv(d);
-  };
+  }
   const fail = () => accept({ error: "联机服务未连接，请检查网站后端配置" });
   async function post(body) {
     const r = await fetch("./api/arena", {
@@ -26,9 +40,13 @@ export function connect(options, recv) {
     });
     return r.json();
   }
+  const leave = () => {
+    if (token) post({ token, leave: true }).catch(() => {});
+  };
   async function poll() {
+    if (closed) return;
     try {
-      let req = token ? { token, k: k | tap } : options;
+      const req = token ? { token, k: k | tap, seq } : options;
       tap = 0;
       const r = await post(req);
       if (!r.token && !r.error) throw Error();
@@ -38,58 +56,108 @@ export function connect(options, recv) {
         return;
       }
       accept(r);
-      if (!closed) setTimeout(poll, playing ? 32 : 600);
+      if (!closed) pollTimer = setTimeout(poll, playing ? 24 : 480);
     } catch {
       fail();
     }
   }
-  const leave = () => {
-    if (token) post({ token, leave: true }).catch(() => {});
-  };
   function send(data) {
     if (ws?.readyState === 1) ws.send(JSON.stringify(data));
   }
-  const heartbeat = setInterval(() => {
-    if (ws?.readyState === 1) {
-      send({ k });
-      if (playing && Date.now() - last > 9000) fail();
+  function retryLink() {
+    if (closed) return;
+    if (++retry > 6) {
+      fail();
+      return;
     }
-  }, 1500);
-  function backup() {
-    if (closed || opened) return;
-    if (ws) {
-      ws.onclose = ws.onopen = null;
-      ws.close();
-      ws = null;
-    }
-    if (!config.ws) poll();
-    else fail();
+    method = "重连中";
+    retryTimer = setTimeout(() => socket(true), Math.min(1100, retry * 240));
   }
-  try {
-    if (!config.ws && location.protocol === "file:") throw Error();
-    const url = new URL("./arena", location.href);
-    url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    ws = new WebSocket(config.ws || url.href);
-    ws.onopen = () => {
-      opened = true;
-      send(options);
+  function socket(recovering = false) {
+    if (closed) return;
+    let opened = false;
+    const backup = () => {
+      clearTimeout(opening);
+      if (ws) {
+        ws.onclose = ws.onopen = ws.onmessage = null;
+        ws.close();
+        ws = null;
+      }
+      if (closed) return;
+      if (recovering || resume) {
+        retryLink();
+        return;
+      }
+      if (!opened && !config.ws && location.protocol !== "file:") {
+        method = "HTTP";
+        poll();
+      } else fail();
     };
-    ws.onmessage = (m) => accept(JSON.parse(m.data));
-    ws.onclose = () => (opened ? fail() : backup());
-    setTimeout(backup, 3600);
-  } catch {
-    setTimeout(fail, 0);
+    try {
+      if (!config.ws && location.protocol === "file:") throw Error();
+      const url = new URL("./arena", location.href);
+      url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(config.ws || url.href);
+      ws.onopen = () => {
+        clearTimeout(opening);
+        opened = true;
+        method = "WS";
+        last = performance.now();
+        send(recovering ? { resume, k, seq } : { ...options, recover: true });
+      };
+      ws.onmessage = (m) => {
+        try {
+          accept(JSON.parse(m.data));
+        } catch {
+          fail();
+        }
+      };
+      ws.onclose = backup;
+      opening = setTimeout(backup, recovering ? 1400 : 3300);
+    } catch {
+      opening = setTimeout(backup, 0);
+    }
+  }
+  if (config.cloudEnv) {
+    method = "P2P";
+    transport = cloud(config, options, accept);
+  } else {
+    socket();
+    heartbeat = setInterval(() => {
+      if (ws?.readyState === 1) {
+        send({ k, seq });
+        if (playing && performance.now() - last > 5200) ws.close();
+      }
+    }, 1000);
   }
   return {
     keys(mask) {
+      if (closed || k === mask) return;
+      seq = prediction.push(mask, performance.now());
       tap |= mask & ~k;
       k = mask;
-      send({ k });
+      transport?.keys(k, seq);
+      send({ k, seq });
+    },
+    view(g, now) {
+      return prediction.view(g, now);
+    },
+    get status() {
+      return (
+        (playing && performance.now() - last > 790 ? "等待同步" : method) +
+        (prediction.ms > 0 ? " · " + prediction.ms + " ms" : "")
+      );
     },
     stop() {
+      if (closed) return;
       closed = true;
+      clearTimeout(opening);
+      clearTimeout(retryTimer);
+      clearTimeout(pollTimer);
       clearInterval(heartbeat);
+      send({ leave: true });
       ws?.close();
+      transport?.stop();
       leave();
     },
   };

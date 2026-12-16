@@ -2,8 +2,8 @@
 export const pets = [
   ["噜噜", "水豚", "爆发", "#ff922d", "橘子飞弹", "烈日冲拳", "黄金橘子拳", 1],
   [
-    "噜妹",
-    "水豚",
+    "绒月",
+    "雪兔",
     "反击",
     "#ff76ab",
     "花瓣旋风",
@@ -33,8 +33,10 @@ export const pets = [
   ],
   ["年糕", "橘猫", "连击", "#ffca45", "铃铛弹", "猫爪连打", "暴走猫猫拳", 1.1],
   ["冰宝", "企鹅", "控制", "#63ccff", "雪球投掷", "寒冰新星", "极地冰封", 0.98],
+  ["小满", "水獭", "灵巧", "#23d6dc", "潮汐弹", "游龙双击", "碧海叠浪", 1.12],
+  ["凛风", "白虎", "强攻", "#aca0ff", "破风啸", "穿云掌", "天雷震岳", 0.95],
 ];
-export const stages = ["樱花庭院", "竹林山谷", "海滨落日"];
+export const stages = ["云上春庭", "月影竹林", "珊瑚海湾"];
 export const K = {
   left: 1,
   right: 2,
@@ -47,6 +49,21 @@ export const K = {
   super: 256,
 };
 export const cds = [38, 132, 246];
+export const specialHits = [
+  [14],
+  [31],
+  [19],
+  [10, 15, 20],
+  [9, 14, 19, 24],
+  [16],
+  [11, 20],
+  [14, 24],
+];
+export const ultCount = [1, 2, 1, 9, 6, 1, 4, 2];
+// Authored distances from the body origin in arena units. Keep gameplay independent of rendering.
+export const reach = [0.75, 0.66, 0.74, 0.69, 0.71, 0.72, 0.74, 0.79];
+export const extent = (p) => (p.chain === 3 ? 1.56 : 1.32);
+
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const fighter = (id, i) => ({
   id,
@@ -66,8 +83,11 @@ const fighter = (id, i) => ({
   chain: 0,
   combo: 0,
   grace: 0,
-  buffer: 0,
-  ttl: 0,
+  inputs: [],
+  run: 0,
+  stride: 0,
+  landed: 0,
+  parry: 0,
   slow: 0,
   inv: 0,
 });
@@ -89,6 +109,17 @@ export function match(ids, map = 0) {
     ot: false,
   };
 }
+// Created only by the offline client. Live matches never inherit a training flag.
+export function training(ids, map = 0) {
+  const g = match(ids, map);
+  g.drill = { block: false, damage: 0, chain: 0 };
+  g.p[0].sp = 100;
+  g.p[0].x = -1.35;
+  g.p[1].x = 1.35;
+  g.phase = "fight";
+  g.wait = 0;
+  return g;
+}
 function effect(g, kind, i, x, y, n = 0) {
   g.fx.push({ key: ++g.serial, kind, i, x, y, n, t: g.tick });
   if (g.fx.length > 14) g.fx.shift();
@@ -105,6 +136,11 @@ function impact(g, i, damage, push, lift = 0, ice = 0) {
     b = g.p[1 - i],
     dir = b.x >= a.x ? 1 : -1;
   if (b.inv > 0 || b.hp <= 0) return;
+  const from = a.x + dir * Math.min(Math.abs(b.x - a.x), extent(a));
+  const tx =
+    Math.abs(b.x - from) < 1.2
+      ? (from + b.x - dir * reach[b.id]) / 2
+      : b.x - dir * reach[b.id];
   let guard = b.act === "guard",
     counter = b.act === "two" && b.id === 1 && b.len - b.left < 31;
   if (counter) {
@@ -122,8 +158,9 @@ function impact(g, i, damage, push, lift = 0, ice = 0) {
     b.shield = Math.max(0, b.shield - damage * 3.4 - 4);
     if (b.shield > 0) {
       b.vx = dir * push * 0.39;
+      b.parry = 6;
       energy(b, 5);
-      effect(g, "block", 1 - i, b.x - dir * 0.72, 1.2);
+      effect(g, "block", 1 - i, tx, 1.2);
       g.freeze = 3;
       return;
     }
@@ -136,79 +173,135 @@ function impact(g, i, damage, push, lift = 0, ice = 0) {
   if (b.act !== "super" || broken)
     pose(b, "hurt", broken ? 43 : lift ? 26 : 14);
   b.chain = 0;
-  b.buffer = 0;
+  b.inputs.length = 0;
   b.combo = 0;
   a.combo = a.grace ? a.combo + 1 : 1;
   a.grace = 48;
+  if (g.drill && i === 0) {
+    g.drill.damage = (a.combo === 1 ? 0 : g.drill.damage) + damage;
+    g.drill.chain = a.combo;
+  }
   if (a.act !== "super") energy(a, damage + 4);
   energy(b, damage * 0.68);
-  effect(g, broken ? "break" : "hit", i, b.x - dir * 0.48, b.y + 1.22, damage);
+  effect(g, broken ? "break" : "hit", i, tx, b.y + 1.24, damage);
   g.freeze = damage >= 15 ? 7 : 3;
 }
+// A direction is continuous. Presses are retained individually until consumed or expired.
 function move(g, i, mask) {
   const p = g.p[i],
     b = g.p[1 - i],
     d = Math.sign(b.x - p.x) || p.dir;
-  const newKeys = mask & ~p.prev;
+  const edge = mask & ~p.prev;
   p.prev = mask;
-  let run = Number(!!(mask & 2)) - Number(!!(mask & 1));
+  const run = (p.run = Number(!!(mask & K.right)) - Number(!!(mask & K.left)));
   for (let k = 0; k < 3; k++) p.cd[k] = Math.max(0, p.cd[k] - 1);
-  for (let k of ["grace", "inv", "slow", "ttl"]) if (p[k]) p[k]--;
+  for (const k of ["grace", "inv", "slow", "landed", "parry"]) if (p[k]) p[k]--;
   if (!p.grace) p.combo = 0;
-  if (newKeys & 476) {
-    p.buffer = newKeys & 476;
-    p.ttl = 10;
-  }
-  if (!p.ttl) p.buffer = 0;
+  p.inputs = p.inputs.filter((q) => --q.life > 0);
+  for (const k of [K.jump, K.super, K.two, K.one, K.dash, K.hit])
+    if (edge & k) {
+      p.inputs = p.inputs.filter((q) => q.k !== k);
+      p.inputs.push({ k, life: k === K.jump ? 7 : 11 });
+    }
+  const has = (k) => p.inputs.some((q) => q.k === k);
+  const use = (k) => {
+    p.inputs = p.inputs.filter((q) => q.k !== k);
+  };
   if (p.left && !--p.left) p.act = "idle";
-  let speed = 0.082 * pets[p.id][7] * (p.slow ? 0.55 : 1);
-  if (!p.left) {
-    p.dir = d;
-    let key = p.buffer;
-    if (key & 256 && p.sp >= 100) {
-      pose(p, "super", 66);
+  const elapsed = p.len - p.left,
+    attacking = p.act === "hit";
+  const canCancel = attacking && elapsed >= (p.chain === 3 ? 14 : 8);
+  const evade = p.act === "dash" && elapsed >= 5;
+  const free = !p.left;
+  if (free || canCancel || evade) p.dir = d;
+  const chord = attacking && elapsed <= 3;
+  if (has(K.jump) && !p.y && (free || evade || canCancel || chord)) {
+    use(K.jump);
+    p.vy = 0.202;
+    p.landed = 0;
+    if (!chord) {
+      p.act = "jump";
+      p.left = 0;
+    }
+    p.vx *= 0.26;
+    effect(g, "dust", i, p.x, 0.1);
+  }
+  const air = !!(p.y || p.vy);
+  const chainOK = canCancel || evade || !p.left;
+  const begin = (act, frames, k) => {
+    pose(p, act, frames);
+    use(k);
+    p.vx *= 0.22;
+    if (act !== "hit") p.chain = 0;
+  };
+  if (chainOK) {
+    if (has(K.super) && p.sp >= 100) {
+      begin("super", 66, K.super);
       p.sp = 0;
       p.inv = 29;
       effect(g, "power", i, p.x, 1.2);
-    } else if (key & 128 && !p.cd[2]) {
-      pose(p, "two", 38);
+    } else if (has(K.two) && !p.cd[2]) {
+      begin("two", 38, K.two);
       p.cd[2] = cds[2];
-    } else if (key & 64 && !p.cd[1]) {
-      pose(p, "one", 30);
+    } else if (has(K.one) && !p.cd[1]) {
+      begin("one", 30, K.one);
       p.cd[1] = cds[1];
-    } else if (key & 8 && !p.cd[0]) {
-      pose(p, "dash", 12);
-      p.vx = (run || d) * 0.238;
+    } else if (has(K.dash) && !p.cd[0]) {
+      begin("dash", 12, K.dash);
+      p.vx = (run || d) * 0.21;
       p.cd[0] = cds[0];
-      p.inv = 8;
+      p.inv = 6;
       effect(g, "dust", i, p.x, 0.1);
-    } else if (mask & 32 && p.shield > 1 && !p.y) p.act = "guard";
-    else if ((key | mask) & 16) {
-      p.chain = g.tick - (p.last || -1000) < 39 ? (p.chain % 3) + 1 : 1;
+    } else if (!air && mask & K.guard && p.shield > 1 && !p.left)
+      p.act = "guard";
+    else if (
+      (has(K.hit) || mask & K.hit) &&
+      (!p.left ||
+        evade ||
+        (attacking && has(K.hit) && p.chain < 3 && elapsed >= 11))
+    ) {
+      const chain =
+        p.chain && g.tick - (p.last ?? -1000) < 42 ? (p.chain % 3) + 1 : 1;
+      begin("hit", chain === 3 ? 26 : 17, K.hit);
+      p.chain = chain;
       p.last = g.tick;
-      pose(p, "hit", p.chain === 3 ? 28 : 18);
-    } else {
-      if (key & 4 && !p.y) {
-        p.vy = 0.202;
-        effect(g, "dust", i, p.x, 0.1);
-      }
-      p.x += run * speed;
-      p.act = p.y || p.vy ? "jump" : run ? "run" : "idle";
-    }
-    p.buffer = 0;
+    } else if (!p.left) p.act = air ? "jump" : run ? "run" : "idle";
   }
+  const t = p.len - p.left;
   if (p.act !== "guard") p.shield = Math.min(100, p.shield + 0.225);
-  let t = p.len - p.left;
-  if (p.act === "two" && [0, 3, 4].includes(p.id) && t > 4 && t < 15)
-    p.x += p.dir * (p.id === 3 ? 0.245 : 0.168);
-  if (p.act === "hit" && t < 6) p.x += p.dir * 0.042;
+  const mobility =
+    {
+      guard: 0.28,
+      hurt: 0,
+      super: 0,
+      dash: 0,
+      hit: air ? 0.83 : 0.6,
+      one: 0.34,
+      two: 0.22,
+    }[p.act] ?? 1;
+  const walk = run * mobility * 0.082 * pets[p.id][7] * (p.slow ? 0.55 : 1);
+  p.x += walk;
+  p.stride += walk * p.dir * 4.5;
+  if (p.act === "two" && [0, 3, 4, 6, 7].includes(p.id) && t > 3 && t < 15)
+    p.x += p.dir * (p.id === 3 ? 0.221 : 0.14);
+  if (p.act === "hit" && t === 2)
+    effect(g, "swish", i, p.x, p.y + 1.04, p.chain);
+  if (p.act === "hit" && t < 6 && !run) p.x += p.dir * 0.045;
+  if (p.act === "super" && t >= 19 && t < 29)
+    p.x += p.dir * Math.min(0.36, Math.max(0, Math.abs(b.x - p.x) - 1.82));
   p.x = clamp(p.x + p.vx, -5.65, 5.65);
-  p.vx *= p.act === "dash" ? 0.99 : 0.77;
+  p.vx *= p.act === "dash" ? 0.978 : 0.72;
+  const wasAir = p.y > 0;
   p.y = Math.max(0, p.y + p.vy);
   p.vy = p.y ? p.vy - 0.012 : 0;
+  if (wasAir && !p.y) {
+    p.landed = 7;
+    if (p.act === "jump") p.act = run ? "run" : "idle";
+    effect(g, "dust", i, p.x, 0.04);
+  }
 }
-function strike(g, i) {
-  const a = g.p[i],
+function strike(g, i, source = g.p[i]) {
+  const a = source,
     b = g.p[1 - i],
     t = a.len - a.left,
     dist = (b.x - a.x) * a.dir;
@@ -216,7 +309,7 @@ function strike(g, i) {
   if (
     a.act === "hit" &&
     t === (a.chain === 3 ? 9 : 6) &&
-    near(a.chain === 3 ? 2.73 : 2.54)
+    near(extent(a) + reach[b.id] + 0.025)
   ) {
     impact(
       g,
@@ -231,20 +324,20 @@ function strike(g, i) {
       i,
       x: a.x + a.dir * 0.76,
       y: a.y + 1.16,
-      v: a.dir * [0.146, 0.128, 0.11, 0.187, 0.164, 0.13][a.id],
+      v: a.dir * [0.146, 0.128, 0.11, 0.187, 0.164, 0.13, 0.18, 0.148][a.id],
     });
     effect(g, "cast", i, a.x, a.y + 1);
   }
   if (a.act === "two") {
-    const times = [[14], [31], [19], [10, 15, 20], [9, 14, 19, 24], [16]][a.id];
+    const times = specialHits[a.id];
     if (times.includes(t)) {
       const last = t === times.at(-1);
       effect(g, "wave", i, a.x, a.y + 0.92);
-      if (near([2.74, 2.86, 3.44, 2.64, 2.6, 3.24][a.id]))
+      if (near([2.42, 2.86, 3.44, 2.38, 2.3, 3.24, 2.65, 2.65][a.id]))
         impact(
           g,
           i,
-          [16, 10, 19, 6, 5, 13][a.id],
+          [16, 10, 19, 6, 5, 13, 9, 11][a.id],
           last ? 0.26 : 0.02,
           last ? 0.128 : 0,
           a.id === 5 ? 120 : 0,
@@ -253,20 +346,20 @@ function strike(g, i) {
   }
   if (a.act === "super") {
     if (t === 29) effect(g, "wave", i, a.x, 1.3);
-    const count = [1, 2, 1, 9, 6, 1][a.id],
+    const count = ultCount[a.id],
       gap = Math.floor(24 / count);
     if (
       t >= 29 &&
       t < 29 + gap * count &&
       (t - 29) % gap === 0 &&
-      Math.abs(b.x - a.x) < [6, 5, 5, 6, 5, 7][a.id] &&
+      Math.abs(b.x - a.x) < [5.4, 5, 5, 5, 5, 6, 5, 5][a.id] &&
       Math.abs(a.y - b.y) < 2
     ) {
       const last = t === 29 + gap * (count - 1);
       impact(
         g,
         i,
-        [34, 16, 38, 4, 6, 31][a.id],
+        [34, 16, 38, 4, 6, 31, 9, 18][a.id],
         last ? 0.47 : 0,
         last ? 0.195 : 0,
         a.id === 5 ? 160 : 0,
@@ -306,18 +399,24 @@ export function step(g, keys) {
     delete g.held;
   }
   const [a, b] = g.p;
-  if (!g.ot) g.clock--;
+  if (!g.ot && !g.drill) g.clock--;
+  if (g.drill) keys = [keys[0], g.drill.block ? K.guard : 0];
   move(g, 0, keys[0]);
   move(g, 1, keys[1]);
   let gap = b.x - a.x;
-  if (Math.abs(gap) < 2.13 && Math.abs(b.y - a.y) < 1.32) {
-    let mid = clamp((a.x + b.x) / 2, -4.585, 4.585),
+  const radius = (reach[a.id] + reach[b.id] + 0.17) / 2;
+  if (Math.abs(gap) < 2 * radius && Math.abs(b.y - a.y) < 1.32) {
+    let mid = clamp((a.x + b.x) / 2, -5.65 + radius, 5.65 - radius),
       sign = gap < 0 ? -1 : 1;
-    a.x = mid - 1.065 * sign;
-    b.x = mid + 1.065 * sign;
+    a.x = mid - radius * sign;
+    b.x = mid + radius * sign;
   }
-  strike(g, g.tick % 2);
-  strike(g, 1 - (g.tick % 2));
+  // Collect simultaneous hits before either player's hurt state can erase the other attack.
+  const simultaneous =
+    b.act === "hit" || b.act === "one" || b.act === "two" || b.act === "super";
+  const intent = simultaneous ? { ...b } : b;
+  strike(g, 0);
+  strike(g, 1, intent);
   g.shots = g.shots.filter((s) => {
     s.x += s.v;
     let p = g.p[1 - s.i],
@@ -327,11 +426,23 @@ export function step(g, keys) {
       Math.abs(p.y + 1 - s.y) < 1.13 &&
       p.inv <= 0
     ) {
-      impact(g, s.i, [11, 10, 13, 9, 10, 9][id], 0.157, 0, id === 5 ? 98 : 0);
+      impact(
+        g,
+        s.i,
+        [11, 10, 13, 9, 10, 9, 10, 12][id],
+        0.157,
+        0,
+        id === 5 ? 98 : 0,
+      );
       return false;
     }
     return Math.abs(s.x) < 7;
   });
+  if (g.drill) {
+    if (b.hp === 0 || !a.combo) b.hp = 100;
+    if (a.act !== "super") a.sp = 100;
+    return;
+  }
   if (a.hp <= 0 || b.hp <= 0 || !g.clock) {
     if (a.hp === b.hp) {
       g.ot = true;
@@ -371,7 +482,7 @@ export function bot(g, level, mem, rng = Math.random) {
         ? 256
         : r < [0.29, 0.13, 0.04][level]
           ? 0
-          : d > 2.35
+          : d > 1.92
             ? !a.cd[1] && rng() < 0.32
               ? 64
               : towards | (rng() < 0.12 ? 4 : rng() < 0.17 ? 8 : 0)

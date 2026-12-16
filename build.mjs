@@ -4,6 +4,7 @@ const read = (p) => readFile(p, "utf8");
 const { outputFiles } = await build({
   entryPoints: ["src/app.js"],
   write: false,
+  loader: { ".webp": "dataurl" },
   bundle: true,
   minify: true,
   legalComments: "inline",
@@ -11,7 +12,10 @@ const { outputFiles } = await build({
   format: "iife",
 });
 const style = await read("src/style.css");
-const license = await read("node_modules/three/LICENSE");
+const license = (await read("node_modules/three/LICENSE")).replace(
+  "Copyright ©",
+  "QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase\nThree.js, Copyright ©",
+);
 const config = await read("src/config.js");
 const html = (await read("src/page.html"))
   .replace("</head>", () => "<!--\n" + license + "\n--></head>")

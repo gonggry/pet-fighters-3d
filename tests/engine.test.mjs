@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { step, match, bot, K } from "../src/game.js";
+import { step, match, bot, K, pets, reach, training } from "../src/game.js";
 const tick = (g, n, a = 0, b = 0) => {
   for (let i = 0; i < n; i++) step(g, [a, b]);
 };
@@ -54,7 +54,9 @@ test("防御、破盾、受击硬直与护盾恢复", () => {
 test("三段普攻、贴身距离与跳跃落地", () => {
   const g = start();
   tick(g, 48, 2, 1);
-  assert(Math.abs(g.p[0].x - g.p[1].x) >= 2.12);
+  assert(
+    Math.abs(Math.abs(g.p[0].x - g.p[1].x) - reach[0] - reach[1] - 0.17) < 1e-6,
+  );
   tick(g, 59, 16);
   assert(g.p[0].chain === 3);
   assert(g.p[1].hp <= 79);
@@ -74,7 +76,7 @@ test("冲刺有冷却，能量不足无法启动必杀", () => {
   tick(g, 1, 8);
   assert.notEqual(g.p[0].act, "dash");
 });
-for (let id = 0; id < 6; id++)
+for (let id = 0; id < pets.length; id++)
   test("角色 " + id + " 远程、专属、必杀与冷却", () => {
     let g = start([id, 1]);
     tick(g, 52, 64);
@@ -91,9 +93,9 @@ for (let id = 0; id < 6; id++)
     assert(g.p[1].hp <= 69);
     assert.equal(g.p[0].sp, 0);
   });
-test("三档人机各跑六个角色，状态不越界，能够结算", () => {
+test("三档人机各跑八个角色，状态不越界，能够结算", () => {
   for (let level = 0; level < 3; level++)
-    for (let j = 0; j < 6; j++) {
+    for (let j = 0; j < pets.length; j++) {
       let g = start([0, j]),
         mem = {},
         s = 27;
@@ -109,4 +111,75 @@ test("三档人机各跑六个角色，状态不越界，能够结算", () => {
       assert.equal(g.phase, "end");
       assert.equal(g.winner, 1);
     }
+});
+test("方向可叠加跳攻、后撤普攻和防御，按键顺序有三帧容差", () => {
+  for (const gap of [0, 1, 2, 3]) {
+    const g = start(),
+      p = g.p[0],
+      x = p.x;
+    tick(g, gap, K.hit | K.right);
+    tick(g, 1, K.hit | K.jump | K.right);
+    assert(p.x > x && p.y > 0);
+    assert.equal(p.act, "hit");
+    assert.equal(p.chain, 1);
+  }
+  for (const action of ["guard", "hit"]) {
+    const g = start(),
+      p = g.p[0],
+      x = p.x;
+    tick(g, 1, K.left | K[action]);
+    assert(p.x < x);
+    assert.equal(p.act, action);
+  }
+  const g = start();
+  tick(g, 1, K.dash | K.hit | K.right);
+  assert.equal(g.p[0].act, "dash");
+  tick(g, 5, K.right);
+  assert.equal(g.p[0].act, "hit");
+});
+test("换边后同帧命中仍能互相打断，双方同时归零则加时", () => {
+  for (const x of [0.9, -0.9])
+    for (const hp of [100, 5]) {
+      const g = start([0, 0]);
+      g.p[0].x = x;
+      g.p[1].x = -x;
+      for (const p of g.p) p.hp = hp;
+      tick(g, 7, K.hit, K.hit);
+      assert.deepEqual(
+        g.p.map((p) => p.hp),
+        hp === 100 ? [95, 95] : [1, 1],
+      );
+      assert.equal(g.ot, hp === 5);
+      assert.equal(g.winner, -1);
+    }
+});
+test("普攻不能隔空命中，贴近后可以打中，定格期间短按技能不会丢失", () => {
+  for (const n of [26, 34]) {
+    const g = start();
+    tick(g, n, K.right);
+    tick(g, 7, K.hit);
+    assert.equal(g.p[1].hp, n === 26 ? 100 : 95);
+    if (n === 34) {
+      tick(g, 1, K.one);
+      tick(g, 5);
+      assert.equal(g.p[0].act, "one");
+    }
+  }
+});
+test("离线练习无限时与自动补能，能切换防御且不影响正常比赛", () => {
+  const g = training([3, 7]);
+  tick(g, 128, K.super);
+  assert.equal(g.drill.chain, 9);
+  assert.equal(g.drill.damage, 36);
+  assert.equal(g.p[0].sp, 100);
+  assert.equal(g.p[1].hp, 100);
+  tick(g, 3680);
+  assert.equal(g.phase, "fight");
+  assert.equal(g.clock, 3600);
+  g.drill.block = true;
+  tick(g, 60, K.one);
+  assert.equal(g.p[1].hp, 100);
+  assert.equal(g.p[1].act, "guard");
+  assert(g.p[1].shield < 100);
+  assert.equal(match([3, 7]).drill, undefined);
 });

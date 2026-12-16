@@ -1,4 +1,4 @@
-import { match, step } from "./game.js";
+import { match, step, pets } from "./game.js";
 // CloudBase coordinates pairing only. Player one runs the simulation over an ordered data channel.
 export function cloud(config, options, recv) {
   const ticket = crypto.randomUUID(),
@@ -17,6 +17,8 @@ export function cloud(config, options, recv) {
     tap = 0,
     remote = 0,
     remoteTap = 0,
+    remoteSeq = 0,
+    localSeq = 0,
     game,
     last = 0,
     timer;
@@ -78,8 +80,9 @@ export function cloud(config, options, recv) {
           step(game, [keys | tap, remote | remoteTap]);
           acc -= 1000 / 60;
           tap = remoteTap = 0;
-          if (game.tick % 2 === 0 || game.phase === "end") send({ g: game });
-          recv({ g: game, i: 0 });
+          if (game.tick % 2 === 0 || game.phase === "end")
+            send({ g: game, ack: remoteSeq });
+          recv({ g: game, i: 0, ack: localSeq });
         }
       }, 10);
     };
@@ -92,6 +95,7 @@ export function cloud(config, options, recv) {
           if (!game && Number.isInteger(m.id) && petsValid(m.id))
             game = match([options.id, m.id], options.map);
           if (Number.isInteger(m.k)) {
+            if (Number.isInteger(m.seq)) remoteSeq = m.seq;
             remoteTap |= m.k & 511 & ~remote;
             remote = m.k & 511;
           }
@@ -100,14 +104,14 @@ export function cloud(config, options, recv) {
           m.g.p.every((p) => petsValid(p.id)) &&
           [0, 1, 2].includes(m.g.map)
         )
-          recv({ g: m.g, i: 1 });
+          recv({ g: m.g, i: 1, ack: m.ack });
       } catch {
         fail("对战数据异常");
       }
     };
   }
   function petsValid(i) {
-    return Number.isInteger(i) && i >= 0 && i < 6;
+    return Number.isInteger(i) && i >= 0 && i < pets.length;
   }
   async function offer() {
     const prepared = host ? await pc.createOffer() : await pc.createAnswer();
@@ -162,10 +166,11 @@ export function cloud(config, options, recv) {
     fail(/^房间/.test(e.message) ? e.message : "云服务连接失败，请检查配置"),
   );
   return {
-    keys(k) {
+    keys(k, seq) {
+      localSeq = seq;
       tap |= k & ~keys;
       keys = k;
-      if (!host) send({ k });
+      if (!host) send({ k, seq });
     },
     stop() {
       closed = true;

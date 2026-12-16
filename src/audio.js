@@ -1,61 +1,152 @@
 let ctx,
   master,
-  idx = 0,
-  enabled = true;
-function tone(a, b, d, v = 0.08, type = "sine") {
-  if (!ctx || !enabled) return;
-  const t = ctx.currentTime,
-    o = ctx.createOscillator(),
-    gain = ctx.createGain();
+  air,
+  timer,
+  idx = 0;
+export let enabled = true;
+try {
+  enabled = localStorage.getItem("paw.sound") !== "0";
+} catch {}
+function contour(o, d, v, delay = 0) {
+  const start = ctx.currentTime + delay,
+    g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, start);
+  g.gain.exponentialRampToValueAtTime(v, start + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, start + d);
+  o.connect(g);
+  g.connect(master);
+  return start;
+}
+function tone(a, b, d, v = 0.08, type = "sine", delay = 0) {
+  const o = ctx.createOscillator(),
+    t = contour(o, d, v, delay);
   o.type = type;
   o.frequency.setValueAtTime(a, t);
   o.frequency.exponentialRampToValueAtTime(b, t + d);
-  gain.gain.setValueAtTime(v, t);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(gain);
-  gain.connect(master);
-  o.start();
+  o.start(t);
   o.stop(t + d);
+}
+function noise(a, b, d, v, delay = 0) {
+  const o = ctx.createBufferSource(),
+    f = ctx.createBiquadFilter();
+  o.buffer = air;
+  f.type = "bandpass";
+  f.Q.value = 0.85;
+  o.connect(f);
+  const t = contour(f, d, v, delay);
+  f.frequency.setValueAtTime(a, t);
+  f.frequency.exponentialRampToValueAtTime(b, t + d);
+  o.start(t, Math.random() * 0.15);
+  o.stop(t + d);
+}
+const chords = [
+  [50, 57, 64, 69],
+  [46, 53, 60, 65],
+  [48, 55, 62, 67],
+  [45, 52, 60, 64],
+];
+const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+function music() {
+  if (document.hidden || !enabled || ctx.state !== "running") return;
+  const i = idx++ % 128,
+    bar = i >> 4,
+    beat = i % 16,
+    ch = chords[[0, 1, 2, 3, 0, 1, 2, 2][bar]];
+  if ([0, 3, 6, 10, 12].includes(beat)) {
+    const bass = hz(ch[0] - 12 + (beat === 6 ? 7 : 0));
+    tone(bass, bass, 0.46, 0.083, "triangle");
+    if (beat !== 3) tone(128, 35, 0.21, 0.116);
+  }
+  if (beat % 4 === 2) noise(6800, 2300, 0.085, 0.058);
+  if (beat % 8 === 4) {
+    noise(2800, 370, 0.152, 0.133);
+    tone(216, 119, 0.095, 0.048);
+  }
+  if (beat === 2 || beat === 11)
+    for (let note of ch.slice(1))
+      tone(hz(note), hz(note), 0.44, 0.022, "triangle");
+  const phrase = (bar % 2 ? [2, 5, 8, 10, 15] : [0, 3, 6, 9, 12]).indexOf(beat);
+  if (phrase !== -1) {
+    const pitch = hz(
+      ch[(bar % 2 ? [3, 2, 1, 2, 1] : [1, 2, 3, 2, 1])[phrase]] +
+        (bar >= 4 ? 12 : 0),
+    );
+    tone(pitch, pitch, 0.43, 0.031, "triangle");
+    tone(pitch * 2, pitch * 2, 0.13, 0.016);
+    tone(pitch, pitch, 0.41, 0.012, "sine", 0.25);
+  }
 }
 export function unlock() {
   if (ctx) {
-    if (ctx.state === "suspended") ctx.resume();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
     return;
   }
   if (!window.AudioContext) return;
   ctx = new AudioContext();
   master = ctx.createGain();
-  master.gain.value = 0.56;
-  master.connect(ctx.destination);
-  setInterval(() => {
-    if (document.hidden || !enabled) return;
-    const n = idx++ % 32,
-      m = [
-        0, 4, 7, 9, 12, 9, 7, 4, 2, 4, 7, 9, 7, 2, 0, 4, 5, 9, 12, 14, 16, 12,
-        9, 7, 2, 7, 11, 9, 7, 4, 2, 7,
-      ][n];
-    const hz = 261.63 * 2 ** (m / 12);
-    if (n % 8 !== 7) tone(hz, hz, 0.32, 0.049, "triangle");
-    if (n % 2 === 0) {
-      let base = [130.8, 110, 87.3, 98][n >> 3];
-      tone(base, base, 0.45, 0.075);
-      tone(151, 43, 0.17, 0.091);
+  master.gain.value = enabled ? 0.53 : 0;
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -13;
+  limiter.ratio.value = 5;
+  master.connect(limiter);
+  limiter.connect(ctx.destination);
+  air = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const data = air.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  timer = setInterval(music, 125);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      clearInterval(timer);
+      ctx.suspend().catch(() => {});
+    } else {
+      ctx.resume().catch(() => {});
+      clearInterval(timer);
+      timer = setInterval(music, 125);
     }
-  }, 208);
+  });
 }
 export function toggle() {
   enabled = !enabled;
-  if (master) master.gain.value = enabled ? 0.56 : 0;
+  if (master)
+    master.gain.setTargetAtTime(enabled ? 0.53 : 0, ctx.currentTime, 0.012);
+  try {
+    localStorage.setItem("paw.sound", enabled ? "1" : "0");
+  } catch {}
   return enabled;
 }
-export function sound(k) {
+export function sound(k, n = 0, id = 0) {
+  if (!ctx || !enabled || document.hidden) return;
+  const pitch = [0.96, 1.42, 0.74, 1.19, 1.27, 1.06, 1.34, 0.84][id] ?? 1;
   if (k === "hit" || k === "counter" || k === "break") {
-    tone(216, 26, 0.212, 0.49, "triangle");
-    tone(k === "break" ? 1800 : 447, 71, 0.108, 0.1, "sawtooth");
+    const strong = k !== "hit" || n >= 10;
+    noise(strong ? 3180 : 2400, 138, 0.21, strong ? 0.65 : 0.46);
+    tone(189 * pitch, 29, strong ? 0.34 : 0.22, 0.53, "triangle");
+    tone(86, 34, 0.26, 0.36, "sine", 0.014);
+    if (strong) {
+      noise(4300, 450, 0.314, 0.25, 0.033);
+      tone(450, 56, 0.15, 0.075, "sawtooth");
+    }
+    if (k === "break")
+      for (let i = 0; i < 4; i++)
+        tone(1440 + i * 506, 577, 0.26, 0.094, "sine", i * 0.042);
   } else if (k === "power" || k === "ko") {
-    tone(84, 722, 0.6, 0.24, "triangle");
-    tone(102, 24, 0.98, 0.31);
-  } else if (k === "click") tone(573, 922, 0.126, 0.111);
-  else if (k === "block") tone(1210, 421, 0.25, 0.125);
-  else tone(344, 93, 0.182, 0.071, "triangle");
+    tone(99, k === "ko" ? 25 : 733, 0.77, 0.3, "triangle");
+    noise(143, 2260, 0.68, 0.27);
+    for (let [i, v] of [57, 64, 69, 73].entries())
+      tone(hz(v), hz(v), 0.8, 0.093, "triangle", 0.083 * i);
+  } else if (k === "click") {
+    tone(523, 786, 0.104, 0.12);
+    tone(784, 1047, 0.089, 0.069, "sine", 0.031);
+  } else if (k === "block") {
+    tone(1110, 460, 0.2, 0.132);
+    tone(723, 576, 0.35, 0.078);
+    noise(3130, 433, 0.179, 0.36);
+  } else if (k === "swish") {
+    noise(1520 * pitch, 201, n === 3 ? 0.3 : 0.168, n === 3 ? 0.48 : 0.34);
+  } else {
+    const base = pitch * (k === "cast" ? 440 : 239);
+    tone(base * 0.65, base * 1.33, 0.207, 0.127, "triangle");
+    tone(base * 1.5, base * 0.56, 0.29, 0.093, "sine", 0.052);
+    noise(1960 * pitch, 167, 0.26, 0.26);
+  }
 }

@@ -5,3 +5,4 @@ node_modules/
 *.local.js
 coverage/
 cloud/node_modules/
+release/

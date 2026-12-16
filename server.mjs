@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { randomInt, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { WebSocketServer } from "ws";
-import { match, step } from "./src/game.js";
+import { match, step, pets } from "./src/game.js";
 import { pathToFileURL } from "node:url";
 const version = JSON.parse(
   readFileSync(new URL("version.json", import.meta.url)),
@@ -30,8 +30,16 @@ export function arena() {
   function handle(u, msg) {
     u.last = Date.now();
     if (!msg || typeof msg !== "object") return;
+    if (msg.leave) {
+      drop(u);
+      return;
+    }
     if (u.m) {
       if (Number.isInteger(msg.k) && msg.k >= 0 && msg.k < 512) {
+        if (Number.isSafeInteger(msg.seq) && msg.seq >= 0) {
+          if (msg.seq < u.ack) return;
+          u.ack = msg.seq;
+        }
         u.tap |= msg.k & ~u.keys;
         u.keys = msg.k;
       }
@@ -42,10 +50,11 @@ export function arena() {
     if (
       !Number.isInteger(msg.id) ||
       msg.id < 0 ||
-      msg.id > 5 ||
+      msg.id >= pets.length ||
       ![0, 1, 2].includes(msg.map)
     )
       return u.send({ error: "角色或场地无效" });
+    u.canResume = !!u.ws && msg.recover === true;
     u.id = msg.id;
     u.map = msg.map;
     let host;
@@ -75,8 +84,16 @@ export function arena() {
     m.players.forEach((p, i) => {
       p.m = m;
       p.i = i;
-      p.send({ g: m.game, i });
+      p.send(snapshot(p));
     });
+  }
+  function snapshot(p) {
+    return {
+      g: p.m.game,
+      i: p.i,
+      ack: p.ack,
+      ...(p.canResume ? { resume: p.token } : {}),
+    };
   }
   function user(send) {
     const u = {
@@ -87,6 +104,7 @@ export function arena() {
         ((msg) => {
           u.msg = msg;
         }),
+      ack: 0,
       keys: 0,
       tap: 0,
     };
@@ -139,20 +157,68 @@ export function arena() {
   const wss = new WebSocketServer({ server, path: "/arena", maxPayload: 2048 });
   wss.on("connection", (ws) => {
     if (users.size >= 500) return ws.close();
-    const u = user((v) => {
+    function send(v) {
       if (ws.readyState === 1 && ws.bufferedAmount < 65536)
         ws.send(JSON.stringify(v));
-    });
+    }
+    let u = user(send),
+      first = true,
+      windowStart = Date.now(),
+      hits = 0;
     u.ws = ws;
+    ws.on("error", () => ws.terminate());
     ws.on("message", (data) => {
       try {
-        handle(u, JSON.parse(data));
+        if (Date.now() - windowStart >= 1000) {
+          hits = 0;
+          windowStart = Date.now();
+        }
+        if (++hits > 230) {
+          ws.close(1008);
+          return;
+        }
+        const msg = JSON.parse(data);
+        if (first && msg?.resume) {
+          first = false;
+          const player = users.get(msg.resume);
+          if (
+            !player?.canResume ||
+            !player.m ||
+            !player.until ||
+            player.until < Date.now()
+          ) {
+            send({ error: "未能恢复对局，请重新组局" });
+            return;
+          }
+          drop(u);
+          u = player;
+          u.send = send;
+          u.ws = ws;
+          u.until = 0;
+          u.last = Date.now();
+          handle(u, msg);
+          send(snapshot(u));
+          return;
+        }
+        first = false;
+        if (!users.has(u.token)) return;
+        handle(u, msg);
       } catch {
-        ws.close();
+        ws.close(1003);
       }
     });
-    ws.on("close", () => drop(u));
-    ws.on("error", () => drop(u));
+    ws.on("close", () => {
+      if (u.ws !== ws) return;
+      if (
+        u.canResume &&
+        u.m &&
+        u.m.game.phase !== "end" &&
+        users.has(u.token)
+      ) {
+        u.until = Date.now() + 8000;
+        u.keys = u.tap = 0;
+      } else drop(u);
+    });
   });
   let prev = performance.now(),
     acc = 0;
@@ -172,18 +238,18 @@ export function arena() {
           }),
         );
         if (m.game.tick % 2 === 0 || m.game.phase === "end")
-          m.players.forEach((p) => p.send({ g: m.game, i: p.i }));
+          m.players.forEach((p) => p.send(snapshot(p)));
         if (m.game.phase === "end") active.delete(m);
       }
     }
   }, 8);
   const gc = setInterval(() => {
     for (let u of users.values())
-      if (Date.now() - u.last > 18000) {
+      if ((u.until && u.until <= Date.now()) || Date.now() - u.last > 18000) {
         drop(u);
         u.ws?.terminate();
       }
-  }, 4000);
+  }, 1000);
   server.on("close", () => {
     clearInterval(loop);
     clearInterval(gc);
