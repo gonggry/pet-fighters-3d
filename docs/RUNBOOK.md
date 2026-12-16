@@ -23,7 +23,7 @@
 - **分享链接网关**：线上 `https://pet-fighters-3d.app.workbuddy.host/?sharecode=PKO4EA4P6B` 的 `/`、`/api/health`、`/arena`、`/api/arena` 均要求 `sharecode` 查询参数，缺失返回 403；客户端 `src/net.js` 已把 `location.search` 保留到 WebSocket 与 HTTP 备用 URL，后续改动联机代码不要丢掉。`/.cloud/**` 数据面不要求 sharecode。部署冒烟请带上该参数访问 `/api/health`。
 - **覆盖发布参数**：沿用发布目录 `D:/workbuubby/2026-12-15-22-34-50/work/pet-fighters-3d/repo`、`appId=wbapp_Vdzboe1NQ5CRuvjsI62wWs`，`installCmd="npm ci && npm run build"`、`startCmd="npm run build && npm start"`，否则沙箱旧 `dist` 可能不更新或启动失败。
 
-## 运行观测、压缩与队列策略（ai05-deepseek）
+## 运行观测、压缩与队列策略（ai05）
 
 - **结构化日志**：入口进程默认输出 JSON 行（`ts/level/event/...`）。`LOG_LEVEL=debug|info|warn|error|silent` 控制级别，默认 `info`。事件：`listening`、`match_start`、`match_end`、`queue_bot_fill`、`reconnect_ok`、`reconnect_failed`、`rate_limited`、`ws_rejected`、`slow_loop`、`snapshot_skipped`、`heartbeat`（每 60 秒汇总活跃对局与关键计数）。日志不包含昵称、uid 或 token。
 - **运行指标**：配置 `ARENA_STATS_KEY=<随机串>` 后，`GET /api/stats` 需带 `x-stats-key: <串>` 或 `?key=<串>` 才返回 JSON；未配置该环境变量时端点恒为 404。返回连接/对局/队列/快照字节数/事件循环滞后等计数与 `html.rawBytes/gzipBytes/brBytes`。测试或脚本可直接读 `server.arenaStats()`。

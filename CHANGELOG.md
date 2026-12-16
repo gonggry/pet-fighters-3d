@@ -1,5 +1,11 @@
 # 变更记录
 
+## 20261216-ai05 · 运行观测、压缩缓存、画质降档、队列补位提示与压测回归基线
+
+- 动了　服务端新增 JSON 结构化日志（`LOG_LEVEL`）、运行指标与 `GET /api/stats`（`ARENA_STATS_KEY` 鉴权，未配置恒 404）、`server.arenaStats()`、慢事件循环与 60 秒心跳汇总；首页按 `Accept-Encoding` 返回 br/gzip 并带按编码 ETag、304 与 `must-revalidate`；休闲队列超过 `ARENA_QUEUE_FILL_MS`（默认 20 秒）仍凑不齐真人时由电脑补位（1v1 补 1 名对手，2v2 真人优先落 A1/B1 后补齐 4 人；排位不补），排队期间每秒推送 `queue` 心跳，客户端显示已等待秒数与补位倒计时；画质降档拆为纯函数 `src/quality.js`，修复 dpr=1 桌面无法降到物理分辨率以下的问题（最低 0.6，阴影随降档关闭）；`scripts/load-test.mjs` 支持 2v2 与延迟/抖动/丢包注入；新增 `tests/ops.test.mjs`、`tests/quality.test.mjs`、`tests/replay.test.mjs`、`tests/golden/replay.json` 与 GitHub Actions CI；补充 RUNBOOK 与交接文档。
+- 为什么　真实源码仓已有可读源码与 50 项测试，但缺少线上可观测性、首包压缩缓存、弱机降档、排队超时兜底与战斗内核回归基线；2v2 与弱网缺少压测手段；旧画质降档在物理 dpr=1 的桌面端永远不生效。
+- 验证　Node v22.23.4：`npm run build` 生成 `dist/index.html` 2,447,421 字节（含 `20261216-ai05`），首页 gzip 1,485,411 / br 1,470,546 字节；`npm test` 61 项通过（原 50 + ops 5、quality 4、replay 2）；`npm run test:browser` 全流程通过；压测 1v1 4 场 20 Hz p50 47 ms、2v2 4 场（16 连接）20 Hz p95 63 ms、弱网（120 ms + 40 ms 抖动 + 3% 丢包）p50 324.9 ms 均 PASS。贴图外置双构建未实施（`/assets/*` 网关放行规则待线上探测）。
+
 ## 20261216-ai04 · 游客短码身份、验证码账号、直拖按键编辑与 2v2 对战
 
 - 动了　移除微信扫码登录，新增游客昵称/头像/4 位短码身份与手机号、邮箱验证码绑定；战斗内核泛化为 4 人同场两队，覆盖人机 2v2、2–4 人好友房（电脑补位）、四人随机匹配与排位队列隔离；新增四人 HUD、四角色镜头与三个远端角色预测插值；按键设置改为实战画面直接拖动与角标缩放；补充微信顶栏提示与全局长按禁字；新增 `cloud/rank-2v2.sql` 的 `settle_team`，1v1 与 2v2 共用 ELO 与排行榜。

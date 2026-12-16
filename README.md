@@ -1,13 +1,13 @@
 # 萌宠格斗场 · PAW FIGHTERS
 
-浏览器横版格斗游戏。八名动物角色，三张场地，支持 1v1 与 2v2 同场对战、自由练习、三档人机、好友房间与随机匹配。版本 **20261216-ai04**。
+浏览器横版格斗游戏。八名动物角色，三张场地，支持 1v1 与 2v2 同场对战、自由练习、三档人机、好友房间与随机匹配。版本 **20261216-ai05**。
 
-[本版实战检查与差距](docs/PLAYTEST-ai04.md) · [本版交接](docs/HANDOFF-20261216-ai04.md) · [WorkBuddy 配置与验收](docs/RUNBOOK.md) · [AI 协作](CONTRIBUTING.md) · [变更记录](CHANGELOG.md)
+[本版实战检查与差距](docs/PLAYTEST-ai04.md) · [本版交接](docs/HANDOFF-20261216-ai05.md) · [WorkBuddy 配置与验收](docs/RUNBOOK.md) · [AI 协作](CONTRIBUTING.md) · [变更记录](CHANGELOG.md)
 
 ## 开始游戏
 
 - **单人**　下载并用支持 WebGL 2 的浏览器打开 `dist/index.html`。角色、场景、音乐及运行库已打包，可离线练习。
-- **Windows 游玩包**　运行 `npm run package` 生成 `release/萌宠格斗场-20261216-ai04`。在已安装 Node.js 22 或 24 的电脑上双击「启动局域网对战.cmd」，保留窗口。手机接入同一私人网络，扫描房主的邀请二维码，选好角色后点击加入。二维码由本机生成。详见 [玩法与联机说明](docs/PLAY.txt)。
+- **Windows 游玩包**　运行 `npm run package` 生成 `release/萌宠格斗场-20261216-ai05`。在已安装 Node.js 22 或 24 的电脑上双击「启动局域网对战.cmd」，保留窗口。手机接入同一私人网络，扫描房主的邀请二维码，选好角色后点击加入。二维码由本机生成。详见 [玩法与联机说明](docs/PLAY.txt)。
 - **从源码联机**　用 Node.js 22 或 24，在仓库根目录执行下列命令。电脑打开 http://localhost:5173 ，同一 Wi-Fi 下手机打开电脑局域网地址的 5173 端口。两端须访问同一服务实例。
 - **WorkBuddy**　导入整个仓库作为网站应用。优先使用 Node 单实例运行方式。只发布静态页面时按运维手册配置云端配对（静态 P2P 仅 1v1）。
 
