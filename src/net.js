@@ -32,7 +32,8 @@ export function connect(options, recv) {
   }
   const fail = () => accept({ error: "联机服务未连接，请检查网站后端配置" });
   async function post(body) {
-    const r = await fetch("./api/arena", {
+    // 保留分享链接的查询参数（sharecode）：平台网关对 /api/arena 与 /arena 同样校验。
+    const r = await fetch("./api/arena" + location.search, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -95,7 +96,7 @@ export function connect(options, recv) {
     };
     try {
       if (!config.ws && location.protocol === "file:") throw Error();
-      const url = new URL("./arena", location.href);
+      const url = new URL("./arena" + location.search, location.href);
       url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
       ws = new WebSocket(config.ws || url.href);
       ws.onopen = () => {
