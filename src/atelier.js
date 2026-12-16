@@ -1,9 +1,10 @@
 import * as T from "three";
-import {group,oval,cord,tuft,weld} from "./sculpt.js";
+import {group,oval,cord,tuft,weld,mat} from "./sculpt.js";
 
 // Front/back landmarks in the two 1024×1536 turnaround sheets. Each ring
 // defines height, projected half width, depth and centre offset in texels.
 import { expressions, groom } from "./expression.js";
+import { gaze, landmarks } from "./gaze.js";
 const charts=[
  [197,833,102, .00748, [[46,5,9],[49,36,41],[57,54,61],[78,68,70],[108,79,80],[132,85,80],[147,74,71],[159,47,51],[164,3,9]]],
  [185,840,497, .00784, [[452,5,7],[454,20,32],[466,37,42],[483,52,49],[505,58,51],[522,54,46],[534,36,35],[541,5,8]]],
@@ -14,36 +15,79 @@ const charts=[
  [198,834,817,.00743,[[757,6,10],[761,24,32],[767,36,43],[781,51,57],[816,64,65],[839,69,65],[857,59,58],[873,42,41],[884,6,9]]],
  [199,831,1185,.00755,[[1130,7,12],[1132,24,34],[1138,37,49],[1158,61,63],[1183,69,71],[1203,72,73],[1221,62,62],[1233,36,44],[1236,6,10]]],
 ];
-const fabrics=[];
+const fabrics=[], reliefs=[];
+// High-pass luminance of each sheet becomes a bump map so painted fur, folds
+// and embroidery read as relief up close instead of flat colour.
+function relief(texture){
+ const img=texture.image,w=img.width,h=img.height;
+ if(typeof document==="undefined" || !w || !h)return null;
+ const c=document.createElement("canvas");c.width=w;c.height=h;
+ const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(img,0,0);
+ const d=g.getImageData(0,0,w,h),px=d.data,n=w*h,lum=new Float32Array(n);
+ for(let i=0;i<n;i++)lum[i]=(px[i*4]*.3+px[i*4+1]*.59+px[i*4+2]*.11)/255;
+ const tmp=new Float32Array(n),R=2;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  let s=0,k=0;for(let j=-R;j<=R;j++){const xx=x+j;if(xx>=0&&xx<w){s+=lum[y*w+xx];k++;}}tmp[y*w+x]=s/k;
+ }
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  let s=0,k=0;for(let j=-R;j<=R;j++){const yy=y+j;if(yy>=0&&yy<h){s+=tmp[yy*w+x];k++;}}
+  const p=(y*w+x)*4;
+  const gold=Math.max(0,Math.min(1,(px[p]-px[p+2]-32)/62))*Math.min(1,px[p+1]/135);
+  const v=Math.max(0,Math.min(1,.5+(lum[y*w+x]-s/k)*2.45+gold*(.14+.06*Math.sin(2.4*x-1.1*y))))*255;
+  px[(y*w+x)*4]=v;px[(y*w+x)*4+1]=v;px[(y*w+x)*4+2]=v;px[(y*w+x)*4+3]=255;
+ }
+ g.putImageData(d,0,0);
+ const t=new T.CanvasTexture(c);
+ t.wrapS=t.wrapT=T.ClampToEdgeWrapping;
+ t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;
+ return t;
+}
 export async function loadCoats(paths){
  await Promise.all(paths.map(async(path,i)=>{
   const texture=await new T.TextureLoader().loadAsync(path);
   texture.colorSpace=T.SRGBColorSpace;
   texture.anisotropy=4;
   fabrics[i]=texture;
+  try{reliefs[i]=relief(texture);}catch(e){reliefs[i]=null;}
  }));
 }
 const materials=[];
 export function material(id){
  const map=fabrics[id>>2];
  if(materials[id>>2])return materials[id>>2];
- const m=new T.MeshStandardMaterial({map:map||null,emissiveMap:map||null,emissive:0xffffff,emissiveIntensity:.62,roughness:.82,color:0x888888,side:T.DoubleSide});
+ const m=new T.MeshStandardMaterial({map:map||null,emissiveMap:map||null,emissive:0xffffff,emissiveIntensity:.62,roughness:.82,color:0x888888,side:T.DoubleSide,bumpMap:reliefs[id>>2]||null,bumpScale:.032});
  m.onBeforeCompile=shader=>{
+   // Height slopes stay on the active island at the flanks; no ghost
+   // embroidery or ash-coloured seams from the opposite view.
+   const reliefShader=T.ShaderChunk.bumpmap_pars_fragment
+     .replace("float Hll =", "vec2 sideDx=dFdx(seam.xy), sideDy=dFdy(seam.xy); float Hll =")
+     .replace("texture2D( bumpMap, vBumpMapUv ).x", "mix(texture2D(bumpMap,vBumpMapUv).x,texture2D(bumpMap,seam.xy).x,seam.z)")
+     .replace("texture2D( bumpMap, vBumpMapUv + dSTdx ).x", "mix(texture2D(bumpMap,vBumpMapUv+dSTdx).x,texture2D(bumpMap,seam.xy+sideDx).x,seam.z)")
+     .replace("texture2D( bumpMap, vBumpMapUv + dSTdy ).x", "mix(texture2D(bumpMap,vBumpMapUv+dSTdy).x,texture2D(bumpMap,seam.xy+sideDy).x,seam.z)");
    shader.vertexShader="attribute vec3 profileUv; varying vec3 seam;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nseam=profileUv;");
    shader.fragmentShader="varying vec3 seam;\n"+shader.fragmentShader
+     .replace("#include <bumpmap_pars_fragment>",reliefShader)
      .replace("#include <map_fragment>","#ifdef USE_MAP\n diffuseColor*=mix(texture2D(map,vMapUv),texture2D(map,seam.xy),seam.z);\n#endif")
      .replace("#include <emissivemap_fragment>","#ifdef USE_EMISSIVEMAP\n totalEmissiveRadiance*=mix(texture2D(emissiveMap,vEmissiveMapUv).rgb,texture2D(emissiveMap,seam.xy).rgb,seam.z);\n#endif");
  };
  return materials[id>>2]=m;
 }
 // Continuous solid cross sections; each half uses its own UV island.
-function volume(parent,id,rows,cx,bx,cy,scale,nose=false) {
- const pos=[],uv=[],profileUv=[],idx=[],N=nose?48:24;
+function volume(parent,id,rows,cx,bx,cy,scale,nose=false,fold=0) {
+ const pos=[],uv=[],profileUv=[],idx=[],N=nose?72:40;
  const profile=[];
  for(let i=0;i<rows.length-1;i++){
   const r=rows[i],next=rows[i+1];
-  const steps=nose?6:3;
-  for(let j=0;j<steps;j++)profile.push(r.map((a,k)=>T.MathUtils.lerp(a,next[k],j/steps)));
+  const steps=nose?6:fold?7:3;
+  for(let j=0;j<steps;j++)profile.push(r.map((a,k)=>{
+    const t=j/steps;
+    if(!k)return T.MathUtils.lerp(a,next[k],t);
+    // Slope-limited cubic sections avoid a faceted jaw and clipped cheek.
+    const before=rows[Math.max(0,i-1)],after=rows[Math.min(i+2,rows.length-1)],b=next[k];
+    const slope=(x,y)=>x*y<=0?0:2*x*y/(x+y);
+    const m=slope(a-before[k],b-a),n=slope(b-a,after[k]-b);
+    return a+(b-a)*t*t*(3-2*t)+t*(1-t)*((1-t)*m-t*n);
+  }));
  }
  profile.push(rows.at(-1));
  for(const sign of [1,-1]){
@@ -56,24 +100,30 @@ function volume(parent,id,rows,cx,bx,cy,scale,nose=false) {
     const x=w*u+dx;
     let z=sign*d*v;
     if(nose && sign>0){
-      const snout=[29,9,14,24,13,20,16,17][id];
-      z+=snout*Math.exp(-((x/(id===0?36:22))**2+((y-cy-16)/18)**2))*v;
-      const eyeX=[54,27,31,29,34,29,30,28][id];
-      z+=4*Math.exp(-(((Math.abs(x)-eyeX)/13)**2+((y-cy+7)/10)**2))*v;
+      const snout=[16,10,12,21,14,18,15,15][id];
+      z+=snout*Math.exp(-((x/(id===0?42:22))**2+((y-cy-16)/18)**2))*v;
+      const [eyeX,eyeY]=landmarks[id];
+      z+=4*Math.exp(-(((Math.abs(x)-eyeX)/13)**2+((y-eyeY)/10)**2))*v;
     }
-    pos.push((pole?dx:x)*scale,(cy-y)*scale,(pole?0:z)*scale);
+    const height=(y-rows[0][0])/(rows.at(-1)[0]-rows[0][0]);
+    const waist=Math.exp(-(((height-.593)/.164)**2));
+    const underarm=Math.exp(-(((height-.29)/.178)**2));
+    const pleat=Math.sin(theta*6.1+y*.052+id*1.7)+.42*Math.sin(theta*10.7-y*.077);
+    const tension=Math.sin(height*51+u*u*3+id*.6)*waist+Math.sin(13*theta-21*height)*underarm;
+    const drape=fold?1+fold*(pleat*(1-.53*v)+tension*(.86-.34*v)):1;
+    pos.push((pole?dx:x*drape)*scale,(cy-y)*scale,(pole?0:z*drape)*scale);
     const back=[829,844,838,818,829,828,844,835][id];
     let px=sign>0?cx+x*.964:back-x*(id===3?.75:.89);
     // Sample the adjacent fabric under the joint, leaving the tail to the rig.
-    if(sign<0 && !nose && !dx && (id===4 && y>207 || id===7 && y>1358 || id===3 && y>1350 || id===6 && y>982)){
-      const offset=id===3?29:id===6?38:32;
-      px=back-Math.sign(x||1)*Math.min(w*.77,offset+Math.abs(x)*.28);
+    if(sign<0 && !nose && !dx && (id===4 && y>191 || id===7 && y>1358 || id===3 && y>1350 || id===6 && y>982)){
+      const offset=id===3?37:id===6?38:31;
+      px=back-Math.min(w*.82,offset+Math.abs(x)*.31);
     }
     const py=sign<0&&id===6&&nose?y+14:nose?Math.max(y,rows[0][0]+5):y;
     uv.push(px/1024,1-py/1536);
     const side=[506,516,509,515,501,520,534,528][id];
-    const seam=1-T.MathUtils.smoothstep(v,.10,id===0 ? .43 : .63);
-    if(nose) profileUv.push((side+z*.79)/1024,1-(y+(id===6?10:1))/1536,seam);
+    const seam=1-T.MathUtils.smoothstep(v,.10,id===0 ? .4 : .63);
+    if(nose) profileUv.push((side+z*(id===0?.73:.79))/1024,1-(y+(id===6?10:1))/1536,seam);
     else profileUv.push((cx+x*.84)/1024,1-y/1536,1-T.MathUtils.smoothstep(v,.06,.48));
     if(j<N && i<profile.length-1){
       const a=start+i*(N+1)+j,b=a+N+1;
@@ -100,6 +150,59 @@ const ears=[
  [[800,3,4,62],[805,10,9,65],[816,11,10,66],[824,6,6,62]],
  [[1121,2,3,53],[1133,12,9,51],[1146,15,12,48],[1163,6,7,46]]
 ];
+// A connected visual mass made of overlapping, swept locks. Each layer samples
+// the tiger's own rear/temple islands, rather than flat white capsule shapes.
+function mane(parent,scale){
+ const positions=[],uv=[],sideUV=[],faces=[];
+ const n=14,m=12;
+ function lock(points,r,d,temple=false){
+  const path=new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a)));
+  const start=positions.length/3;
+  for(let i=0;i<=m;i++){
+   const t=i/m,p=path.getPoint(t),a=path.getTangent(t);
+   const width=Math.pow(Math.sin(Math.PI*t),.68)*(1.32-.86*t);
+   const nx=-a.y/Math.hypot(a.x,a.y),ny=a.x/Math.hypot(a.x,a.y);
+   for(let j=0;j<n;j++){
+    const theta=j*2*Math.PI/n,lateral=Math.sin(theta),depth=Math.cos(theta);
+    const x=p.x+nx*r*lateral*width;
+    const y=p.y+ny*r*lateral*width;
+    const z=p.z+d*depth*width*(1+.047*Math.cos(12*theta));
+    positions.push(x,y,z);
+    const tx=(temple?199:835)+(temple?1:-1)*x*(temple?.935:.89)/scale;
+    const py=1185-.92*y/scale;
+    uv.push(tx/1024,1-py/1536);
+    const sideWeight=T.MathUtils.smoothstep(Math.abs(x),.36,.64);
+    sideUV.push((478+z*.47/scale)/1024,1-py/1536,sideWeight*(temple?.23:.52));
+    if(i){
+      const b=start+(i-1)*n+j,c=start+(i-1)*n+(j+1)%n;
+      faces.push(b,b+n,c,c,b+n,c+n);
+    }
+   }
+  }
+ }
+ lock([[0,.324,-.21],[0,.02,-.449],[.032,-.362,-.492],[-.037,-.726,-.484]],.243,.165);
+ for(const s of [-1,1]){
+   const strand=(path,r,d,temple)=>lock(path.map(([x,y,z])=>[s*x,y,z]),r,d,temple);
+   strand([[.11,.34,-.146],[.22,.07,-.39],[.26,-.25,-.462],[.177,-.592,-.491]],.181,.16);
+   strand([[.29,.292,-.15],[.387,.082,-.279],[.418,-.153,-.37],[.335,-.465,-.434]],.166,.158);
+   strand([[.035,.423,-.158],[.109,.182,-.455],[.11,-.032,-.553],[.035,-.228,-.612]],.155,.107);
+   strand([[.134,.346,-.209],[.211,.125,-.469],[.234,-.073,-.55],[.144,-.358,-.569]],.144,.121);
+   for(let j=0;j<3;j++){
+     const y=.313-j*.166;
+     const edge=[.578,.705,.739][j];
+     strand([[.253,y+.067,-.117],[.382,y-.064,-.204],[edge-.142,y-.127,-.264],[edge,y-.074,-.177]],.137,.209);
+     strand([[.274,y+.025,.107],[.395,y-.079,.119],[edge-.139,y-.17,.074],[edge-.015,y-.133,.022]],.122,.171,true);
+   }
+   strand([[.312,.331,-.087],[.475,.146,-.195],[.529,-.056,-.274],[.438,-.395,-.399]],.128,.146);
+   strand([[.244,.19,-.326],[.311,-.112,-.423],[.279,-.303,-.505],[.15,-.483,-.547]],.107,.123);
+ }
+ const g=new T.BufferGeometry();
+ for(const [key,data,n] of [["position",positions,3],["uv",uv,2],["profileUv",sideUV,3]])
+   g.setAttribute(key,new T.Float32BufferAttribute(data,n));
+ g.setIndex(faces);g.computeVertexNormals();
+ const o=new T.Mesh(g,material(7));o.name="mane";o.castShadow=o.receiveShadow=true;parent.add(o);
+}
+
 export function face(id,head){
  const [cx,bx,cy,s,rows]=charts[id];
  const skull=volume(head,id,rows,cx,bx,cy,s,true), tips=[];
@@ -107,27 +210,18 @@ export function face(id,head){
  const detail=group(head);
  const emote=expressions(skull,id,cx,s);
  groom(skull,id);
+ const look=gaze(skull,id,cx);
+ if(id===7)mane(head,s);
  for(const side of [-1,1]){
   if(ears[id]){
    const path=id===1 && side===1?[[414,4,4,40],[419,14,10,42],[435,29,13,50],[447,33,11,52],[457,34,6,52],[461,6,4,26]]:ears[id];
    const ear=volume(head,id,path.map(([y,w,d,x])=>[y,w,d,x*side]),cx,bx,cy,s);
    ear.position.z=-.038;tips.push(ear);
   }
-  if(id===7){
-    for(let j=0;j<3;j++){
-      const lock=tuft(detail,j===1?0xe3cde0:0xf5e6f4,side*(.078+j*.103),-.035-j*.093,-.409+j*.043,.146,.39,.141,side*(2.94-.13*j),.46*side);
-      lock.rotation.x=-.36;
-    }
-    for(let j=0;j<4;j++){
-      const x=side*(.31+j*.053);
-      tuft(detail,j%2?0xeadbea:0xffecfa,x,.04-.064*j,-.302,.14,.315,.181,-side*(2.45+.07*j),.44*side);
-    }
-    tuft(detail,0xffebca,side*.112,-.222,.55,.025,.066,.033,Math.PI);
-  }
-  if(id===7 || id===3){
-   for(let k=0;k<(id===7?5:2);k++){
-    tuft(detail,id===7?(k%2?0xdacfe3:0xffedf6):0xffe0bd,side*(id===7?.46: .36),.04-k*.088,-.085,.101,id===7?.261:.163,.129,-side*(1.79+k*.183),.6*side);
-   }
+  if(id===7)tuft(detail,0xffebca,side*.112,-.222,.55,.025,.066,.033,Math.PI);
+  if(id===3)for(let k=0;k<3;k++){
+    const tip=tuft(detail,k===2?0xffdfc4:0xdf6c3f,side*(.366+k*.017),.047-k*.096,-.098,.073,.174,.134,-side*(1.99+k*.126),.61*side);
+    tip.rotation.y=-side*.2;
   }
   if(id===4||id===6||id===0) for(let j=0;j<3;j++)cord(detail,id===0?0x73422e:0xfff4dc,
    [[side*.21,-.15+j*.04,.49],[side*.427,-.132+j*.044,.419],[side*.69,-.19+j*.077,.32]],.0045);
@@ -171,8 +265,9 @@ export function face(id,head){
    oval(detail,0xffeced,.216,.421,-.042,.091,.238,.082,-.42);
  }
  weld(detail);
- return (t,{attack,hurt,winner,guard,ko})=>{
+ return (t,{attack,hurt,winner,guard,ko},turn=0,lean=0)=>{
   emote(t,hurt,guard,attack,winner,ko);
+  look(t,{hurt,guard,attack,win:winner,ko},turn,lean);
   for(let i=0;i<tips.length;i++)tips[i].rotation.z=(i?1:-1)*(.025*Math.sin(t*3+id)+hurt*.09-attack*.025);
   skull.scale.y =1-.033*hurt+.014*winner;
  };
@@ -187,11 +282,75 @@ const outfits=[
  [946,[[866,34,31],[887,48,46],[921,56,49],[967,62,59],[1002,61,54],[1026,45,35],[1030,5,6]]],
  [1323,[[1219,44,42],[1242,75,59],[1288,67,54],[1337,59,45],[1387,75,61],[1424,53,43],[1427,5,5]]],
 ];
+// Bamboo leaves and curved gilded ribs drape continuously over the shoulder.
+function bamboo(o,s){
+ const x=.568*s;
+ const shape=v=>{v.y-=.49*v.x*v.x+.27*v.z*v.z;v.z*=1-.13*v.x*s};
+ const jade=(u,v,z)=>new T.Color(0x304323)
+   .lerp(new T.Color(0x96b641),Math.max(0,v*.85+.11))
+   .lerp(new T.Color(0xeff19b),.2*Math.max(0,v));
+ oval(o,0xa26826,x,.307,0,.244,.113,.263,-s*.378,24,shape);
+ oval(o,jade,x,.338,0,.242,.117,.261,-s*.378,24,shape);
+ const ring=[];
+ for(let k=0;k<=32;k++){
+   const a=k*Math.PI/16,u=.233*Math.cos(a),z=.254*Math.sin(a);
+   ring.push([x+s*u,.298-u*.418-.023*Math.cos(a)**2,z]);
+ }
+ cord(o,0xffce67,ring,.014,32,7);
+ for(const z of [-.159,.159]){
+  cord(o,0xd09532,[[s*.414,.391,z],[s*.534,.418,z],[s*.663,.355,z],[s*.748,.238,z]],.016);
+  cord(o,0xfece66,[[s*.416,.399,z],[s*.534,.426,z],[s*.663,.363,z],[s*.748,.246,z]],.007);
+ }
+ for(const f of [-1,1]){
+  for(const [dx,dy,a,l] of [[.013,.04,1.14,.117],[.078,-.004,1.92,.113],[-.02,-.048,3.3,.116]]){
+   const leaf=tuft(o,(u,v,z)=>new T.Color(0x365124).lerp(new T.Color(0xadd65a),.52+.33*v+.15*z),
+    x+s*(.093+dx),.376+dy,f*.171,.042,l,.028,-s*a,s*.25);
+   leaf.rotation.x=f*.21;
+  }
+  oval(o,0xe5b04b,s*.631,.355,f*.211,.042,.04,.034,0,10);
+ }
+}
+// Cut crystals with separate front, top and rear facets and a gold bevel.
+function crystal(o,s){
+ const p=[],c=[],idx=[],uv=[];
+ const add=(a,b,d,color)=>{
+    const i=p.length/3;
+    for(const [x,y,z] of [a,b,d]){
+      p.push(s*x,y,z);c.push(...new T.Color(color).toArray());uv.push(0,0);
+    }
+    if(s>0)idx.push(i,i+1,i+2);else idx.push(i+2,i+1,i);
+ };
+ const A=[.285,.383,0],B=[.541,.486,0],C=[.767,.256,0];
+ for(const f of [-1,1]){
+   const L=[.319,.319,.243*f],R=[.731,.207,.242*f],M=[.523,.106,.273*f];
+   const outer=[A,L,M,R,C];
+   const inner=[[.336,.397,0],[.38,.325,.23*f],[.529,.177,.268*f],[.669,.238,.233*f],[.714,.29,0]];
+   const P=[.53,.334,.295*f];
+   function tri(a,b,d,color){if(f===1)add(a,b,d,color);else add(d,b,a,color)}
+   for(let i=0;i<4;i++){
+      const a=outer[i],b=outer[i+1],u=inner[i],v=inner[i+1];
+      const lower=([x,y,z])=>[x,y-.046,z];
+      tri(a,b,v,i<2?0xf5c372:0xd7954d);tri(a,v,u,i%2?0xf8cc85:0xfde3a3);
+      tri(lower(a),lower(b),b,0x854a32);tri(lower(a),b,a,0xa4673a);
+      tri(u,v,P,[0x6f2b8a,0x54266d,0x9d3fb4,0x63207e][i]);
+   }
+   tri(inner[4],B,P,0x9b44bf);tri(B,inner[0],P,0xd994ee);
+   cord(o,0xffdfa2,outer,.009,12,5);
+   for(const dest of [inner[1],inner[2],inner[3],B])cord(o,0xdaa2e5,[P,dest],.005,3,5);
+ }
+ const g=new T.BufferGeometry();
+ for(const [key,data,k] of [["position",p,3],["color",c,3],["uv",uv,2]])
+   g.setAttribute(key,new T.Float32BufferAttribute(data,k));
+ g.setIndex(idx);g.computeVertexNormals();
+ const m=mat.clone();m.onBeforeCompile=mat.onBeforeCompile;m.side=T.DoubleSide;m.roughness=.34;m.metalness=.17;
+ const gem=new T.Mesh(g,m);gem.castShadow=gem.receiveShadow=true;o.add(gem);
+}
 export function jacket(id,o){
  const [cx,bx]=charts[id], [y,rows]=outfits[id];
  const scale=[.007,.00723,.00594,.00565,.007,.00696,.00655,.00597][id];
- const body=volume(o,id,rows,cx,bx,y,scale);
+ const body=volume(o,id,rows,cx,bx,y,scale,false,[.024,.02,.022,.026,.02,.024,.022,.024][id]);
  body.material=body.material.clone(); body.material.onBeforeCompile=material(id).onBeforeCompile;
+ body.material.bumpScale=.055;
  body.userData.mobile=true;body.name="jacket";
  if(id===3){
    oval(o,0x107e80,0,.422,0,.372,.123,.33,.12);
@@ -216,17 +375,11 @@ export function jacket(id,o){
    const color=[0xffd4a7,0x873965,0,0xe06228,0xb42f3d,0x4a8fcc,0x196471][id];
    const x=[.447,.28,0,.297,.348,.402,.31][id]*side;
    oval(o,color,x,.205,0,.159,.19,.167,side*.53);
-   if(id!==6 && id!==3)oval(o,id===0?0x492348:0xffe8d8,x+side*.069,.134,.014,.143,.056,.176,side*.53);
+   // The contrasting sleeve cuff is skinned with the elbow in pets.js.
  }
  if(id===2||id===7)for(const side of [-1,1]){
-   const x=(id===2 ? .51 : .475)*side;
-   if(id===2)for(let i=-1;i<=1;i++){
-     oval(o,0xe3af4a,x,.26,i*.124,.224,.133,.086,-side*.3);
-     oval(o,i?0x638230:0x91ad47,x,.28,i*.124,.222,.132,.086,-side*.3);
-     tuft(o,0x85a439,x+side*.116,.373,i*.124,.051,.17,.045,-side*1.29);
-   }else for(const [dy,col] of [[0,0xe9ab56],[.032,0x682480],[.094,0xad56ce]]){
-     oval(o,col,x,.246+dy,0,.267-dy,.107,.281,-side*.4,8);
-   }
+   if(id===2)bamboo(o,side);
+   else crystal(o,side);
  }
  weld(o);
 }

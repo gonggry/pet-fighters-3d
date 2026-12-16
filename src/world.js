@@ -704,7 +704,7 @@ export function world(canvas) {
     for (let i = 0; i < slots.length; i++) {
       let p = null;
       if (preview) {
-        if (!i) p = { id: ids[0], dir: 1, x: 0, y: 0, act: "idle" };
+        if (!i) p = { id: ids[0], dir: 1, x: 0, y: 0, act: "idle", showAngle: 0 };
       } else if (g) {
         if (i < g.p.length) p = g.p[i];
       } else if (i < 2) {

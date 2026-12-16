@@ -1157,6 +1157,7 @@ function select(kind, code = "") {
       .join("") +
     "</div>";
   const aiLevels = format === 1 && play==="classic" ? ["简单", "普通", "困难", "练习"] : ["简单", "普通", "困难"];
+  const seats = play === "brawl" ? ["对手一", "对手二", "对手三"] : ["队友", "对手", "对手二"];
   const aiExtra =
     format === 1
       ? buttons("难度", aiLevels, level, "level") +
@@ -1166,17 +1167,17 @@ function select(kind, code = "") {
         (level === 3 ? "开始练习" : "开始对战") +
         "</button></div>"
       : buttons("难度", aiLevels, level, "level") +
-        '<div class="row"><label>队友</label><button id="mate">‹　' +
+        '<div class="row"><label>' + seats[0] + '</label><button id="mate">‹　' +
         pets[ids[1]][0] +
-        '　›</button><label>对手</label><button id="foe">‹　' +
+        '　›</button><label>' + seats[1] + '</label><button id="foe">‹　' +
         pets[ids[2]][0] +
         '　›</button></div>' +
-        '<div class="row"><label>对手二</label><button id="foe2">‹　' +
+        '<div class="row"><label>' + seats[2] + '</label><button id="foe2">‹　' +
         pets[ids[3]][0] +
         '　›</button><button id="begin" class="primary">开始对战</button></div>';
   const extras =
     kind === "ai"
-      ? (play==="brawl"?aiExtra.replace("队友","对手一").replace("对手二","对手三"):aiExtra)
+      ? aiExtra
       : kind === "friend"
         ? '<p class="idTip">' +
           (play !== "classic"
@@ -2036,7 +2037,7 @@ function switchPair(){
 function showPet(id) {
   hero = id;
   if (foe === hero) foe = (hero + 1) % pets.length;
-  preview = { angle: 0.14 };
+  updateViewLabel();
   const p = pets[id];
   $("petName").textContent = p[0];
   $("className").textContent = p[1] + " · " + p[2];
@@ -2047,15 +2048,64 @@ function showPet(id) {
     b.setAttribute("aria-pressed", String(i === hero));
   }
 }
+const turntable = $("turntable");
+const views = Array.from($("rotateHint").querySelectorAll("button"));
+const quarter = Math.PI / 2;
+const reducedTurn = matchMedia("(prefers-reduced-motion: reduce)");
+function updateViewLabel() {
+  const label = views[preview.side]?.textContent || "自由视角";
+  turntable.setAttribute("aria-label", pets[hero][0] + " · " + label + "，拖动旋转");
+  views.forEach((b, i) => b.setAttribute("aria-pressed", String(i === preview.side)));
+}
+function turnTo(side) {
+  if (!preview) return;
+  preview.side = side;
+  updateViewLabel();
+  // Take the short arc, even after dragging around the model several times.
+  const target = side * quarter, delta = target - preview.angle;
+  const travel = Math.atan2(Math.sin(delta), Math.cos(delta));
+  if (reducedTurn.matches || Math.abs(travel) < 0.001) {
+    preview.angle = target;
+    preview.turn = null;
+  } else {
+    preview.turn = { start: performance.now(), from: preview.angle, travel };
+  }
+}
+function animateTurn(now) {
+  const { start, from, travel } = preview.turn;
+  const t = Math.max(0, now - start) / (150 + 45 * Math.abs(travel));
+  if (t >= 1 || reducedTurn.matches) {
+    preview.angle = preview.side * quarter;
+    preview.turn = null;
+  } else preview.angle = from + travel * t * t * (3 - 2 * t);
+}
+views.forEach((button, i) => button.onclick = () => turnTo(i));
+$("rotateHint").onkeydown = (e) => {
+  if (!preview || e.ctrlKey || e.altKey || e.metaKey) return;
+  const current = preview.side ?? Math.round(preview.angle / quarter);
+  let next;
+  if (e.key === "ArrowRight") next = current + 1;
+  else if (e.key === "ArrowLeft") next = current - 1;
+  else if (e.key === "Home") next = 0;
+  else if (e.key === "End") next = views.length - 1;
+  else return;
+  e.preventDefault();
+  next = ((next % views.length) + views.length) % views.length;
+  turnTo(next);
+  views[next].focus({ preventScroll: true });
+};
 function closeGallery() {
   preview = null;
   $("gallery").hidden = true;
   $("home").hidden = false;
+  $("galleryOpen").focus({ preventScroll: true });
 }
 $("galleryOpen").onclick = () => {
   $("home").hidden = true;
   $("gallery").hidden = false;
+  preview = { angle: 0, side: 0 };
   showPet(hero);
+  views[0].focus({ preventScroll: true });
 };
 for (const [i, p] of pets.entries()) {
   const b = document.createElement("button");
@@ -2076,15 +2126,20 @@ $("tryout").onclick = () => {
   pendingSettle = null;
   cpu();
 };
-const turntable = $("turntable");
 turntable.onpointerdown = (e) => {
-  if (!preview || !e.isPrimary) return;
+  if (!preview || !e.isPrimary || e.button !== 0) return;
   turntable.setPointerCapture(e.pointerId);
   preview.start = e.clientX;
   preview.anchor = preview.angle;
 };
 turntable.onpointermove = (e) => {
   if (!preview || !turntable.hasPointerCapture(e.pointerId)) return;
+  if (preview.side != null) {
+    if (Math.abs(e.clientX - preview.start) < 3) return;
+    preview.turn = null;
+    preview.side = null;
+    updateViewLabel();
+  }
   preview.angle =
     preview.anchor +
     ((e.clientX - preview.start) * Math.PI * 2) /
@@ -2139,6 +2194,7 @@ function loop(now) {
   const quality = net?.status ?? "";
   if (net?.reconnecting) showLinkHint("正在重连 · 对局仍在继续");
   if ($("quality").textContent !== quality) $("quality").textContent = quality;
+  if (preview?.turn) animateTurn(now);
   w.draw(
     state,
     [hero, foe],

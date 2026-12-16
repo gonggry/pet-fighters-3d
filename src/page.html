@@ -28,9 +28,15 @@
 <section id="gallery" hidden>
  <div id="turntable" role="img" aria-label="拖动旋转角色"></div>
  <button id="galleryClose" aria-label="返回大厅">‹　大厅</button>
- <div id="rotateHint">‹　拖动旋转　›</div>
+ <div id="rotateHint" role="group" aria-label="角色视角，按左右方向键切换">
+  <span aria-hidden="true">拖动旋转</span>
+  <button type="button">正面</button>
+  <button type="button">右侧</button>
+  <button type="button">背面</button>
+  <button type="button">左侧</button>
+ </div>
  <div id="catalog">
-  <div class="petName"><strong id="petName"></strong><span id="className"></span></div>
+  <div class="petName"><strong id="petName" aria-live="polite"></strong><span id="className"></span></div>
   <div id="techs"></div>
   <div id="faces"></div>
   <button id="tryout" class="primary">进入练习　›</button>

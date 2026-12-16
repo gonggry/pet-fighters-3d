@@ -243,8 +243,52 @@ export function footfall(phase) {
     pitch: sin(v * pi) * cos(v * pi) * 1.37,
   };
 }
+// An oval clearance volume follows the head instead of disabling collision
+// protection at the first active strike frame. Add extra room on the cheeks;
+// permit a close overhead guard without putting the glove through the face.
+const cheekRadius = [.56,.39,.459,.391,.478,.521,.435,.427];
+export function clearGloveFromFace(point, center, size, id, side) {
+  const rx = size + cheekRadius[id];
+  const ry = size + cheekRadius[id] * .86;
+  const rz = size + cheekRadius[id] * .92;
+  let x = point.x - center.x, y = point.y - center.y, z = point.z - center.z;
+  let d = Math.hypot(x / rx, y / ry, z / rz);
+  if (d >= 1) return point;
+  if (d < .0001) { x = 0; y = 0; z = rz * -side; d = 1; }
+  return point.set(center.x + x / d, center.y + y / d, center.z + z / d);
+}
+
 const rate = [3.7, 5.52, 3.15, 5.02, 5.37, 4.6, 4.91, 3.93];
 const stance = [0.392, 0.343, 0.456, 0.423, 0.395, 0.323, 0.393, 0.456];
+// Support points are sampled from the actual swept tail geometry. Tilt the
+// tail upwards at the joint rather than moving its root away from the body.
+// Check the world floor, including the character's fall/tilt and jump height.
+function tailFloor(tail,balance) {
+ const mesh=tail.getObjectByName("continuous-tail");
+ if(!mesh)return ()=>{};
+ const a=mesh.geometry.attributes.position, points=[];
+ for(let i=0;i<a.count;i++)if(i%4===0 || i>=a.count-2)points.push(V(a.getX(i),a.getY(i),a.getZ(i)));
+ const q=tail.quaternion.clone(),v=V(),up=V(),rest=tail.rotation.clone();
+ return (height)=>{
+  up.set(0,1,0).applyQuaternion(q.copy(balance.quaternion).invert());
+  const origin=height+balance.position.y+up.dot(tail.position);
+  function low(angle){
+   rest.copy(tail.rotation);rest.z=angle;
+   v.copy(up).applyQuaternion(q.setFromEuler(rest).invert());
+   let y=Infinity;
+   for(const p of points)y=Math.min(y,p.dot(v));
+   return origin+y;
+  }
+  const start=tail.rotation.z, ground=.033;
+  if(low(start)>=ground)return;
+  let safe=start-.12;
+  for(let i=0;i<10&&low(safe)<ground;i++)safe-=.12;
+  if(low(safe)<ground)return;
+  let fail=start;
+  for(let i=0;i<9;i++){const mid=(safe+fail)*.5;if(low(mid)<ground)fail=mid;else safe=mid;}
+  tail.rotation.z=safe;
+ };
+}
 export function rig({
   id,
   root,
@@ -288,8 +332,11 @@ export function rig({
     drop = spring(),
     moveHip = jointTransition(),
     moveHead = jointTransition();
+  const clearTailFloor=tailFloor(tail,balance);
   const wrists = limbs.map(jointTransition),
-    heels = limbs.map(jointTransition);
+    heels = limbs.map(jointTransition),
+    wristRoll = limbs.map(spring),
+    anklePitch = limbs.map(spring);
   const guardDistance = [
     0.363, 0.326, 0.351, 0.305, 0.304, 0.313, 0.347, 0.371,
   ][id];
@@ -599,13 +646,14 @@ export function rig({
             0.174 +
             0.157 * sin(time * 4) +
             0.162 * bodyTwist,
-      (id===6?.71:id===7?.81:id===4?.65:id===3?-.39:0) -0.144 * sin(clock - 0.85) + lag,
+      (id===6?(menu?.98:.71):id===7?.81:id===4?.65:id===3?-.39:0) - (id===6&&menu?.044:.144) * sin(clock - 0.85) + lag,
     );
     if(!menu){
       tail.rotation.y+=ko*(-Math.PI/2-tail.rotation.y);
       tail.rotation.z+=ko*(.92-tail.rotation.z);
       if(id===3)tail.rotation.z=Math.min(.1,Math.max(-.11,tail.rotation.z));
     }
+    clearTailFloor(root.position.y);
     ribbon.position.set(
       (torsoX - 0.112) * headingLocal,
       shoulderY + 0.013,
@@ -789,24 +837,15 @@ export function rig({
           (1 - weight(hit > 0 ? 96 : 47)) * (1 - ease(hit)),
         );
       wrists[i](B, changed, release, dtPose, reset, hit, mirror);
-      // Correct shallow intersections at the cheek without shortening strikes.
-      if (!menu && hit<.1 && ko<.4) {
-        const offset=B.clone().sub(head.position);
-        const clearance=size+[.56,.39,.459,.391,.478,.521,.435,.427][id];
-        if (offset.lengthSq()<clearance*clearance) {
-          if (offset.lengthSq()<1e-6)offset.set(1,0,0);
-          B.copy(head.position).addScaledVector(offset.normalize(),clearance);
-        }
-      }
+      if (!menu && ko < .4) clearGloveFromFace(B, head.position, size, id, s);
       hand.position.copy(B);
+      const rollTarget =
+        (menu ? -1.57 + s*.21 : .895) * (1 - hit) +
+        0.06 * beat - 0.04 * hit - 0.423 * run * swing * s - 0.403 * stagger;
       hand.rotation.set(
         0.118 + hit * s * 0.39,
         0.114 * s + 0.183 * s * curlValue(hit),
-        (menu ? -1.57 + s*.21 : .895) * (1 - hit) +
-          0.06 * beat -
-          0.04 * hit -
-          0.423 * run * swing * s -
-          0.403 * stagger,
+        mix(wristRoll[i](rollTarget, hit > .42 ? 106 : 66, dtPose, reset), rollTarget, ease((hit - .65) / .35)),
       );
       const wrist = B.clone().add(
         V(-0.094 * cos(hand.rotation.z), -0.094 * sin(hand.rotation.z), 0),
@@ -868,12 +907,15 @@ export function rig({
       );
       leg(L, ankle, menu?V(s*.07,0,1):V(1, 0.285, -s * 0.516), menu);
       shoe.position.copy(F);
+      const pitchTarget =
+        walk * gait.pitch - 0.34 * air +
+        (lead ? kick * 0.66 - 0.323 * (chamber - kick) : -force * 0.215);
+      // Preserve the reach at the exact impact frame, while letting the toe
+      // ease into and out of the strike on the adjacent frames.
       shoe.rotation.set(
         0,
         yaw,
-        walk * gait.pitch -
-          0.34 * air +
-          (lead ? kick * 0.66 - 0.323 * (chamber - kick) : -force * 0.215),
+        mix(anklePitch[i](pitchTarget, kick > .36 ? 98 : 60, dtPose, reset), pitchTarget, lead ? ease((kick - .6) / .4) : 0),
       );
     }
     return sample;

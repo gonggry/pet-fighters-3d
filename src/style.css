@@ -1144,10 +1144,43 @@ body.playing #toast {
 }
 #rotateHint {
   left: 28%;
-  bottom: 5%;
+  top: 86%;
   translate: -50%;
-  padding: 0.49em 1.42em;
+  display: flex;
+  align-items: stretch;
+  width: min(50vw, 25em);
+  height: clamp(32px, 11dvh, 3.1em);
+  padding: 3px;
+  background: #112044ee;
+  box-shadow: 0 2px 0 #08122b80, inset 0 0 0 1px #ffffff45;
   pointer-events: none;
+}
+#rotateHint span {
+  align-self: center;
+  padding: 0 1em;
+  border-right: 1px solid #ffffff50;
+  margin-right: .35em;
+  font-size: .9em;
+  color: #c6d9ff;
+}
+#rotateHint button {
+  flex: 1;
+  padding: 0;
+  background: transparent;
+  border-radius: 2em;
+  border: 0;
+  box-shadow: none;
+  pointer-events: auto;
+}
+#rotateHint button[aria-pressed=true] {
+  background: var(--gold);
+  color: var(--ink);
+}
+#rotateHint button:focus-visible {
+  outline-offset: 0;
+}
+@media (hover: hover) {
+  #rotateHint button[aria-pressed=false]:hover { background: #ffffff20 }
 }
 #catalog {
   width: min(37vw, 23em);
@@ -1231,8 +1264,10 @@ body.playing #toast {
   }
   #rotateHint {
     left: 50%;
-    bottom: 48.5%;
-    font-size: max(10px, 0.91em);
+    top: 49.5%;
+    width: min(92vw, 25em);
+    height: clamp(31px, 6.6dvh, 3.4em);
+    font-size: max(12px, 1em);
   }
   #faces {
     grid-template-columns: repeat(4, 1fr);
@@ -2006,6 +2041,13 @@ textarea,
   #hud.hud4 .bar { height: 1.25em; }
   #hud.hud4 .mp, #hud.hud4 .guard { height: .74em; }
   #hud.hud4 ~ #tip { top: calc(19% + var(--t)); }
+}
+@media (orientation: landscape) {
+  /* Leave room between the lower health bars for the brawl counter. */
+  #hud.hud4 .team { width: min(43%, 50% - 62px); }
+  #hud.hud4 ~ #objective:not(:empty) ~ #tip {
+    top: calc(18% + clamp(22px, 3.7vmin, 34px) + 8px + var(--t));
+  }
 }
 @media (max-height: 460px) and (orientation: landscape) {
   #lesson { top: calc(16% + var(--t)); padding-block: .2em; }

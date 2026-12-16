@@ -1,4 +1,6 @@
-let ctx,
+import { arenaCues, playHazard } from "./arenaAudio.js";
+const cueFor = arenaCues();
+let ctx, reducedMotion,
   master, musicBus, effectsBus, composing = false,
   air,
   timer,
@@ -16,6 +18,7 @@ try {
   }
 } catch {}
 export function volume(k,n) {
+  if ((k !== "music" && k !== "effects") || !Number.isFinite(n)) return;
   mix[k]=Math.max(0, Math.min(100,n));
   const bus = k==="music" ? musicBus : effectsBus;
   if(bus) bus.gain.setTargetAtTime(mix[k]/100,ctx.currentTime,.025);
@@ -27,15 +30,29 @@ export function musicScene(g) {
   if(venue!==next || intense!==finale) {
     idx=0;venue=next;finale=intense;
   }
+  // Consume transitions even while muted so restoring audio won't replay stale warnings.
+  const cue = cueFor(g);
+  if (cue && enabled && mix.effects && ctx?.state === "running" && !document.hidden)
+    playHazard(cue, tone, noise);
 }
-function contour(o, d, v, delay = 0) {
+function contour(o, d, v, delay = 0, attack = .005, travel = 0) {
   const start = ctx.currentTime + delay,
     g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, start);
-  g.gain.exponentialRampToValueAtTime(v, start + 0.005);
+  if (attack > .005) {
+    g.gain.linearRampToValueAtTime(v, start + attack);
+    g.gain.linearRampToValueAtTime(v * .38, start + d * .68);
+  } else g.gain.exponentialRampToValueAtTime(v, start + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, start + d);
   o.connect(g);
-  g.connect(composing ? musicBus : effectsBus);
+  const bus = composing ? musicBus : effectsBus;
+  if (travel && !reducedMotion?.matches && ctx.createStereoPanner) {
+    const panner = ctx.createStereoPanner();
+    panner.pan.setValueAtTime(-travel, start);
+    panner.pan.linearRampToValueAtTime(travel, start + attack * 2);
+    g.connect(panner);
+    panner.connect(bus);
+  } else g.connect(bus);
   return start;
 }
 function tone(a, b, d, v = 0.08, type = "sine", delay = 0) {
@@ -47,14 +64,16 @@ function tone(a, b, d, v = 0.08, type = "sine", delay = 0) {
   o.start(t);
   o.stop(t + d);
 }
-function noise(a, b, d, v, delay = 0) {
+function noise(a, b, d, v, delay = 0, attack = .005, travel = 0) {
   const o = ctx.createBufferSource(),
     f = ctx.createBiquadFilter();
   o.buffer = air;
+  // Scheduled stops, not the one-second sample, own the tail of longer swells.
+  o.loop = d > .85;
   f.type = "bandpass";
   f.Q.value = 0.85;
   o.connect(f);
-  const t = contour(f, d, v, delay);
+  const t = contour(f, d, v, delay, attack, travel);
   f.frequency.setValueAtTime(a, t);
   f.frequency.exponentialRampToValueAtTime(b, t + d);
   o.start(t, Math.random() * 0.15);
@@ -73,8 +92,9 @@ function music() {
 }
 function phraseStep() {
   if (document.hidden || !enabled || ctx.state !== "running") return;
-  const i = idx++ % 512,
-    bar = i >> 4,
+  const i = idx++ % 512;
+  if (!mix.music) return;
+  const bar = i >> 4,
     beat = i % 16,
     movement = bar >> 3,
     theme = venue < 0 ? 0 : 1 + venue % 4,
@@ -82,20 +102,58 @@ function phraseStep() {
     pattern = ["01230122","03021232","12032301","03210123","30120231"][theme],
     ch = chords[+pattern[(bar+movement)%8]].map(n=>n+transpose);
   if (beat===0 && venue>=0) {
-    // Environmental accents leave room for attack cues.
-    switch(venue){
-      case 0: tone(1318,1760,.25,.027);tone(1976,1568,.32,.023,"sine",.28);break;
-      case 1: noise(3200,620,.59,.031);tone(294,192,.092,.049,"triangle",.21);break;
-      case 2: noise(810,1710,1.8,.047);noise(1740,510,1.65,.032,.76);break;
-      case 3: noise(6120,940,1.8,.035);tone(2093,2093,.68,.014);break;
-      case 4: tone(86,240,.85,.031,"triangle");tone(241,67,.69,.024,"triangle",.68);break;
-      case 5: noise(460,110,.68,.073);tone(96,49,.23,.089,"triangle",.24);break;
-      case 6: for(let j=0;j<4;j++)noise(740,280,.088,.073,j*.5);break;
-      case 7: [523,784,1046].forEach((n,i)=>tone(n,n*1.01,.23,.027,"sine",i*.135));break;
-      case 8: for(let j=0;j<3;j++)tone(260+j*58,610+j*63,.185,.031,"sine",.21*j);break;
-      case 9: tone(392,392,1.69,.03);tone(788,784,1.08,.02,"sine",.06);break;
-      case 10: [0,.115,.23,.82].forEach(d=>tone(3350,3760,.073,.014,"sine",d));break;
-      case 11: noise(640,1240,1.64,finale?.093:.037);tone(75,39,.32,.083,"triangle");
+    // The bed follows the music fader. Chimes follow the key; natural layers breathe
+    // across bars rather than repeating the same accent over every downbeat.
+    const root = hz(ch[0]), fifth = hz(ch[1]), drift = bar % 2 ? -.28 : .28;
+    switch (venue) {
+      case 0: // Spring courtyard: occasional answering birds.
+        if (bar % 3 !== 1) {
+          tone(fifth*5, root*8, .25, .025, "sine", .12);
+          tone(root*9, fifth*5, .32, .02, "sine", drift > 0 ? .47 : .62);
+        }
+        break;
+      case 1: // Bamboo leaves and a hollow knock.
+        noise(3200, 620, 1.28, .027, .08, .32, drift);
+        tone(root*2, root*1.35, .092, .049, "triangle", bar%2 ? .71 : .21);
+        break;
+      case 2: // Breaking wave and receding foam.
+        noise(610, 1710, 1.8, .039, 0, .54, drift);
+        noise(1740, 510, 1.65, .027, .76, .4, -drift);
+        break;
+      case 3:
+        noise(4300, 940, 1.8, .024, 0, .59, drift);
+        if (bar%2 === 0) tone(fifth*8, fifth*8, .68, .014, "sine", .38);
+        break;
+      case 4:
+        tone(root*.5, fifth, .85, .031, "triangle");
+        tone(fifth, root*.5, .69, .024, "triangle", .68);
+        break;
+      case 5: // Furnace, below the pitched lava warning.
+        noise(390, 110, 1.47, .064, 0, .39, drift);
+        tone(96, 49, .23, .065, "triangle", .24);
+        break;
+      case 6:
+        for (let j=0; j<4; j++) noise(740, 280, .088, j%2 ? .045 : .073, j*.5);
+        noise(280, 156, 1.86, .044, 0, .58);
+        break;
+      case 7:
+        [root*4, fifth*4, root*8].forEach((n,i)=>tone(n, n*1.01, .23, .026, "sine", i*.135));
+        break;
+      case 8:
+        noise(180, 350, 1.77, .052, 0, .5, drift);
+        for (let j=0; j<2+bar%2; j++) tone(260+j*58, 610+j*63, .185, .028, "sine", .13+.21*j);
+        break;
+      case 9:
+        tone(root*2, root*2, 1.69, .03);
+        tone(root*4.02, root*4, 1.08, .02, "sine", .06);
+        break;
+      case 10:
+        noise(1940, 760, 1.65, .019, 0, .39, drift);
+        if (bar%3 !== 2) [0,.115,.23,.82].forEach(d=>tone(3350, 3760, .073, .012, "sine", d));
+        break;
+      case 11:
+        noise(640, 1240, 1.86, finale ? .07 : .034, 0, .53, drift);
+        tone(75, 39, .32, .067, "triangle");
     }
   }
   if (finale && beat%2===0) tone(hz(ch[0]),hz(ch[1]-12),.16,.06,"triangle");
@@ -130,7 +188,8 @@ export function unlock() {
     return;
   }
   if (!window.AudioContext) return;
-  ctx = new AudioContext();
+  try { ctx = new window.AudioContext(); } catch { return; }
+  reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   master = ctx.createGain();
   musicBus=ctx.createGain(); effectsBus=ctx.createGain();
   musicBus.gain.value=mix.music/100;
@@ -167,7 +226,7 @@ export function toggle() {
   return enabled;
 }
 export function sound(k, n = 0, id = 0) {
-  if (!ctx || !enabled || document.hidden) return;
+  if (!ctx || !enabled || !mix.effects || document.hidden) return;
   if (["victory","defeat","found","reveal"].includes(k)) {
     const notes = { victory: [62,66,69,74,81], defeat: [66,62,57], found: [64,71,76,83], reveal: [52,64] }[k];
     notes.forEach((v,i) => {

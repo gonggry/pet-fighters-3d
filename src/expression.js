@@ -1,12 +1,7 @@
 import * as T from "three";
 
-// Eye centre in the front island, eyelid half width / height and mouth line.
-// The side island uses the same Y coordinates but wraps around the cheek.
-const landmarks = [
- [55,79,11,14,141],[26,497,13,14,524],[25,831,12,10,854],
- [24,1237,13,12,1262],[30,86,18,17,115],[32,470,14,14,493],
- [31,813,13,12,843],[28,1181,15,11,1206]
-];
+import { landmarks } from "./gaze.js";
+
 export function expressions(mesh,id,cx,s){
  const g=mesh.geometry,{position,uv,profileUv}=g.attributes;
  const [ex,ey,w,h,mouth]=landmarks[id];
@@ -20,9 +15,9 @@ export function expressions(mesh,id,cx,s){
    const mask=(1-smooth(Math.abs(x-ex),w*.8,w*1.65))*(1-smooth(Math.abs(dy),h,h*2.1));
    const cheek=(1-smooth(Math.abs(y-mouth),4,20))*(1-smooth(x,11,29));
    const curve=1-Math.min(1,((x-ex)/w)**2);
-   lids.setY(i,position.getY(i)+s*mask*(dy*.92+curve*2.7));
-   lids.setZ(i,z-.018*mask);
-   focus.setY(i,position.getY(i)+s*mask*(dy*.21+(x-ex)*.22));
+   lids.setY(i,position.getY(i)+s*mask*(dy*.16+curve*1.15));
+   lids.setZ(i,z-.008*mask);
+   focus.setY(i,position.getY(i)+s*mask*(dy*.095+(x-ex)*.105));
    smile.setY(i,position.getY(i)+s*cheek*(x*.49-2));
    smile.setZ(i,z+cheek*.019);
    if(profileUv.getZ(i)>.02 && id===0 && dy<0)
@@ -49,19 +44,26 @@ export function groom(skull,id){
  const verts=[],tex=[],side=[],norm=[];
  let seed=51473+id;
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
- const n=new T.Vector3(),a=new T.Vector3(),axis=new T.Vector3();
+ const n=new T.Vector3(),root=new T.Vector3(),axis=new T.Vector3(),tip=new T.Vector3();
+ const lengths=[.031,.028,.043,.066,.041,0,.023,.057];
  for(let i=0;i<p.count;i++){
-   if(rand()>.51 || i%49===0 || i%49===48)continue;
-   n.fromBufferAttribute(normal,i);
-   a.fromBufferAttribute(p,i);
-   if((n.z>.34 && n.y<.74) || n.lengthSq()<.5 || n.y<-.45 || a.y<-.16)continue;
-   const length=[.035,.028,.044,.068,.041,0,.025,.086][id]*(.4+rand()*.56);
-   const rake=Math.sign(a.x)*(.27+rand()*.29);
-   axis.set(-n.z,0,n.x).normalize().multiplyScalar(.004+rand()*.007);
-   for(const k of [-1,1,0]){
-     const b=a.clone().addScaledVector(axis,k).addScaledVector(n,k?-.003:length*.41);
-     if(!k){b.x+=length*rake;b.y-=length*(n.y>.6?.11:.85);b.z-=length*.35}
-     verts.push(...b.toArray());norm.push(...n.toArray());
+   n.fromBufferAttribute(normal,i);root.fromBufferAttribute(p,i);
+   if(n.lengthSq()<.8 || n.y<-.52 || root.y<-.238)continue;
+   if(n.z>.36 && n.y<.76)continue;
+   // Short, combed ribbons at the temples; softer and shorter at the crown.
+   const crown=Math.max(0,n.y);
+   const length=lengths[id]*(.56+rand()*.61)*(1-.58*crown);
+   const rake=Math.sign(root.x)*(.21+rand()*.25);
+   axis.set(-n.z,0,n.x).normalize().multiplyScalar(.004+rand()*.008);
+   root.addScaledVector(axis,rand()-.5).addScaledVector(n,-.003);
+   tip.copy(root).addScaledVector(n,length*.61);
+   tip.x+=length*rake;
+   tip.y-=length*(1-.74*crown);
+   tip.z-=length*.54;
+   for(const [t,k] of [[0,-1],[0,1],[.58,.52],[0,-1],[.58,.52],[1,0]]){
+     const point=root.clone().lerp(tip,t).addScaledVector(axis,k);
+     if(t===.58)point.addScaledVector(n,.003);
+     verts.push(...point.toArray());norm.push(...n.toArray());
      tex.push(uv.getX(i),uv.getY(i));side.push(profileUv.getX(i),profileUv.getY(i),profileUv.getZ(i));
    }
  }

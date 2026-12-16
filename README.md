@@ -2,7 +2,7 @@
 
 浏览器横版格斗游戏。八名动物角色，十二张场地，支持 1v1 与 2v2 同场对战、自由练习、三档人机、好友房间与随机匹配。版本 **20261216-ai18**。
 
-[本版交接与实测](docs/HANDOFF-20261216-ai18.md) · [WorkBuddy 配置与验收](docs/RUNBOOK.md) · [AI 协作](CONTRIBUTING.md) · [变更记录](CHANGELOG.md)
+[本版交接与实测](docs/HANDOFF-20261216-ai20.md) · [WorkBuddy 配置与验收](docs/RUNBOOK.md) · [AI 协作](CONTRIBUTING.md) · [变更记录](CHANGELOG.md)
 
 ## 娱乐玩法
 

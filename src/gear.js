@@ -1,72 +1,48 @@
 import * as T from "three";
 import { material } from "./atelier.js";
+import lofts, { segments as N } from "./blender-gear.js";
 
-// Coordinates on the turnaround sheets: cuff, knuckle, thumb and outsole.
-// Each cross section stores height, frontal centre / radius and lateral centre / radius.
-const mitts = [
- [[213,298,21,495,27],[230,302,26,497,32],[238,307,29,500,34],[259,308,34,502,36],[277,307,31,502,34],[292,306,21,501,24],[298,305,0,500,0]],
- [[609,251,15,512,17],[624,254,18,514,21],[630,258,22,515,23],[652,259,26,517,28],[670,259,23,518,24],[680,259,14,518,16],[683,259,0,518,0]],
- [[966,321,27,507,30],[984,323,30,508,33],[991,323,33,508,36],[1019,324,40,510,40],[1041,325,34,511,36],[1055,324,20,511,24],[1059,323,0,510,0]],
- [[1348,230,16,529,20],[1365,234,20,530,22],[1371,237,23,530,27],[1394,238,29,531,29],[1413,238,24,531,24],[1423,237,14,531,14],[1426,237,0,531,0]],
- [[190,282,21,514,24],[204,287,24,514,30],[215,292,28,515,35],[243,292,31,515,39],[265,293,25,515,31],[277,293,14,515,19],[280,293,0,515,0]],
- [[553,295,23,518,25],[568,300,27,518,30],[574,304,29,518,35],[606,305,36,518,41],[632,306,30,519,34],[643,305,15,520,20],[646,305,0,520,0]],
- [[934,281,19,526,22],[951,286,23,527,28],[959,290,28,528,33],[985,292,33,529,36],[1006,293,28,529,30],[1019,293,16,530,19],[1022,293,0,530,0]],
- [[1321,295,26,520,29],[1337,301,29,522,34],[1345,306,35,523,40],[1379,310,48,526,47],[1407,311,39,526,39],[1423,310,21,526,24],[1426,310,0,526,0]]
-];
-const boots = [
- [[295,248,16,486,20],[303,248,24,482,29],[317,249,27,489,36],[326,252,32,505,52],[337,253,39,508,56],[349,253,38,508,56],[353,253,36,508,52]],
- [[704,225,15,500,16],[715,225,19,501,19],[727,226,20,504,22],[739,227,23,516,35],[749,228,26,522,43],[758,228,26,522,43],[761,228,24,522,40]],
- [[1068,252,18,477,21],[1078,252,24,483,31],[1090,253,29,490,40],[1103,257,35,504,57],[1115,259,42,510,64],[1125,259,42,510,65],[1129,259,39,510,61]],
- [[1463,210,14,502,18],[1473,210,19,504,22],[1488,210,21,508,25],[1499,211,24,519,36],[1510,212,29,527,45],[1522,212,30,527,45],[1526,212,27,527,41]],
- [[292,252,16,500,21],[302,252,24,503,30],[314,253,30,506,33],[326,254,33,520,47],[341,255,38,525,53],[353,255,38,525,53],[356,255,36,525,50]],
- [[662,252,18,489,20],[670,252,25,493,26],[681,253,28,499,35],[694,255,36,513,49],[706,256,42,518,56],[718,256,42,518,56],[721,256,39,518,53]],
- [[1031,252,14,503,18],[1041,252,21,507,24],[1054,253,25,509,29],[1066,255,30,520,41],[1080,256,37,524,48],[1090,256,37,524,48],[1094,256,34,524,44]],
- [[1449,264,19,501,22],[1460,264,27,505,26],[1477,265,31,510,33],[1492,265,34,524,47],[1506,266,39,530,54],[1518,266,39,530,54],[1522,266,36,530,51]]
-];
-
-function stitch(parent,id,rows,r,side,boot) {
- const pos=[], uv=[], lateral=[], index=[], N=40;
- const height=rows.at(-1)[0]-rows[0][0];
- const width=Math.max(...rows.map(p=>p[2])),depth=Math.max(...rows.map(p=>p[4]));
- const sy=(boot?[.367,.412,.377,.402,.391,.354,.383,.418][id]:r*2.54)/height;
- const sx=(boot?[.201,.162,.218,.174,.192,.214,.187,.212][id]:r)/width;
- const sz=(boot?.298:r*1.04)/depth;
- const sections=[[rows[0][0],rows[0][1],0,rows[0][3],0],...rows];
- if(boot)sections.push([rows.at(-1)[0],rows.at(-1)[1],0,rows.at(-1)[3],0]);
- sections.forEach(([y,x,w,z,d],i)=>{
-   for(let j=0;j<=N;j++){
-     const angle=2*Math.PI*j/N;
-     const power=boot && i>=4?.71:.95;
-     const curve=v=>Math.sign(v)*Math.pow(Math.abs(v),power);
-     const u=curve(Math.sin(angle)),v=curve(Math.cos(angle));
-     const Y=(rows.at(-1)[0]-y)*sy-(boot?.163:r);
-     const thumb=boot?0:Math.exp(-(((u*side+.66)/.28)**2+((Y/r-.09)/.55)**2))*Math.max(v,0)*r*.21;
-     pos.push(u*w*sx,Y,(z-rows[3][3]+d*v)*sz+thumb);
-     const heels=[[779,855],[807,878],[768,910],[782,858],[775,887],[775,887],[775,887],[776,897]];
-     const py=T.MathUtils.clamp(y,rows[0][0]+2,rows.at(-1)[0]-4);
-     uv.push((x+side*u*w*.83)/1024,1-py/1536);
-     const heel=boot && v<-.52;
-     const tx=heel ? heels[id][side>0?0:1]-u*w*.64 : z+v*d*.85;
-     lateral.push(tx/1024,1-py/1536,1-T.MathUtils.smoothstep(v,.14,.55));
-     if(i && j<N){
-       const a=i*(N+1)+j,b=a-N-1;
-       index.push(a,a+1,b,b,a+1,b+1);
-     }
-   }
- });
- const g=new T.BufferGeometry();
- for(const [k,data,size] of [["position",pos,3],["uv",uv,2],["profileUv",lateral,3]])
-   g.setAttribute(k,new T.Float32BufferAttribute(data,size));
- g.setIndex(index);g.computeVertexNormals();
- const base=material(id),m=base.clone();
- m.onBeforeCompile=base.onBeforeCompile;
- m.roughness=boot?.77:.49;
- const mesh=new T.Mesh(g,m);
- mesh.name=boot?"sneaker":"boxing-glove";
- mesh.castShadow=mesh.receiveShadow=true;
- if(boot)mesh.rotation.y=Math.PI/2;
- else mesh.rotation.z=Math.PI/2;
- parent.add(mesh);
+// Both hands/feet share one watertight Blender loft. Mirroring the object
+// (not its UVs) keeps logos, thumb dimples and heel paint on the right side.
+const cache = new Map();
+function unpack(data) {
+  if (cache.has(data)) return cache.get(data);
+  const view = new DataView(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer);
+  const count = view.byteLength / 15, end = count - 2;
+  const p = new Float32Array(count*3), uv = new Float32Array(count*2);
+  const profile = new Float32Array(count*3), index = [];
+  for (let i=0; i<count; i++) {
+    const o=i*15;
+    for(let j=0;j<3;j++) p[3*i+j]=view.getInt16(o+2*j,true)/16384;
+    for(let j=0;j<2;j++){
+      uv[2*i+j]=view.getUint16(o+6+2*j,true)/65535;
+      profile[3*i+j]=view.getUint16(o+10+2*j,true)/65535;
+    }
+    profile[3*i+2]=view.getUint8(o+14)/255;
+    if(i>=end)continue;
+    const b=i%N===N-1?i-N+1:i+1;
+    if(i<N) index.push(end,i,b);
+    if(i+N<end) index.push(i,i+N,b+N,i,b+N,b);
+    else index.push(end+1,b,i);
+  }
+  const g=new T.BufferGeometry();
+  for(const [k,data,size] of [["position",p,3],["uv",uv,2],["profileUv",profile,3]])
+    g.setAttribute(k,new T.BufferAttribute(data,size));
+  g.setIndex(index);g.computeVertexNormals();
+  cache.set(data,g);
+  return g;
 }
-export function glove(o,id,r,side){ stitch(o,id,mitts[id],r,-side,false); }
-export function shoe(o,id,side){ stitch(o,id,boots[id],0,side,true); }
+function stitch(parent,id,r,side,boot){
+  const base=material(id), m=base.clone();
+  m.onBeforeCompile=base.onBeforeCompile;
+  m.roughness=boot?.62:.38;m.metalness=boot?.04:.07;
+  const obj=new T.Mesh(unpack(lofts[id][+boot]),m);
+  obj.name=boot?"sneaker":"boxing-glove";
+  obj.castShadow=obj.receiveShadow=true;
+  obj.scale.set(side*r,r,r);
+  if(boot)obj.rotation.y=Math.PI/2;
+  else obj.rotation.z=Math.PI/2;
+  parent.add(obj);
+}
+export function glove(o,id,r,side){ stitch(o,id,r,-side,false); }
+export function shoe(o,id,side){ stitch(o,id,1,side,true); }
