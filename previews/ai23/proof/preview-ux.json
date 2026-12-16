@@ -1,0 +1,237 @@
+{
+  "hashes": {
+    "round7": "f08c2c84ce120bce06193510e6e1726b8c832322c22cb695ff6f2ee9b806d8df",
+    "candidate": "7326a7bd9f71086e968a7ecf1d50fee01dbd26b5aed2733fde064a73d9b418ca",
+    "shared": "406520dbd59fa9f08534f8da3fb91ab779a4d7f22f0cbf5317b1e26dc83d1e37"
+  },
+  "reports": [
+    {
+      "t": "desktop ongoing",
+      "display": [
+        1280,
+        720
+      ],
+      "bounds": {
+        "#calExit": [
+          159.9,
+          115.2,
+          74,
+          44
+        ],
+        "#calStatus": [
+          38.4,
+          119.1,
+          116.5,
+          36.1
+        ]
+      },
+      "bad": []
+    },
+    {
+      "desktop": "Cancel, Escape return focus, native Tab wrap, Space jump normally, Space exits when focused, F2 closes, modes preserved"
+    },
+    {
+      "t": "disclosure",
+      "display": [
+        320,
+        568
+      ],
+      "bounds": {
+        "#calBrief": [
+          25.1,
+          214.3,
+          269.9,
+          121.2
+        ],
+        "#calEnable": [
+          162.5,
+          347.5,
+          132.5,
+          44
+        ],
+        "#calBack": [
+          25.1,
+          347.5,
+          132.5,
+          44
+        ]
+      },
+      "bad": []
+    },
+    {
+      "t": "ongoing",
+      "display": [
+        320,
+        568
+      ],
+      "bounds": {
+        "#calExit": [
+          184.2,
+          197,
+          74,
+          44
+        ],
+        "#calStatus": [
+          61.8,
+          203.5,
+          117.4,
+          30.9
+        ]
+      },
+      "bad": []
+    },
+    {
+      "t": "disclosure",
+      "display": [
+        390,
+        844
+      ],
+      "bounds": {
+        "#calBrief": [
+          28.2,
+          351.8,
+          333.6,
+          124.4
+        ],
+        "#calEnable": [
+          197.7,
+          489.3,
+          164.1,
+          44
+        ],
+        "#calBack": [
+          28.2,
+          489.3,
+          164.1,
+          44
+        ]
+      },
+      "bad": []
+    },
+    {
+      "t": "ongoing",
+      "display": [
+        390,
+        844
+      ],
+      "bounds": {
+        "#calExit": [
+          219.2,
+          211,
+          74,
+          44
+        ],
+        "#calStatus": [
+          96.8,
+          217.5,
+          117.4,
+          30.9
+        ]
+      },
+      "bad": []
+    },
+    {
+      "t": "disclosure",
+      "display": [
+        568,
+        320
+      ],
+      "bounds": {
+        "#calBrief": [
+          30.5,
+          104.3,
+          507.1,
+          89.3
+        ],
+        "#calEnable": [
+          287.2,
+          199.8,
+          250.4,
+          44
+        ],
+        "#calBack": [
+          30.5,
+          199.8,
+          250.3,
+          44
+        ]
+      },
+      "bad": []
+    },
+    {
+      "t": "ongoing",
+      "display": [
+        568,
+        320
+      ],
+      "bounds": {
+        "#calExit": [
+          117.4,
+          57.6,
+          74,
+          44
+        ],
+        "#calStatus": [
+          17,
+          64.1,
+          95.4,
+          30.9
+        ]
+      },
+      "bad": []
+    },
+    {
+      "t": "disclosure",
+      "display": [
+        844,
+        390
+      ],
+      "bounds": {
+        "#calBrief": [
+          159.5,
+          140.2,
+          524.9,
+          89.3
+        ],
+        "#calEnable": [
+          425.6,
+          236.6,
+          258.8,
+          44
+        ],
+        "#calBack": [
+          159.5,
+          236.6,
+          258.8,
+          44
+        ]
+      },
+      "bad": []
+    },
+    {
+      "t": "ongoing",
+      "display": [
+        844,
+        390
+      ],
+      "bounds": {
+        "#calExit": [
+          147.7,
+          70.2,
+          74,
+          44
+        ],
+        "#calStatus": [
+          25.3,
+          76.7,
+          117.4,
+          30.9
+        ]
+      },
+      "bad": []
+    }
+  ],
+  "browser": "159.0.8154.59",
+  "errors": [],
+  "external": []
+}

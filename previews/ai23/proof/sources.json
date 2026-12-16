@@ -1,0 +1,44 @@
+{
+  "touchOnlySHA256": "6f21d8d6fe5a7b38dc2093a9ab653a97dcfc172c19b057fa70eeec64765560dd",
+  "vfxPatchSHA256": "b1439d1ed82c0b9ef2cca91883f47bf286d11e501af4be5f884a6121d888be50",
+  "changed": [
+    [
+      "app.js",
+      "c616a228e6320b5214a7a380b18d5c3f4f4cd83208a0c8141a71251fe963475d"
+    ],
+    [
+      "combat-ink.js",
+      "11e086b699f33810788788f2df9a0a1a544013fe10a91620e292916e0374fd18"
+    ],
+    [
+      "style.css",
+      "9a280724b8f2bf12f070d3e8faf5c12c05dfbf2dbfc9d59c12fe15ad807aec3c"
+    ],
+    [
+      "world.js",
+      "44ec5b0cfa060a6f3236eeafbc3534a48fa62a5e8ac820311f30172bf7084702"
+    ]
+  ],
+  "core": [
+    [
+      "game.js",
+      "a41b7ea22e7217ef414f20a63eeac78d6e099e8a255610fa9d33475d233b75a4"
+    ],
+    [
+      "motion.js",
+      "34cdab29d8f4aa8487ea60fb08ff35003a864b581509e0b7c7b635cf97c38781"
+    ],
+    [
+      "predict.js",
+      "f32e99020e89efa7474010dabfc56f3000cb49644e62a927037fb730ac446cec"
+    ],
+    [
+      "net.js",
+      "615f6c4b165dc17bcb3648aebe44fa5fab70fb4eca24ad499be968691d79e1da"
+    ],
+    [
+      "practice.js",
+      "8e195abc26d0d0ac8c341954effcc1b67c83eb962988aacd222ae23fba91720a"
+    ]
+  ]
+}

@@ -1,0 +1,127 @@
+{
+  "hashes": {
+    "base": "38394ed6a8ce65310b5baa9617c7dabae6387c9e9226d820deb49793d5612b29",
+    "candidate": "7326a7bd9f71086e968a7ecf1d50fee01dbd26b5aed2733fde064a73d9b418ca",
+    "original": "406520dbd59fa9f08534f8da3fb91ab779a4d7f22f0cbf5317b1e26dc83d1e37"
+  },
+  "browser": "159.0.8154.59",
+  "observations": [
+    {
+      "scenario": "cancel before frame",
+      "cancels": [
+        {
+          "type": "pointercancel",
+          "id": 6,
+          "trusted": true,
+          "name": "right"
+        },
+        {
+          "type": "pointercancel",
+          "id": 7,
+          "trusted": true,
+          "name": "hit"
+        }
+      ],
+      "engine": []
+    },
+    {
+      "scenario": "cancel before frame while keyboard guards",
+      "cancels": [
+        {
+          "type": "pointercancel",
+          "id": 6,
+          "trusted": true,
+          "name": "right"
+        },
+        {
+          "type": "pointercancel",
+          "id": 7,
+          "trusted": true,
+          "name": "hit"
+        }
+      ],
+      "engine": [
+        "guard"
+      ]
+    },
+    {
+      "scenario": "cancel contact but preserve same-action keyboard tap",
+      "cancels": [
+        {
+          "type": "pointercancel",
+          "id": 6,
+          "trusted": true,
+          "name": "right"
+        },
+        {
+          "type": "pointercancel",
+          "id": 7,
+          "trusted": true,
+          "name": "hit"
+        }
+      ],
+      "engine": [
+        "hit"
+      ]
+    },
+    {
+      "scenario": "accepted combo, finger out, cancels",
+      "w": 568,
+      "h": 320,
+      "engine": [
+        "right",
+        "hit",
+        "jump"
+      ]
+    },
+    {
+      "scenario": "accepted combo, finger out, cancels",
+      "w": 844,
+      "h": 390,
+      "engine": [
+        "right",
+        "hit",
+        "jump"
+      ]
+    },
+    {
+      "scenario": "accepted combo, finger out, cancels",
+      "w": 390,
+      "h": 844,
+      "engine": [
+        "right",
+        "hit",
+        "jump"
+      ]
+    },
+    {
+      "scenario": "accepted combo, finger out, cancels",
+      "w": 320,
+      "h": 568,
+      "engine": [
+        "right",
+        "hit",
+        "jump"
+      ]
+    },
+    {
+      "scenario": "active contacts cleared at rotation and pause, no revival until new touch",
+      "after": [
+        "right",
+        "hit",
+        "jump",
+        "right",
+        "guard",
+        "jump"
+      ]
+    },
+    {
+      "scenario": "keyboard pause, genuine tab focus switch, guard release/re-press and preview disclosure modal",
+      "focusEvents": [
+        "window blur"
+      ]
+    }
+  ],
+  "errors": [],
+  "network": []
+}

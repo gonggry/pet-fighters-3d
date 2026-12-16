@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#192442"><link rel="icon" href="data:,">
+<title>萌宠格斗场 · PAW FIGHTERS</title>
+<style>/*STYLE*/</style></head>
+<body>
+<div id="land"></div><canvas id="view"></canvas>
+<div id="loading"><span>正在准备擂台…</span></div>
+<div id="wxTip" hidden><span>微信内置浏览器会保留顶部标题栏，页面无法隐藏它。点右上角 <b>···</b> → <b>在浏览器打开</b> 可全屏；当前页面已按可视高度适配。</span><button id="wxTipClose" type="button" aria-label="知道了">知道了</button></div>
+<main id="home" hidden>
+ <div class="brand">
+  <div class="flare"><i></i><i></i><i></i></div>
+  <div class="title"><span>萌宠</span><em>格斗场</em></div>
+  <div class="ribbon">PAW&nbsp; FIGHTERS</div>
+ </div>
+ <nav>
+  <button data-mode="random" class="primary"><i data-icon="world"></i>快速对战<b>›</b></button>
+  <button data-mode="rank"><i data-icon="rank"></i>排位竞技</button>
+  <button data-mode="friend"><i data-icon="users"></i>好友开黑</button>
+  <button data-mode="ai"><i data-icon="bot"></i>人机挑战</button>
+  <button id="playMode"><i data-icon="star"></i>娱乐玩法</button>
+  <button id="adventure"><i data-icon="peak"></i>冒险挑战</button>
+  <button id="training"><i data-icon="hit"></i>训练基地</button>
+ </nav>
+ <div id="browse"><button id="accountBtn">登录</button><button id="rankBoardBtn">排行榜</button><button id="padBtn">按键设置</button><button id="identityOpen">我的身份</button><button id="galleryOpen">角色图鉴</button><button id="career">成长背包</button></div>
+ <small id="version"></small>
+</main>
+<section id="gallery" hidden>
+ <div id="turntable" role="img" aria-label="拖动旋转角色"></div>
+ <button id="galleryClose" aria-label="返回大厅">‹　大厅</button>
+ <div id="rotateHint" role="group" aria-label="角色视角，按左右方向键切换">
+  <span aria-hidden="true">拖动旋转</span>
+  <button type="button">正面</button>
+  <button type="button">右侧</button>
+  <button type="button">背面</button>
+  <button type="button">左侧</button>
+ </div>
+ <div id="catalog">
+  <div class="petName"><strong id="petName" aria-live="polite"></strong><span id="className"></span></div>
+  <div id="techs"></div>
+  <div id="faces"></div>
+  <button id="tryout" class="primary">进入练习　›</button>
+ </div>
+</section>
+<div id="tools"><button id="learn"><i data-icon="bot"></i>新手教学</button><button id="guide" aria-label="操作说明" data-icon="book"></button><button id="audio" aria-label="声音" data-icon="sound"></button><button id="full" aria-label="全屏" data-icon="full"></button></div>
+<section id="fight" tabindex="-1" hidden>
+ <div id="hud"></div><div id="timer"><strong></strong><small></small></div>
+ <div id="objective"></div><div id="announce"></div>
+ <div id="practiceDock">
+  <div id="tip"></div>
+  <div id="practicePanel" hidden>
+   <aside id="practiceLab" aria-label="自由练习反馈">
+    <div class="practiceLine"><span>输入</span><ol id="practiceInputs" aria-label="收到的输入，从左到右，最新在右"></ol></div>
+    <div class="practiceAdvice" role="status" aria-atomic="true"><strong id="practiceResult"></strong><span id="practiceCoach"></span></div>
+   </aside>
+   <button id="practiceRetry" type="button" aria-label="再练一次" aria-describedby="practiceRetryHelp" aria-keyshortcuts="F2">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.1 9A6.1 6.1 0 1 1 6 14.9M4 4v5h5"/></svg>
+    <span>再练</span><kbd id="practiceRetryKey" aria-hidden="true">F2</kbd>
+   </button>
+   <span id="practiceRetryHelp" class="practiceVisuallyHidden">重置站位与本轮成绩，保留当前陪练模式。</span>
+   <span id="practiceRetryNotice" class="practiceVisuallyHidden" role="status" aria-atomic="true"></span>
+  </div>
+ </div>
+
+ <aside id="luluObs" aria-labelledby="luluObsTitle" hidden data-state="closed" data-phase="stopped">
+   <header><h2 id="luluObsTitle">噜噜 · 动作观察<small>独立视窗 · 不替换对战角色</small></h2><button id="luluObsClose" type="button" aria-label="关闭动作观察">×</button></header>
+   <div id="luluObsStage" role="img" aria-label="噜噜防守动作的独立三维视图"></div>
+   <p id="luluObsStatus" role="status" aria-live="polite"></p>
+   <footer><button id="luluObsSample" type="button" disabled>格挡</button><button id="luluObsWalk" type="button" disabled>前进</button><button id="luluObsHop" type="button" disabled>跳跃</button><button id="luluObsAngle" type="button" disabled aria-pressed="false">侧面</button></footer>
+ </aside>
+ <section id="calHud" aria-label="动作外观预览">
+  <p id="calStatus" hidden data-mode="off"></p>
+  <button id="calExit" type="button">退出预览</button>
+ </section>
+ <p id="calAnnouncement" class="practiceVisuallyHidden" role="status" aria-atomic="true"></p>
+ <div id="quality"></div>
+ <div id="linkHint" role="status" hidden></div>
+ <div id="lesson" hidden>
+  <span id="lessonIndex"></span><strong id="lessonText" aria-live="polite"></strong>
+  <button id="skipLesson">跳过</button>
+ </div>
+ <div id="controls"></div>
+ <button id="pause" aria-label="对局菜单" data-icon="pause"></button>
+ <section id="keyEditor" aria-label="键盘改键" hidden></section>
+ <div id="editBar" hidden><span>拖动按键调位置，拖右下角圆点缩放</span><div><button id="editKeys" type="button" aria-controls="keyEditor" aria-expanded="false">键盘改键</button><button id="editReset" type="button">恢复默认</button><button id="editCancel" type="button">取消</button><button id="editSave" type="button" class="primary">保存</button></div></div>
+</section>
+<div id="versus" aria-live="polite" hidden></div>
+<div id="shade" hidden><article id="panel"></article></div>
+<div id="toast" role="status" hidden></div>
+<div id="rotateGuide" hidden>
+ <div class="rgCard">
+  <div class="rgIcon" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><rect x="19" y="7" width="26" height="38" rx="4"/><path d="M27 41h10"/><path d="M54 28a23 23 0 0 0-9-17"/><path d="M45 11h6V5"/><path d="M10 36a23 23 0 0 0 9 17"/><path d="M19 53h-6v6"/></svg></div>
+  <h2>横屏游玩体验更佳</h2>
+  <p class="rgLead">微信里页面不会随手机自动旋转。请用下面任一方式切到横屏：</p>
+  <ol class="rgSteps">
+   <li><b>方式一</b>　点右上角 <strong>···</strong> → <strong>在浏览器中打开</strong>，再横屏</li>
+   <li><b>方式二</b>　微信 <strong>我 → 设置 → 通用 → 横屏模式</strong> 开启后横屏</li>
+  </ol>
+  <button id="rgLater" class="primary">继续竖屏游玩</button>
+ </div>
+</div>
+<script type="application/octet-stream" id="luluObsModel">/*LULU_MODEL_GZIP*/</script><script>/*CONFIG*/</script><script>/*GAME*/</script></body></html>

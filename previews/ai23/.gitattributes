@@ -1,0 +1,3 @@
+* -text
+index.html -diff
+src/combat-ink.js whitespace=cr-at-eol,-blank-at-eol
