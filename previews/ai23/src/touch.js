@@ -61,15 +61,19 @@ export function layoutPads(c, cfg, pause) {
 }
 // A small hysteresis band keeps a thumb hovering near a boundary from chattering.
 export function slide(origin, current, x, y, r, r2) {
-  const mid = (r.right + r2.left) * 0.5;
+  // Custom layouts can put the right action on the physical left.
+  // Use physical edges for the deadband and action labels for the result.
+  const swapped = r.left + r.right > r2.left + r2.right;
+  const first = swapped ? r2 : r, last = swapped ? r : r2;
+  const mid = (first.right + last.left) * 0.5;
   if (
-    x > r2.right + r2.width * 0.72 ||
+    x > last.right + last.width * 0.72 ||
     y > r.bottom + 22 ||
     y < r.top - r.height * 2.22
   )
     return 0;
   if (Math.abs(x - mid) > r.width * 0.066)
-    origin.d = x < mid ? K.left : K.right;
+    origin.d = (x < mid) !== swapped ? K.left : K.right;
   const jump = origin.y - y > r.height * (current & K.jump ? 0.41 : 0.71);
   return origin.d | (jump ? K.jump : 0);
 }

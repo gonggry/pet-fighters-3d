@@ -1,7 +1,12 @@
 
 // The portable release retains the original embedded payload. The verified
 // HTTP server can instead place a capability with exact length and SHA-256.
-// This module is only called by the observer's explicit open path.
+// Both opt-in model views use the same stream. Older AbortSignals have
+// aborted but no throwIfAborted(); do not treat a missing method as a failed download.
+function ensureActive(signal) {
+  if (signal?.aborted) throw signal.reason ?? new DOMException("Observer load canceled", "AbortError");
+}
+
 export async function observerBytes(payload, { signal, fetchImpl = fetch, page = location, cryptoImpl = globalThis.crypto } = {}) {
   if (!payload) throw Error("missing observer payload");
   const src = payload.dataset?.observerSrc;
@@ -34,7 +39,7 @@ export async function observerBytes(payload, { signal, fetchImpl = fetch, page =
   const input = response.body.getReader();
   try {
     for (;;) {
-      signal?.throwIfAborted();
+      ensureActive(signal);
       const part = await input.read();
       if (part.done) break;
       if (used + part.value.length > length) throw Error("oversized observer asset");
@@ -46,10 +51,10 @@ export async function observerBytes(payload, { signal, fetchImpl = fetch, page =
     input.releaseLock();
   }
   if (used !== length) throw Error("incomplete observer asset");
-  signal?.throwIfAborted();
+  ensureActive(signal);
   const got = [...new Uint8Array(await cryptoImpl.subtle.digest("SHA-256", bytes))]
     .map(b => b.toString(16).padStart(2, "0")).join("");
-  signal?.throwIfAborted();
+  ensureActive(signal);
   if (got !== digest) throw Error("observer asset integrity mismatch");
   return bytes;
 }
