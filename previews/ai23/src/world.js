@@ -1,3 +1,4 @@
+import { ArenaGraphicsUnavailable } from "./startup-error.js";
 import {markersFor} from "./markers.js";
 import { combatAccents } from "./combat-ink.js";
 import { cameraRig } from "./director.js";
@@ -226,12 +227,17 @@ function redGlow() {
   });
 }
 export function world(canvas) {
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    antialias: true,
-    alpha: true,
-    powerPreference: "high-performance",
-  });
+  let renderer;
+  try {
+    renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance",
+    });
+  } catch {
+    throw new ArenaGraphicsUnavailable();
+  }
   const scene = new T.Scene(),
     cam = new T.OrthographicCamera(-3, 3, 2, -2, 0.1, 130);
   const sky = new T.HemisphereLight(0xfff8ff, 0xffdaeb, 1.61),

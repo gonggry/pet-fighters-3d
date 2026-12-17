@@ -3173,3 +3173,26 @@ body:has(#shade:not([hidden]),#rotateGuide:not([hidden])) #calHud,.pad-editing #
   }
 }
 
+
+#loading[data-failure] {
+  padding: 14px 16px;
+  letter-spacing: normal;
+  overflow: auto;
+}
+#loading .startup-failure {
+  width: min(100%, 26rem);
+  padding: clamp(14px, 4vw, 25px);
+  background: #202b55;
+  border: 1px solid #7081b5;
+  border-radius: .85em;
+  text-align: left;
+}
+#loading .startup-failure h1 { margin: 0; font-size: clamp(18px, 5vmin, 26px); }
+#loading .startup-failure p { margin: .6em 0 0; font-size: 14px; line-height: 1.5; }
+#loading .startup-failure button {
+  min-height: 44px;
+  margin-top: 1em;
+  padding: .4em .85em;
+  color: #192346;
+}
+#loading .startup-failure :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }

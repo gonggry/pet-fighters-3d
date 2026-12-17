@@ -60,13 +60,7 @@ const svg = (k) =>
 document
   .querySelectorAll("[data-icon]")
   .forEach((b) => (b.innerHTML = svg(b.dataset.icon)));
-let w;
-try {
-  w = world($("view"));
-} catch (e) {
-  $("loading").textContent = "无法启动 3D 擂台，请开启 WebGL 2 和硬件加速";
-  throw e;
-}
+const w = world($("view"));
 $("version").textContent = "BUILD " + version;
 let book, showMatch;
 let preview = null;
@@ -2880,10 +2874,18 @@ $("loading").hidden = true;
   }
   await refreshAccount();
 })();
+function clearEntrypointHash() {
+  try {
+    history.replaceState(null, "", location.pathname + location.search);
+  } catch (e) {
+    // Some browser contexts deny a History update; the invite is still usable.
+    if (e?.name !== "SecurityError") throw e;
+  }
+}
 function readInvite() {
   const play = location.hash.match(/^#play-(random|rank|friend)-([12])-([0-7])-(\d+)$/);
   if (play && !active && !net && location.protocol !== "file:") {
-    history.replaceState(null, "", location.pathname + location.search);
+    clearEntrypointHash();
     format = +play[2];
     hero = +play[3];
     map = +play[4] < stages.length ? +play[4] : 0;
@@ -2898,7 +2900,7 @@ function readInvite() {
   select("friend", invite[1]);
   // Reopening the same link after cancelling should trigger another hash change.
   if (location.protocol !== "file:")
-    history.replaceState(null, "", location.pathname + location.search);
+    clearEntrypointHash();
 }
 addEventListener("hashchange", readInvite);
 readInvite();
