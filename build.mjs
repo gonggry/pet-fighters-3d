@@ -17,10 +17,12 @@ const license = (await read("node_modules/three/LICENSE")).replace(
   "QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase\nThree.js, Copyright ©",
 );
 const config = await read("src/config.js");
+const model = await readFile("src/art/lulu-observer.glb.gz");
 const html = (await read("src/page.html"))
   .replace("</head>", () => "<!--\n" + license + "\n--></head>")
   .replace("/*STYLE*/", () => style)
   .replace("/*CONFIG*/", () => config)
+  .replace("/*LULU_MODEL_GZIP*/", () => model.toString("base64"))
   .replace("/*GAME*/", () =>
     outputFiles[0].text.replaceAll(/<\/script/gi, "<\\/script"),
   );

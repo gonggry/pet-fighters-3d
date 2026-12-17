@@ -6,8 +6,13 @@ import { localSampler } from "./predict.js";
 import { challenge, chapters, pets, stages, K, match, bot, step, training, teamOf, modes, hazardOf } from "./game.js";
 import { sound, unlock, toggle, enabled, musicScene, mix, volume } from "./audio.js";
 import { connect } from "./net.js";
+import { matchLinkNotice, paintLinkNotice } from "./match-link-ui.js";
 import { lessons, lessonGame, passed } from "./lesson.js";
 import { practiceHistory, readPractice } from "./practice-input.js";
+import { practiceCue } from "./practice-cue.js";
+import { jumpAllowed, jumpSession, readJump } from "./jump-practice.js";
+import { guardTimingAllowed, guardTimingCue } from "./guard-timing.js";
+import { eligibleLuLuMatch, luluMotionObserver } from "./lulu-observer.js";
 import { paceLabel, cyclePace, setPace, practiceScore } from "./practice.js";
 import * as identity from "./identity.js";
 import * as layout from "./layout.js";
@@ -16,6 +21,8 @@ import { keyEditor } from "./keyeditor.js";
 import * as cloudApp from "./cloud.js";
 import { version } from "../version.json";
 const $ = (id) => document.getElementById(id);
+let peerLinkHint = "", lastLinkSnapshot = NaN, linkClosed = false;
+const linkHud = { timer: $("timer"), badge: $("timerSync"), hint: $("linkHint"), live: $("linkLive") };
 const icons = {
   left: "M16 4 5 12l11 8V4Z",
   right: "M8 4l11 8-11 8V4Z",
@@ -64,7 +71,35 @@ $("version").textContent = "BUILD " + version;
 let book, showMatch;
 let preview = null;
 let lesson = null;
-let practice = null, lastDifficulty = 1;
+let practice = null, jumpExercise = null, timingAid = false, lastDifficulty = 1;
+let calGuardTick=-1e6, calHurtTick=-1e6, calHurtSerial=0, calDamageSeen=0, calJumpTick=-1e6;
+function calRead(game,slot){
+  const a=game.p[slot];
+  if(!a)return null;
+  if(a.act==="jump")calJumpTick=game.tick;
+  if(a.act!=="hurt"){calHurtTick=-1e6;calHurtSerial=0;}
+  for(let i=game.fx.length-1;i>=0;i--){
+    const e=game.fx[i];
+    if(e.tick<game.tick-4)break;
+    if(e.t!==slot||e.i===slot)continue;
+    if(e.kind==="block")calGuardTick=Math.max(calGuardTick,e.tick);
+    if((e.kind==="hit"||e.kind==="break"||e.kind==="counter") && e.key>calDamageSeen){
+      calDamageSeen=e.key;calHurtTick=-1e6;calHurtSerial=0;
+      if(e.kind==="hit" && e.n>0 && a.act==="hurt" && a.y<=.005 && a.vy<=.005){
+        calHurtTick=e.tick;calHurtSerial=e.key;
+      }
+    }
+  }
+  return Object.freeze({eligible:true,tick:game.tick,phase:game.phase,self:slot,fighter:a.id,online:false,
+    action:a.act,x:a.x,y:a.y,dir:a.dir,vy:a.vy,hp:a.hp,sp:a.sp,shield:a.shield,
+    run:a.run,gait:a.gait,stride:a.stride,landed:a.landed,recentJump:game.tick-calJumpTick<22,
+    guardTick:calGuardTick,hurtTick:calHurtTick,hurtSerial:calHurtSerial,
+    currentWall:Math.abs(a.x)>5.64});
+}
+const luluObserve=luluMotionObserver({ root:$("luluObs"),stage:$("luluObsStage"),status:$("luluObsStatus"),
+  sample:$("luluObsSample"),walk:$("luluObsWalk"),hop:$("luluObsHop"),angle:$("luluObsAngle"),close:$("luluObsClose"),payload:$("luluObsModel") });
+const luluObservationAllowed=()=>eligibleLuLuMatch({freePractice:!!practice,online:!!net,lesson:!!lesson,
+  trial:!!g?.trial,fighter:g?.p[me]?.id,seats:g?.p.length});
 let meters = [];
 let owner="guest", profile=career.load(owner), starter,lowLife=false,behind=false,perfect=false;
 function useAccount(){
@@ -155,7 +190,8 @@ let hero = 3,
   toastID;
 const inputs = new Map(),
   captures = new Map(),
-  pressed = new Map();
+  pressed = new Map(),
+  pendingLocalTaps = new Map();
 let keyboard = loadKeys(), codes = codesFor(keyboard);
 const labels = {
   left:"左", right:"右", jump:"跳跃", dash:"冲刺", hit:"普攻",
@@ -179,18 +215,62 @@ function showPracticeInputs() {
     list.append(item);
   }
 }
+// Free practice only: at most one non-interactive, non-flashing next-step guide.
+// The current input device, not screen width, decides whether to show a key.
+let cueButton=null, previousCue=null, keyboardHints=!matchMedia("(pointer:coarse)").matches;
+function showPracticeCue(force=false) {
+  const cue=practice && (jumpExercise?.cue || (timingAid && guardTimingCue(g)) || practiceCue(g,practice.result));
+  if (!force && cue===previousCue) return;
+  $("practiceRetryKey").hidden=!keyboardHints;
+  previousCue=cue;
+  const [action,text,timing]=cue || [];
+  const next=action ? pressed.get(K[action]) : null;
+  const coach=$("practiceCoach");
+  if(timing) coach.dataset.timing=timing; else delete coach.dataset.timing;
+  if (next!==cueButton) {
+    cueButton?.classList.remove("practiceCue");
+    next?.classList.add("practiceCue");
+    cueButton=next;
+  }
+  coach.replaceChildren();
+  if (!cue) return;
+  if (keyboardHints && action) {
+    const kbd=document.createElement("kbd");
+    kbd.textContent=keyboard[action];
+    coach.append(kbd," ");
+  }
+  coach.append(text);
+}
 function updatePractice() {
-  if (!readPractice(practice, g)) return;
-  if (practice.inputs[practice.inputs.length - 1]?.tick === g.tick) showPracticeInputs();
-  const [kind, result, coach] = practice.result;
+  const changed=readPractice(practice,g);
+  const jumpChanged=readJump(jumpExercise,g);
+  showPracticeCue();
+  if (changed && practice.inputs[practice.inputs.length - 1]?.tick === g.tick) showPracticeInputs();
+  if (changed || jumpChanged) renderPracticeResult();
+}
+function setJumpExercise(on) {
+  jumpExercise=on && practice && !net && jumpAllowed(g) ? jumpSession(g) : null;
+  showPracticeCue(true);
+  if(practice?.result) renderPracticeResult();
+}
+function renderPracticeResult() {
+  const [kind, result] = jumpExercise?.result || practice.result;
   const status = $("practiceResult");
   if (status.dataset.kind !== kind) status.dataset.kind = kind;
   if (status.textContent !== result) status.textContent = result;
-  if ($("practiceCoach").textContent !== coach) $("practiceCoach").textContent = coach;
 }
 function resetPractice(enabled = false) {
+  if (enabled && document.activeElement === $("calExit")) focusArena();
+  w.calibrate(false);
+  $("calAnnouncement").textContent="";
+  calGuardTick=calHurtTick=calJumpTick=-1e6;calHurtSerial=calDamageSeen=0;
+  luluObserve.setOpen(false);
+  jumpExercise = null;
+  timingAid = false;
   practice = enabled ? practiceHistory() : null;
-  $("practiceLab").hidden = !practice;
+  showPracticeCue(true);
+  $("practicePanel").hidden = !practice;
+  $("practiceRetryNotice").textContent = "";
   $("practiceDock").classList.toggle("training", !!practice);
   $("practiceInputs").replaceChildren();
   $("practiceResult").textContent = $("practiceCoach").textContent = "";
@@ -215,7 +295,19 @@ function toast(s) {
   clearTimeout(toastID);
   toastID = setTimeout(() => ($("toast").hidden = true), 3200);
 }
+// Keep the training overlay modal to keyboard and accessibility navigation.
+// Release only the regions we suspended, including on a nested dialog swap.
+const trainingBackground = [];
+let trainingReturn = null;
+function clearTrainingDialog() {
+  const panel = $("panel");
+  if (!panel.classList.contains("trainingFocus")) return;
+  panel.classList.remove("trainingFocus");
+  for (const attr of ["role","aria-modal","aria-labelledby"]) panel.removeAttribute(attr);
+  while (trainingBackground.length) trainingBackground.pop().inert = false;
+}
 function dialog(title, content, close = hide) {
+  clearTrainingDialog();
   $("panel").scrollTop = 0;
   $("panel").innerHTML =
     "<h2>" +
@@ -227,14 +319,50 @@ function dialog(title, content, close = hide) {
   $("shade").hidden = false;
   $("panel").querySelector(".close").onclick = close;
 }
+function focusTrainingDialog(next) {
+  const panel = $("panel");
+  panel.classList.add("trainingFocus");
+  panel.querySelector("h2").id = "trainingDialogTitle";
+  panel.setAttribute("role","dialog");
+  panel.setAttribute("aria-modal","true");
+  panel.setAttribute("aria-labelledby","trainingDialogTitle");
+  for (const region of [$("home"), $("tools"), $("fight")]) {
+    if (region.inert) continue;
+    trainingBackground.push(region);
+    region.inert = true;
+  }
+  if (next) $(next).focus({preventScroll:true});
+}
+function leaveTraining() {
+  home();
+  trainingReturn?.focus({preventScroll:true});
+}
+function resumeTraining() { hide(); focusArena(); }
+function localTeamMatch() {
+  return !net && mode === "ai" && play === "classic" && g?.p.length === 4;
+}
+function leaveLocalTeam() {
+  home();
+  $("home").querySelector('[data-mode="ai"]').focus({preventScroll:true});
+}
 function hide() {
+  clearTrainingDialog();
   $("shade").hidden = true;
   paused = false;
 }
-function updateKeys() {
+function updateKeys(source, contribution = 0) {
   let next = 0;
   for (let k of inputs.values()) next |= k;
-  if (!net) tap |= next & ~mask;
+  if (!net) {
+    const edge = next & ~mask;
+    tap |= edge;
+    // Retain each offline source until the next simulation update so a
+    // browser cancellation can discard its own unconsumed edges, not someone
+    // else's held key or an intentional tap released with pointerup.
+    const pending = tap & contribution;
+    if (source !== undefined && pending)
+      pendingLocalTaps.set(source, (pendingLocalTaps.get(source) || 0) | pending);
+  }
   mask = next;
   net?.keys(mask);
   for (let [k, b] of pressed) b.classList.toggle("pressed", !!(mask & k));
@@ -248,6 +376,7 @@ function reset() {
   inputs.clear();
   updateKeys();
   tap = 0;
+  pendingLocalTaps.clear();
 }
 function home() {
   run=null;
@@ -261,8 +390,9 @@ function home() {
   peers = null;
   meters = [];
   pendingSettle = null;
-  $("linkHint").hidden = true;
+  peerLinkHint = ""; lastLinkSnapshot = NaN; linkClosed = false;
   active = done = false;
+  paintMatchLink("");
   reset();
   hide();
   $("fight").hidden = true;
@@ -334,6 +464,10 @@ function openGame(freePractice = false) {
   resetPractice(freePractice && !net && !!g.drill && !lesson && !g.trial);
   applyLayout();
   refreshHud();
+  // The start button belongs to the dialog after the arena in tab order.
+  // Do not let the first Tab leave the page (and auto-pause). Keep focus on
+  // an existing arena control during a keyboard-initiated practice reset.
+  if (!net && !$("fight").contains(document.activeElement)) focusArena();
   book = scorebook();
   $("versus").className = "";
   if (net) showMatch = entrance($("versus"), g, me, peers, w.portraits, sound);
@@ -384,11 +518,13 @@ function clearLesson() {
   for (const b of pressed.values()) b.classList.remove("targetKey");
 }
 const touchControls = matchMedia("(pointer:coarse), (max-width:960px)");
+// Narrow desktop windows (including browser zoom) still need the bound key.
+const coarseInput = matchMedia("(pointer:coarse)");
 function lessonPrompt(part) {
   const key = controls.find(([action]) => action === part.key)[1];
-  return part.text.replace(/ [A-Z]\b/, touchControls.matches ? "" : " " + key);
+  return part.text.replace(/ [A-Z]\b/, coarseInput.matches ? "" : " " + key);
 }
-touchControls.addEventListener("change", () => {
+coarseInput.addEventListener("change", () => {
   if (lesson && !lesson.advanceAt) $("lessonText").textContent = lessonPrompt(lessons[lesson.index]);
 });
 function teach(index) {
@@ -407,6 +543,8 @@ function teach(index) {
   $("lessonText").textContent = lessonPrompt(part);
   $("tip").hidden = true;
   pressed.get(K[part.key]).classList.add("targetKey");
+  clearTouchMenuOffset();
+  fitTouchMenu();
 }
 function checkLesson() {
   const { index, advanceAt } = lesson;
@@ -425,28 +563,114 @@ function checkLesson() {
   paused = true;
   reset();
   dialog("教学完成！", '<p class="center">五招都学会了。来打一场，试试什么时候进攻、什么时候防守。</p>' +
-    '<div class="row"><button id="freePlay">自由练习</button><button id="firstFight" class="primary">挑战简单电脑</button></div>', home);
+    '<div class="row"><button id="freePlay">自由练习</button><button id="firstFight" class="primary">挑战简单电脑</button></div>', leaveTraining);
   $("freePlay").onclick = () => { setDifficulty(3); cpu(); };
   $("firstFight").onclick = () => { level = 0; cpu(); };
+  focusTrainingDialog("freePlay");
 }
+// Share the pause menu's existing fresh-session path. No new simulation or
+// persistence fields; input capture, contact history and score reset via cpu().
+function resetDrillRound() {
+  const block = g.drill.block, pace = g.drill.pace || 0, jumping = !!jumpExercise, timing = timingAid;
+  cpu();
+  g.drill.block = block;
+  if (practice && pace) setPace(g, pace);
+  if (jumping) setJumpExercise(true);
+  timingAid=timing && !!practice && guardTimingAllowed(g);
+  if (timingAid) showPracticeCue(true);
+}
+function canRetryPractice() {
+  return !!practice && active && !paused && !done && !net && !editing &&
+    $("shade").hidden && $("rotateGuide").hidden;
+}
+$("practiceRetry").onclick = (e) => {
+  if (!canRetryPractice()) return;
+  if (e.detail) $("practiceRetry").blur();
+  resetDrillRound();
+  $("practiceRetryNotice").textContent = "已开始新一轮。本轮成绩已清零，陪练模式不变。";
+};
+function practicePauseBrief() {
+  const pace = g.drill.pace;
+  const level = jumpExercise ? "跳跃落地" : pace ? "接飞弹 · " + paceLabel(g) : g.drill.block ? "破防练习" : "命中练习";
+  const guard = keyboardHints ? '<kbd>' + keyboard.guard + '</kbd> 防御' : "「防御」";
+  const goal = jumpExercise ? "起跳、落地、放开方向站稳，做满 3 次。"
+    : timingAid && pace ? "站稳观察，提示亮起后按" + guard + "。"
+    : pace ? "等飞弹接近时再按" + guard + "。"
+    : g.drill.block ? "连续击打，耗尽绿色护盾后再接一拳。"
+    : "按高亮键靠近，先打中陪练一拳。";
+  const retry = keyboardHints ? '回擂台按 <kbd>F2</kbd> 或点「再练」' : "回擂台点「再练」";
+  return '<div id="practicePauseBrief" class="practiceBrief practiceHelp" aria-label="当前练习说明">' +
+    '<p><strong>' + level + '</strong><span>' + goal + '</span></p>' +
+    '<p><span>' + retry + '。输入栏的 ＋ 表示同帧。</span></p></div>';
+}
+function focusArena() { $("fight").focus({preventScroll:true}); }
+function endCalibration() {
+  w.calibrate(false);
+  focusArena();
+  $("calAnnouncement").textContent="已退出动作外观预览。训练继续。";
+}
+function calibrationBrief() {
+  if (!luluObservationAllowed() || !paused || w.calibrationOpen) return;
+  const panel=$("panel");
+  const clear=()=>{
+    for(const attr of ["role","aria-modal","aria-labelledby","aria-describedby"])panel.removeAttribute(attr);
+    $("fight").inert=false;
+  };
+  const back=()=>{
+    clear();
+    menu();
+    $("calToggle")?.focus({preventScroll:true});
+  };
+  dialog("噜噜 · 动作外观预览",
+    '<div id="calBrief" class="practiceBrief">' +
+    '<p><strong>试用新动作</strong>戒备、地面格挡、匀速前跑、跳跃落地、普通地面受击。</p>' +
+    '<p><strong>其余沿用原动作</strong>例如攻击、冲刺、起步急停、后退、击飞和破防。</p>' +
+    '<p><strong>只改画面</strong>不改变碰撞、伤害或得分。擂台上可随时点「退出预览」。</p></div>' +
+    '<div class="row"><button id="calBack" type="button">返回训练菜单</button>' +
+    '<button id="calEnable" type="button" class="primary">启用外观预览</button></div>',back);
+  panel.querySelector("h2").id="calBriefTitle";
+  panel.setAttribute("role","dialog");
+  panel.setAttribute("aria-modal","true");
+  panel.setAttribute("aria-labelledby","calBriefTitle");
+  panel.setAttribute("aria-describedby","calBrief");
+  $("fight").inert=true;
+  $("calBack").onclick=back;
+  $("calEnable").onclick=()=>{
+    if(!luluObservationAllowed())return back();
+    clear();
+    luluObserve.setOpen(false);
+    hide();
+    w.calibrate(true);
+    focusArena();
+    $("calAnnouncement").textContent="已启用动作外观预览。仅改画面。";
+  };
+  $("calBack").focus({preventScroll:true});
+}
+$("calExit").onclick=()=>{
+  if(!w.calibrationOpen || !canRetryPractice())return;
+  endCalibration();
+};
 function menu() {
   if (!active || done) return;
   reset();
   paused = !net;
   if (lesson) {
     dialog("教学暂停", '<p class="center">' + lessonPrompt(lessons[lesson.index]) + '</p>' +
-      '<div class="row"><button id="leave">回大厅</button><button id="restart">重试这步</button><button id="resume" class="primary">继续</button></div>');
-    $("leave").onclick = home;
+      '<div class="row"><button id="leave">回大厅</button><button id="restart">重试这步</button><button id="resume" class="primary">继续</button></div>',resumeTraining);
+    $("leave").onclick = leaveTraining;
     $("restart").onclick = () => teach(lesson.index);
-    $("resume").onclick = hide;
+    $("resume").onclick = resumeTraining;
+    focusTrainingDialog("resume");
     return;
   }
+  const localTeam = localTeamMatch();
+  const resume = practice || localTeam ? resumeTraining : hide;
   dialog(
     g.drill ? "练习暂停" : paused ? "对战暂停" : "联机对战仍在继续",
     "<p>" +
       skills(g.p[me].id) +
       "</p>" +
-      (practice ? '<p class="practiceHelp">收到输入不等于成功出招，＋ 表示同帧。<br>点飞弹切换定拍或变拍，飞弹近身时按防御。</p>' : "") +
+      (practice ? practicePauseBrief() : "") +
       (g.drill
         ? '<div class="row"><button id="block">陪练 · ' +
           (g.drill.pace ? "切换防御" : g.drill.block ? "持续防御" : "站立") +
@@ -454,30 +678,61 @@ function menu() {
           (practice ? '<button id="drillPace">飞弹 · ' + paceLabel(g) + '</button>' : "") +
           '<button id="restart">重置站位</button></div>'
         : "") +
+      ((luluObservationAllowed() || practice && (jumpAllowed(g) || guardTimingAllowed(g))) ? '<div class="row">' +
+        (practice && jumpAllowed(g) ? '<button id="jumpExerciseToggle" aria-pressed="' + !!jumpExercise + '">' + (jumpExercise ? '退出跳跃落地' : '练习跳跃落地') + '</button>' : "") +
+        (practice && guardTimingAllowed(g) ? '<button id="guardTimingToggle" aria-pressed="' + timingAid + '">' + (timingAid ? '关闭防御时机提示' : '开启防御时机提示') + '</button>' : "") +
+        (luluObservationAllowed() ? '<button id="luluObsToggle">' + (luluObserve.open ? '关闭动作观察' : '开启噜噜动作观察') + '</button>' : "") +
+        '</div>' : "") +
+      (luluObservationAllowed() ? '<div class="row"><button id="calToggle">'+(w.calibrationOpen?'退出动作外观预览':'动作外观预览…')+'</button></div>' : "") +
       '<div class="row">' +
       (!net ? '<button id="battlePads">调整按键</button>' : "") +
       '<button id="leave">退出对战</button><button id="resume" class="primary">继续</button></div>',
+    resume,
   );
   if (g.drill) {
     if (practice) $("drillPace").onclick = () => {
       cyclePace(g);
-      hide();
+      if (!guardTimingAllowed(g)) timingAid=false;
+      if (jumpExercise) setJumpExercise(false);
+      resumeTraining();
     };
     $("block").onclick = () => {
       if (practice) setPace(g, 0);
       g.drill.block = !g.drill.block;
-      hide();
+      timingAid=false;
+      if (jumpExercise) setJumpExercise(false);
+      if (practice) resumeTraining(); else hide();
     };
-    $("restart").onclick = () => {
-      const block = g.drill.block;
-      const pace = g.drill.pace || 0;
-      cpu();
-      g.drill.block = block;
-      if (practice && pace) setPace(g, pace);
-    };
+    $("restart").onclick = resetDrillRound;
   }
-  $("leave").onclick = home;
-  $("resume").onclick = hide;
+  $("leave").onclick = practice ? leaveTraining : localTeam ? leaveLocalTeam : home;
+  $("resume").onclick = resume;
+  if (practice || localTeam) focusTrainingDialog("resume");
+  if ($("guardTimingToggle")) $("guardTimingToggle").onclick = () => {
+    if (!practice || net || !guardTimingAllowed(g)) return;
+    timingAid=!timingAid;
+    resumeTraining();
+    showPracticeCue(true);
+  };
+  if ($("jumpExerciseToggle")) $("jumpExerciseToggle").onclick = () => {
+    if (!practice || net || !jumpAllowed(g)) return;
+    const on=!jumpExercise;
+    resumeTraining();
+    setJumpExercise(on);
+  };
+  if ($("luluObsToggle")) $("luluObsToggle").onclick = () => {
+    if(!luluObservationAllowed())return;
+    const open=!luluObserve.open;
+    resumeTraining();
+    if(open)w.calibrate(false);
+    luluObserve.setOpen(open);
+  };
+  if ($("calToggle")) $("calToggle").onclick=()=>{
+    if(!luluObservationAllowed())return;
+    if(!w.calibrationOpen){calibrationBrief();return;}
+    hide();
+    endCalibration();
+  };
   if ($("battlePads"))
     $("battlePads").onclick = () => {
       hide();
@@ -487,7 +742,7 @@ function menu() {
 function finish(receipt = null) {
   done = true;
   book.update(g);
-  $("linkHint").hidden = true;
+  paintMatchLink("");
   const myTeam = teamOf(g, me),
     win = g.winner === myTeam,
     vs = g.mode==="brawl" ? (win?"最后幸存":"乱斗结束") : g.trial ? "评价 "+g.trial.grade : g.score[myTeam] + " ∶ " + g.score[1 - myTeam],
@@ -499,6 +754,8 @@ function finish(receipt = null) {
     .filter(Boolean);
   // 联机对局保留连接，支持原地再来一局；人机仍断开。
   const onlineMatch = !!net;
+  const localTeam = localTeamMatch();
+  const leaveResult = localTeam ? leaveLocalTeam : home;
   if (!onlineMatch) {
     net?.stop();
     net = null;
@@ -536,7 +793,7 @@ function finish(receipt = null) {
   const replay = advance ? "进入下一关" : mode === "ai" ? "再来一场" : mode === "friend" ? "再来一局" : "再匹配一局";
   dialog(run?.kind==="survival" ? "生存挑战 · "+(run.n+Number(win))+" 胜" : run?.kind==="story" ? (win ? advance ? "闯关成功" : "全部通关" : "未达关卡目标") : g.winner < 0 ? "平局" : g.forfeit ? "对方离场 · 胜利" : win ? "胜利！" : "惜败",
     resultCard(book.stats[me], vs, w.portraits[g.p[me].id], pets[g.p[me].id][0] + "　·　" + stages[g.map], replay, win),
-    home);
+    leaveResult);
   if(!g.drill && !lesson){
     const previous=profile;
     const result=career.award(previous,{id:starter,win,perfect,comeback:behind,low:lowLife});
@@ -550,7 +807,8 @@ function finish(receipt = null) {
       (result.earned.length?"　解锁 "+result.earned.join(" / "):"")+(kept?"":"　仅本次有效");
     $("panel").querySelector(".numbers").after(summary);
   }
-  $("back").onclick = home;
+  $("back").onclick = leaveResult;
+  if (localTeam) focusTrainingDialog("again");
   $("again").onclick = () => {
     if (onlineMatch && mode === "friend" && !window.PET_CONFIG.cloudEnv) {
       // 原地重开：本人投赞成票，等待所有真人玩家一致后服务端重开同一批座位。
@@ -576,14 +834,15 @@ function finish(receipt = null) {
 }
 // Keep focus in the draft or control reference while the lobby is dimmed.
 $("panel").addEventListener("keydown", e => {
-  if (e.key !== "Tab" || !$("panel").querySelector(".draftGrid, .manual")) return;
+  if (e.key !== "Tab" || !($("panel").classList.contains("trainingFocus") ||
+      $("panel").querySelector(".draftGrid, .manual, #calBrief"))) return;
   const items = [...$("panel").querySelectorAll("button:enabled, input:enabled")];
   const first = items[0], last = items.at(-1);
   if (e.target !== (e.shiftKey ? first : last)) return;
   e.preventDefault();
   (e.shiftKey ? last : first).focus();
 });
-function guide() {
+function guide(previousTab, fromEditor = false) {
   const details = {
     left: "向左移动", right: "向右移动", jump: "跃过飞弹", dash: "快速接近或后撤",
     hit: "按住打出三连击", guard: "按住抵挡攻击", one: "发射飞弹",
@@ -635,15 +894,17 @@ function guide() {
       tabs[next].focus();
     };
   });
-  const initial = touchControls.matches ? 1 : 0;
+  const initial = Number.isInteger(previousTab) ? previousTab : coarseInput.matches ? 1 : 0;
   show(initial);
-  tabs[initial].focus({preventScroll:true});
+  focusTrainingDialog();
+  (fromEditor ? $("manualEdit") : tabs[initial]).focus({preventScroll:true});
   $("manualEdit").onclick = () => {
+    const tab=tabs.findIndex(b=>b.classList.contains("pick"));
     hide();
-    openPadEditor("home");
-    if (tabs[0].classList.contains("pick")) bindings.show(true);
+    openPadEditor("manual",tab);
+    if (tab===0) bindings.show(true);
   };
-  $("manualStart").onclick = () => teach(0);
+  $("manualStart").onclick = () => { trainingReturn = $("guide"); teach(0); };
 }
 const specials = [
   "防御＋专属蓄力，松开专属重击",
@@ -672,9 +933,64 @@ function skillList(i) {
   );
 }
 import { slide, layoutPads } from "./touch.js";
+function clearTouchMenuOffset() {
+  for (const el of [$("pause"), $("lesson")]) el.style.removeProperty("translate");
+}
+// A saved layout belongs to the player. Only the menu moves, never a pad or
+// its stored offsets. Measure on entry, edit completion and resize, not per tick.
+function fitTouchMenu() {
+  if (!active || !touchControls.matches) return;
+  const pause = $("pause"), lessonBox = $("lesson");
+  const rect = (el) => el.getBoundingClientRect();
+  const menu = rect(pause), card = rect(lessonBox);
+  const overlap = (a, b, x = 0, y = 0, gap = 0) =>
+    a.left + x < b.right + gap && a.right + x > b.left - gap &&
+    a.top + y < b.bottom + gap && a.bottom + y > b.top - gap;
+  // In compact landscape the lesson strip surrounds pause. Move them together,
+  // including the hint above the strip, so Skip cannot swallow a skill press.
+  const together = !lessonBox.hidden && overlap(menu, card);
+  const parts = together ? [menu, card, rect($("lessonText"))] : [menu];
+  const area = {
+    left: Math.min(...parts.map(r => r.left)), top: Math.min(...parts.map(r => r.top)),
+    right: Math.max(...parts.map(r => r.right)), bottom: Math.max(...parts.map(r => r.bottom)),
+  };
+  const pads = Array.from($("controls").querySelectorAll(".pad button"), rect);
+  if (!pads.some(r => overlap(area, r))) return;
+  const avoid = [...pads];
+  for (const el of document.querySelectorAll("#practiceDock.training,#calHud,#luluObs")) {
+    const r = rect(el);
+    if (r.width && r.height) avoid.push(r);
+  }
+  if (!together && !lessonBox.hidden) avoid.push(card);
+  const lane = rect($("controls"));
+  const top = Math.max(rect($("hud")).bottom, rect($("timer")).bottom) + 4;
+  // The closest disjoint placement lies at the current position or on an
+  // obstacle edge. Prefer the bottom lane and leave the controls' safe insets.
+  const xs = [0], ys = [0];
+  for (const r of avoid) {
+    xs.push(r.left - area.right - 4, r.right - area.left + 4);
+    ys.push(r.top - area.bottom - 4, r.bottom - area.top + 4);
+  }
+  let best;
+  for (const y of ys) {
+    if (y > 0 || area.top + y < top) continue;
+    for (const x of xs) {
+      if (area.left + x < lane.left || area.right + x > lane.right) continue;
+      const cost = Math.abs(x) + Math.abs(y) * 2;
+      if (best && cost >= best.cost) continue;
+      if (!avoid.some(r => overlap(area, r, x, y, 4))) best = {x,y,cost};
+    }
+  }
+  if (!best) return;
+  pause.style.translate = "calc(-50% + " + best.x + "px) " + best.y + "px";
+  if (together) lessonBox.style.translate = pause.style.translate;
+}
 function applyLayout() {
-  layoutPads($("controls"), layout.get(), $("pause"));
-  applyPadOffsets(layout.get(), false);
+  clearTouchMenuOffset();
+  const cfg = layout.get();
+  layoutPads($("controls"), cfg, $("pause"));
+  applyPadOffsets(cfg, false);
+  fitTouchMenu();
 }
 function measurePadBase() {
   const btns = [...$("controls").querySelectorAll(".pad button")];
@@ -742,9 +1058,9 @@ function applyPadOffsets(cfg, useCache = true) {
   }
   if (!useCache) for (const b of btns) b.style.removeProperty("transition");
 }
-function openPadEditor(from) {
+function openPadEditor(from, manualTab) {
   if (editing) return;
-  if (from === "home") {
+  if (from === "home" || from === "manual") {
     // 编辑器只借用练习画面，不改下一场的人数、模式或电脑难度。
     me = 0;
     ai = {};
@@ -752,10 +1068,11 @@ function openPadEditor(from) {
     openGame();
     paused = true;
   } else paused = true;
-  editing = { from, draft: JSON.parse(JSON.stringify(layout.get())) };
+  editing = { from, manualTab, draft: JSON.parse(JSON.stringify(layout.get())) };
   bindings.start(keyboard);
   if (!editing.draft.keys) editing.draft.keys = {};
   document.body.classList.add("pad-editing");
+  clearTouchMenuOffset();
   $("editBar").hidden = false;
   measurePadBase();
   applyPadOffsets(editing.draft);
@@ -763,7 +1080,7 @@ function openPadEditor(from) {
 }
 function closePadEditor(save) {
   if (!editing) return;
-  const { from, draft } = editing;
+  const { from, manualTab, draft } = editing;
   reset();
   bindings.show(false);
   editing = null;
@@ -777,10 +1094,11 @@ function closePadEditor(save) {
     message = saveKeys(keyboard) ? "按键设置已保存" : "存储不可用，改键仅在本次打开时生效";
   }
   syncKeys(keyboard);
-  if (practice && save) showPracticeInputs();
-  if (from === "home") {
+  if (practice && save) { showPracticeInputs(); showPracticeCue(true); }
+  if (from === "manual" || from === "home") {
     home();
-    $("padBtn").focus({ preventScroll:true });
+    if (from === "manual") guide(manualTab,true);
+    else $("padBtn").focus({ preventScroll:true });
   } else {
     applyLayout();
     menu();
@@ -1311,7 +1629,7 @@ function setStage(button, i) {
   button.innerHTML = stageLabel(i);
 }
 
-function select(kind, code = "") {
+function select(kind, code = "", launcher = null) {
   mode = kind;
   if(play==="brawl")format=2;
   if(play==="boss")format=1;
@@ -1325,8 +1643,8 @@ function select(kind, code = "") {
     random: "快速对战",
     rank: "排位赛",
   };
-  const homeButton = play === "classic" ? document.querySelector('[data-mode="' + kind + '"]')
-    : $(play === "boss" ? "adventure" : "playMode");
+  const homeButton = launcher || (play === "classic" ? document.querySelector('[data-mode="' + kind + '"]')
+    : $(play === "boss" ? "adventure" : "playMode"));
   const modeName = play === "boss" ? "双人合作 · 白虎首领" : modes.find(m => m.id === play)?.name;
   const options = (key, choices, current) => choices.map(([value, name]) =>
     '<button data-' + key + '="' + value + '" class="' +
@@ -1337,7 +1655,8 @@ function select(kind, code = "") {
     : '<div role="group" aria-label="赛制">' + options("format", [[1,"1v1"],[2,"2v2"]], format) + '</div>';
   const aiLevels = [[0,"简单"],[1,"普通"],[2,"困难"]];
   if (format === 1 && play === "classic") aiLevels.push([3,"练习"]);
-  const seats = format === 1 ? [["foe", "对手"]] : [
+  const selectingPractice = kind === "ai" && level === 3;
+  const seats = format === 1 ? [["foe", selectingPractice ? "陪练" : "对手"]] : [
     ["mate", play === "brawl" ? "对手一" : "队友"],
     ["foe", play === "brawl" ? "对手二" : "对手"],
     ["foe2", play === "brawl" ? "对手三" : "对手二"],
@@ -1369,7 +1688,7 @@ function select(kind, code = "") {
               : '<p class="idTip">排位赛需要绑定手机号或邮箱账号，1v1 与 2v2 共用积分；游客身份仍可玩普通匹配。</p>') +
             '<button class="primary action" id="begin">开始匹配</button>'
           : '<button class="primary action" id="begin">开始匹配</button>';
-  const title = labels[kind] + (play !== "classic" && play !== "boss" && play !== "brawl" ?
+  const title = (selectingPractice ? "自由练习" : labels[kind]) + (play !== "classic" && play !== "boss" && play !== "brawl" ?
     '<small> · ' + modeName + '</small>' : "");
   dialog(title,
     '<div class="draftFormat">' + formatRow + '</div><div class="matchDraft">' +
@@ -1382,10 +1701,11 @@ function select(kind, code = "") {
     () => { hide(); homeButton?.focus({preventScroll:true}); }
   );
   function render(selector, typed = $("code")?.value, scroll = $("panel").scrollTop) {
-    select(kind, typed);
+    select(kind, typed, launcher);
     $("panel").scrollTop = scroll;
     $("panel").querySelector(selector).focus({preventScroll:true});
   }
+  if (selectingPractice) focusTrainingDialog();
   $("panel").querySelector("[data-pet].pick").focus({preventScroll:true});
   for (const b of document.querySelectorAll("[data-format]")) {
     b.onclick = () => {
@@ -1409,6 +1729,7 @@ function select(kind, code = "") {
     const scroll = $("panel").scrollTop;
     const back = () => render(selector, typed, scroll);
     dialog(title, content, back);
+    if (selectingPractice) focusTrainingDialog();
     const grid = $("panel").querySelector(".draftGrid");
     wireGrid(grid, i => { pick(i); back(); });
     grid.querySelector(".pick").focus();
@@ -1454,6 +1775,7 @@ function select(kind, code = "") {
       };
     });
     $("begin").onclick = () => {
+      if (selectingPractice) trainingReturn = homeButton;
       pendingSettle = null;
       cpu();
     };
@@ -1537,6 +1859,8 @@ function online(type, code, requeue = false) {
     return;
   }
   if (type === "create" || type === "join") pendingSettle = null;
+  peerLinkHint = ""; lastLinkSnapshot = NaN; linkClosed = false;
+  paintMatchLink("");
   const size = format;
   wait(
     type === "random" && size === 2
@@ -1707,6 +2031,8 @@ function online(type, code, requeue = false) {
     },
     (d) => {
       if (d.roomClosed) {
+        linkClosed = true;
+        paintMatchLink("");
         const button = $("again");
         if (button && mode === "friend") {
           button.disabled = false;
@@ -1753,7 +2079,9 @@ function online(type, code, requeue = false) {
           const role = g.p[seat].team === g.p[me].team ? "队友" : "对手";
           return role + " " + pets[g.p[seat].id][0] + " 断线 · " + seconds + " 秒";
         }).join(" / ");
-        showLinkHint(offline || "");
+        peerLinkHint = offline || "";
+        lastLinkSnapshot = performance.now();
+        paintMatchLink();
         if (g.phase === "end" && !done) finish(d.receipt);
         return;
       }
@@ -1823,10 +2151,12 @@ function online(type, code, requeue = false) {
     },
   );
 }
-function showLinkHint(text) {
-  const el = $("linkHint");
-  if (text !== el.textContent) el.textContent = text;
-  el.hidden = !text;
+function paintMatchLink(status = net?.status ?? "") {
+  const inMatch = active && !!net && !done && !linkClosed && g?.phase !== "end";
+  const view = matchLinkNotice({ active, onlineMatch: !!net, done, terminal: linkClosed,
+    phase: g?.phase, status, reconnecting: !!net?.reconnecting, ageMs: performance.now() - lastLinkSnapshot,
+    remainingTicks: g?.clock ?? 0 });
+  paintLinkNotice(linkHud, view, inMatch ? peerLinkHint : "");
 }
 // 固定身份和血条节点只在开局时创建。每帧只更新变化的数值。
 function setupMeters() {
@@ -1872,6 +2202,15 @@ function objective(){
   if(g.drops)return "绿 · 恢复　黄 · 能量　红 · 冲击　蓝 · 护盾";
   return "";
 }
+function teamKnockoutTitle(game) {
+  return game.phase === "round" && game.p.length === 4 && !game.bench && !game.boss &&
+    !game.drill && !game.timeout && (!game.mode || game.mode === "classic") && game.winner >= 0 &&
+    game.p.some(p => p.team === game.winner && p.hp > 0) &&
+    game.p.every(p => p.team === game.winner || p.hp === 0) && game.fx.some(e =>
+      e.kind === "ko" && game.p[e.i]?.team === game.winner && game.p[e.i].hp > 0 &&
+      game.tick - e.tick >= 0 && game.tick - e.tick <= 138);
+}
+
 function hud() {
   const mine=g.p[me];
   if(mine.hp>0 && mine.hp<=10)lowLife=true;
@@ -1898,16 +2237,32 @@ function hud() {
       if (b.style.width !== width) b.style.width = width;
     });
   }
+  $("timer").classList.toggle("overtimeClock", !!g.ot && !g.drill && g.p.length === 2);
   $("timer").firstChild.textContent = g.drill
     ? "∞"
     : g.ot
       ? "加时 " + Math.ceil((g.extra ?? 900) / 60)
       : Math.ceil(g.clock / 60);
-  $("timer").lastChild.textContent = g.drill
+  const roundNumber = $("timer").querySelector("small");
+  const roundCaption = g.drill
     ? "练习"
     : "第 " + g.round + " 回合";
+  if (roundNumber.firstChild?.nodeType === 3) roundNumber.firstChild.nodeValue = roundCaption;
+  else roundNumber.prepend(roundCaption);
   let who = g.p.find((a) => a.act === "super"),
     combo = g.p.find((a) => a.combo > 1 && (a.team === myTeam || format === 1));
+  const knockoutTitle = g.phase === "round" && g.p.length === 2 && g.winner >= 0 &&
+    g.p.some(p => p.team !== g.winner && !p.hp) &&
+    g.fx.some(e => e.kind === "ko" && g.p[e.i]?.team === g.winner && g.tick-e.tick <= 138);
+  const roundMark = $("announce");
+  const parked = knockoutTitle && g.wait < 108;
+  const teamParked = g.wait < 108 && teamKnockoutTitle(g), timer = $("timer");
+  roundMark.classList.toggle("roundFinishLabel",parked);
+  roundMark.classList.toggle("teamKoFinish",teamParked);
+  if (parked) roundMark.dataset.mini = g.winner === myTeam ? "胜" : "负";
+  const titleSlot = teamParked ? timer : parked ? roundNumber : null;
+  if (titleSlot && roundMark.parentNode !== titleSlot) titleSlot.appendChild(roundMark);
+  else if (!titleSlot && (roundMark.parentNode === roundNumber || roundMark.parentNode === timer)) $("objective").after(roundMark);
   $("announce").textContent =
     g.phase === "ready"
       ? g.wait > 9
@@ -1982,10 +2337,11 @@ for (let list of [controls.slice(0, 4), controls.slice(4)]) {
         return;
       }
       if (!active || paused || done || !$("shade").hidden) return;
+      if (practice && keyboardHints) { keyboardHints=false; showPracticeCue(true); }
       const dir = name === "left" || name === "right";
       capturePad(e, b, dir ? { y: e.clientY, d: K[name] } : null);
       inputs.set(e.pointerId, K[name]);
-      updateKeys();
+      updateKeys(captures.get(e.pointerId), K[name]);
     };
     b.onpointermove = (e) => {
       if (editing) {
@@ -1994,7 +2350,7 @@ for (let list of [controls.slice(0, 4), controls.slice(4)]) {
       }
       if (!inputs.has(e.pointerId)) return;
       const current = inputs.get(e.pointerId);
-      const origin = captures.get(e.pointerId)?.anchor;
+      const contact = captures.get(e.pointerId), origin = contact?.anchor;
       if (origin) {
         const next = slide(
           origin,
@@ -2006,7 +2362,7 @@ for (let list of [controls.slice(0, 4), controls.slice(4)]) {
         );
         if (current !== next) {
           inputs.set(e.pointerId, next);
-          updateKeys();
+          updateKeys(contact, next);
         }
         return;
       }
@@ -2017,7 +2373,7 @@ for (let list of [controls.slice(0, 4), controls.slice(4)]) {
         for (const [key, el] of pressed)
           if (el === under && current !== key) {
             inputs.set(e.pointerId, key);
-            updateKeys();
+            updateKeys(contact, key);
             break;
           }
       } else {
@@ -2056,9 +2412,15 @@ document.addEventListener(
 // 微信 WebView 里抬起事件可能在元素外丢失，导致虚拟按键粘住持续触发。
 // 用 window 捕获阶段兜底清除对应指针，并对窗口尺寸/焦点变化清空全部输入。
 function clearPointer(e) {
-  if (!captures.delete(e.pointerId)) return;
+  const contact = captures.get(e.pointerId);
+  if (!contact) return;
+  captures.delete(e.pointerId);
   endPad(e);
   if (inputs.delete(e.pointerId)) updateKeys();
+  if (e.type !== "pointerup" && pendingLocalTaps.delete(contact)) {
+    tap = 0;
+    for (const edge of pendingLocalTaps.values()) tap |= edge;
+  }
 }
 addEventListener("pointerup", clearPointer, true);
 addEventListener("pointercancel", clearPointer, true);
@@ -2088,19 +2450,46 @@ addEventListener("keydown", (e) => {
     else menu();
     return;
   }
+  if (e.code === "F2" && canRetryPractice() && !e.altKey && !e.ctrlKey &&
+      !e.metaKey && !e.shiftKey && !e.isComposing &&
+      !e.target?.closest?.("input,textarea,select,[contenteditable]")) {
+    e.preventDefault();
+    if (!e.repeat) {
+      keyboardHints = true;
+      $("practiceRetry").click();
+    }
+    return;
+  }
+  // Space jumps from the arena, but must activate a deliberately focused
+  // button. Virtual pad presses share the ordinary keyup/reset path. Never
+  // let a long Enter both open the pause dialog and press its new default.
+  const activate = e.code === "Space" || e.code === "Enter" || e.code === "NumpadEnter";
+  if (activate && !net && active && e.repeat && e.target?.closest?.("#fight button, #panel button")) {
+    e.preventDefault();
+    return;
+  }
+  if (activate && (e.target === $("practiceRetry") || e.target === $("calExit") ||
+      e.target?.closest?.("#luluObs button") ||
+      (!net && (e.target === $("pause") || e.target === $("skipLesson"))))) {
+    if (e.repeat) e.preventDefault();
+    return;
+  }
+  const pad = !net && activate && e.target?.closest?.("#controls .pad button[data-action]");
+  const action = pad ? K[pad.dataset.action] : codes[e.code];
   if (
     !active ||
     paused ||
     done ||
     !$("shade").hidden ||
-    !codes[e.code] || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
+    !action || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
     (practice && e.target?.closest?.("input,textarea,select,[contenteditable]"))
   )
     return;
   e.preventDefault();
   if (e.repeat) return;
-  inputs.set(e.code, codes[e.code]);
-  updateKeys();
+  if (practice && !keyboardHints) { keyboardHints=true; showPracticeCue(true); }
+  inputs.set(e.code, action);
+  updateKeys(e.code, action);
 });
 addEventListener("keyup", (e) => {
   if (inputs.delete(e.code)) updateKeys();
@@ -2141,18 +2530,25 @@ $("audio").onclick = () => {
   };
 };
 $("guide").onclick = guide;
-$("learn").onclick = () => teach(0);
+$("learn").onclick = () => { trainingReturn = $("learn"); teach(0); };
 $("training").onclick = () => {
-  dialog("训练基地", '<div class="row"><button id="tutorial">新手教学</button><button class="primary" id="drills">自由练习</button></div>');
-  $("tutorial").onclick = () => teach(0);
+  dialog("训练基地",
+    '<div id="practiceLaunchBrief" class="practiceBrief">' +
+    '<p><strong>自由练习 · 起手目标</strong><span>按高亮键靠近陪练，先命中一拳。</span></p>' +
+    '<p><span>想重来，可点「再练」或按键盘 <kbd>F2</kbd>。陪练模式不变。</span></p>' +
+    '</div><div class="row"><button id="tutorial">新手教学</button>' +
+    '<button class="primary" id="drills" aria-describedby="practiceLaunchBrief">自由练习</button></div>',
+    () => { hide(); $("training").focus({preventScroll:true}); });
+  focusTrainingDialog("drills");
+  $("tutorial").onclick = () => { trainingReturn = $("training"); teach(0); };
   $("drills").onclick = () => {
     play = "classic";
     format = 1;
     setDifficulty(3);
-    select("ai");
+    select("ai", "", $("training"));
   };
 };
-$("skipLesson").onclick = home;
+$("skipLesson").onclick = leaveTraining;
 $("padBtn").onclick = () => openPadEditor("home");
 $("editKeys").onclick = () => {
   if (!editing) return;
@@ -2166,7 +2562,12 @@ $("playMode").onclick = () => openPlayMenu();
 $("editReset").onclick = () => {
   if (!editing) return;
   if (!$("keyEditor").hidden) return bindings.restore();
+  // Reset is a preview: discard a pending drag and its cached transforms.
+  // Only Save commits; Cancel must still return to the previous layout.
+  endPad();
   editing.draft = layout.normalize(null);
+  layoutPads($("controls"), editing.draft, $("pause"));
+  measurePadBase();
   applyPadOffsets(editing.draft);
   toast("已恢复默认布局，点击保存生效");
 };
@@ -2321,6 +2722,7 @@ for (const [i, p] of pets.entries()) {
 }
 $("galleryClose").onclick = closeGallery;
 $("tryout").onclick = () => {
+  trainingReturn = $("galleryOpen");
   closeGallery();
   play = "classic";
   mode = "ai";
@@ -2379,8 +2781,14 @@ function loop(now) {
       );
       step(g, keys);
       if (practice) updatePractice();
+      if (luluObserve.listening && practice && !net && !editing && g.drill) {
+        // Scalars and read-only event observations; this panel never writes to g.
+        const actor=g.p[me];
+        luluObserve.onFrameEvent({events:g.fx,tick:g.tick,target:me,fighter:actor.id,x:actor.x,dir:actor.dir,y:actor.y,vy:actor.vy,hp:actor.hp,action:actor.act,phase:g.phase});
+      }
       book.update(g);
       tap = 0;
+      pendingLocalTaps.clear();
       sum -= 1000 / 60;
       if (lesson) checkLesson();
     }
@@ -2396,9 +2804,15 @@ function loop(now) {
   const state =
     g && net ? net.view(g, performance.now()) : sampleLocal(g, shownSub);
   const quality = net?.status ?? "";
-  if (net?.reconnecting) showLinkHint("正在重连 · 对局仍在继续");
+  paintMatchLink(quality);
   if ($("quality").textContent !== quality) $("quality").textContent = quality;
   if (preview?.turn) animateTurn(now);
+  if(luluObserve.open){
+    if(!luluObservationAllowed() || done)luluObserve.setOpen(false);
+    else luluObserve.frame(now,paused||!!editing||!$("shade").hidden||!$("rotateGuide").hidden||document.hidden);
+  }
+  if(w.calibrationOpen && (!luluObservationAllowed() || done))w.calibrate(false);
+  const calContext=w.calibrationOpen && g && !preview && !paused && !editing && $("shade").hidden && !document.hidden ? calRead(g,me):null;
   w.draw(
     state,
     [hero, foe],
@@ -2408,7 +2822,7 @@ function loop(now) {
     paused,
     preview,
     shownSub,
-    me,profile.wear,
+    me,profile.wear,calContext,
   );
   requestAnimationFrame(loop);
 }

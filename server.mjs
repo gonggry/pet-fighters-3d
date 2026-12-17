@@ -14,16 +14,30 @@ if (!existsSync(new URL("dist/index.html", import.meta.url)))
 // The same self-contained build is the offline deliverable. Split textures once on boot.
 export function webBundle(html) {
   const assets = new Map();
-  const online = html.toString("utf8").replace(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/g, (_,data) => {
+  let online = html.toString("utf8").replace(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/g, (_,data) => {
     const buf = Buffer.from(data,"base64");
     const id = createHash("sha256").update(buf).digest("hex").slice(0,20);
     const path = "/assets/" + id + ".webp";
     assets.set(path,buf);
     return "."+path;
   });
-  return {home:Buffer.from(online),assets};
+  // Only the new explicit marker opts in. Old portable pages retain inline bytes.
+  let observer = null;
+  const marker = /<script type="application\/octet-stream" id="luluObsModel" data-http-split="observer-v1">([A-Za-z0-9+/=]+)<\/script>/g;
+  const optionalModels = [...online.matchAll(marker)];
+  if (optionalModels.length === 1) {
+    const model = optionalModels[0], bytes = Buffer.from(model[1],"base64");
+    const sha = createHash("sha256").update(bytes).digest("hex");
+    if (bytes.length === 1333877 && sha === "c010a551d9747c9ab58a9640cf3c4136ab0c06f46b6dfb36c851914cffdac109") {
+      const path = "/assets/lulu-observer-" + sha + ".glb.gz";
+      observer = {path, bytes, sha};
+      online = online.replace(model[0], () => '<script type="application/octet-stream" id="luluObsModel" data-observer-src=".' + path +
+        '" data-observer-sha="' + sha + '" data-observer-bytes="' + bytes.length + '"></script>');
+    }
+  }
+  return {home:Buffer.from(online),assets,observer};
 }
-const { home, assets } = webBundle(readFileSync(new URL("dist/index.html", import.meta.url)));
+const { home, assets, observer } = webBundle(readFileSync(new URL("dist/index.html", import.meta.url)));
 const homeHash = createHash("sha1").update(home).digest("hex").slice(0, 16);
 // 压缩结果进程内只算一次；br(q5) 对已内联 base64 贴图的页面仍有收益且首包可省数百 KB。
 let encodedHome;
@@ -669,6 +683,18 @@ export function arena(options = {}) {
         "Cache-Control":"public, max-age=31536000, immutable",
       });
       return res.end(req.method === "HEAD" ? undefined : asset);
+    }
+    if (observer?.path === path && (req.method === "GET" || req.method === "HEAD")) {
+      const etag = '"sha256-' + observer.sha + '"';
+      const headers = {
+        "Content-Type":"application/octet-stream",
+        "Cache-Control":"public, max-age=31536000, immutable",
+        "X-Content-Type-Options":"nosniff",
+        ETag:etag,
+      };
+      if (req.headers["if-none-match"] === etag) {res.writeHead(304,headers);return res.end();}
+      res.writeHead(200,{...headers,"Content-Length":observer.bytes.length});
+      return res.end(req.method === "HEAD" ? undefined : observer.bytes);
     }
     if (path === "/api/health") return json({ ok: true, version });
     if (path === "/api/stats") {

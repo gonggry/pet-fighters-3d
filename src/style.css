@@ -2103,6 +2103,12 @@ textarea,
   background: #682929ed;
   padding: .45em 1em;
 }
+#timer[data-sync-pending] strong { color: #ffe9ac; opacity: .82; }
+#timerSync { display:block; margin:.16em auto 0; padding:.13em .32em; width:max-content; max-width:100%;
+  border-radius:.35em; color:#fff1bf; background:#323141; font-size:clamp(10px,1.2em,13px); white-space:nowrap; }
+#timerSync[hidden] { display:none; }
+#timer[data-sync-pending] ~ #quality { visibility:hidden; }
+#linkLive { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; pointer-events:none; }
 #controls .pad button.targetKey {
   outline: .27em solid #fff;
   outline-offset: .1em;
@@ -2781,4 +2787,388 @@ body.playing #land {filter:saturate(.89) blur(1.6px)}
   #panel:has(#drillPace) p { margin-block: .62em; }
   #panel:has(#drillPace) #block { flex-grow: 1.43; }
   #panel:has(#drillPace) .practiceHelp { font-size: clamp(11px, 3.3vw, 13px); }
+}
+
+/* Free-practice prompt: a fixed marker rather than a moving, tappable overlay.
+   Keep normal pressed/focus states and the user's saved hit areas intact. */
+body:not(.pad-editing) #controls .pad button.practiceCue:not(.pressed) {
+  border-color:#9ffff0;
+  box-shadow:inset 0 0 0 2px #07586f, inset 0 0 0 4px #93ffde,
+    0 0 0 1px #0b2749, 0 0 .74em #4effd078;
+}
+#practiceCoach kbd {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:1.28em;
+  border:1px solid #92ffe7;
+  border-bottom-width:2px;
+  border-radius:.32em;
+  background:#12394a;
+  color:#bdfff3;
+  font:900 1em/1.22 Arial,sans-serif;
+  vertical-align:baseline;
+}
+
+/* Deliberate local retrial. The feedback lane remains pointer-transparent;
+   only the native retry button can take a click. */
+#practicePanel {
+  display:flex;
+  align-items:center;
+  gap:.48em;
+}
+#fight #practiceRetry {
+  flex:0 0 auto;
+  min-width:64px;
+  min-height:44px;
+  padding:0 .63em;
+  gap:.27em;
+  white-space:nowrap;
+  pointer-events:auto;
+  touch-action:manipulation;
+  border:1px solid #c8f4ebb0;
+  background:#15364c;
+  color:#d6fdf4;
+  box-shadow:0 .15em 0 #12193994;
+  font-weight:800;
+}
+#practiceRetry svg { width:1.13em; height:1.13em; }
+#practiceRetry kbd {
+  padding:.13em .26em;
+  margin-left:.16em;
+  border:1px solid #8ab6bd;
+  border-radius:.33em;
+  font:800 .85em Arial,sans-serif;
+  color:#e2f9ff;
+}
+#practiceRetry:focus-visible {
+  outline:2px solid #9ffff0;
+  outline-offset:2px;
+}
+body:has(#shade:not([hidden]),#rotateGuide:not([hidden])) #practiceRetry {
+  visibility:hidden;
+}
+.practiceVisuallyHidden {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
+}
+
+/* Keep instructions in the launcher and pause sheet, outside the arena HUD. */
+#panel .practiceBrief {
+  display:grid;
+  gap:.28rem;
+  border:1px solid #a3c7da;
+  border-left:3px solid #287480;
+  border-radius:.65em;
+  background:#eff9fb;
+  color:#203958;
+  text-align:left;
+  padding:.58em .76em;
+  margin:.6em 0 0;
+  line-height:1.42;
+}
+#panel .practiceBrief p {
+  margin:0;
+  color:inherit;
+  overflow-wrap:anywhere;
+}
+#panel .practiceBrief strong {
+  display:inline-block;
+  color:#13555e;
+  font-weight:850;
+  margin-inline-end:.58em;
+}
+#panel .practiceBrief kbd {
+  display:inline-block;
+  min-width:1.25em;
+  padding:0 .25em;
+  border:1px solid #7c9baa;
+  border-bottom-width:2px;
+  border-radius:.3em;
+  background:#fff;
+  color:#1b4058;
+  font:800 1em/1.35 Arial,sans-serif;
+  text-align:center;
+}
+@media (max-height: 520px), (max-width: 460px) {
+  #panel .practiceBrief { font-size:clamp(11px,2.9vw,14px); padding:.42em .62em; gap:.15rem; }
+}
+#panel:has(#practicePauseBrief) .practiceBrief p { margin:0; }
+#panel:has(#practiceLaunchBrief,#practicePauseBrief) > .row button { min-height:44px; }
+
+
+/* Give pause and its ways back real layout space. layoutPads() measures the
+   button box before setting the base offsets for both control pads. */
+@media (pointer: coarse), (max-width: 960px) {
+  #pause, #skipLesson, #rotateGuide #rgLater,
+  #panel:has(#resume) .close, #panel:has(#resume) > .row button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #pause svg, #panel:has(#resume) .close svg {
+    min-width: 19px;
+    min-height: 19px;
+  }
+  #panel:has(#resume) .close { top: 7px; right: 9px; }
+  #panel:has(#resume) > :is(h2,p) { padding-right: 44px; }
+  #panel:has(#resume) > p.center { padding-left: 44px; }
+  #panel:has(#resume) > .row button { white-space: normal; }
+  #skipLesson { flex: none; }
+  #lesson { padding-block: 2px; }
+}
+@media (orientation: landscape) and (pointer: coarse),
+       (orientation: landscape) and (max-width: 960px) {
+  /* Leave a full gap between the pause button and the retrial row. */
+  #practiceDock.training { bottom: calc(max(3% + 50px, 10.5%) + var(--b)); }
+}
+@media (orientation: landscape) and (max-height: 450px) and (min-width: 500px) and (max-width: 960px) {
+  /* Free practice has extra optional actions for one character. Fit them
+     on one row in short landscape rather than burying Resume below the fold. */
+  #panel:has(#practicePauseBrief) {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    column-gap: .56em;
+    grid-template-rows: minmax(44px, auto);
+    padding-block: .8em 1em;
+  }
+  #panel:has(#practicePauseBrief) > :where(:not(.close)) { grid-column: 1 / -1; min-width: 0; }
+  #panel:has(#practicePauseBrief) > h2 { grid-column: span 2; align-self: center; padding-right: 0; margin: 0; }
+  #panel:has(#practicePauseBrief) > p { grid-column: span 7; align-self: center; margin-block: 0; }
+  #panel:has(#practicePauseBrief) > .row { margin-top: .65em; gap: .56em; }
+  #panel:has(#practicePauseBrief) > .row:has(#luluObsToggle) { grid-column: span 6; }
+  #panel:has(#practicePauseBrief) > .row:has(#calToggle) { grid-column: span 3; }
+  #panel #practicePauseBrief { font-size: clamp(12px, 2.2vw, 14px); }
+}
+/* On narrow phones leave the faces clear during the two close-range drills.
+   In landscape, the central pause control stays exactly where it was. The
+   teaching text and progress do not intercept touches on the pads. */
+@media (orientation: portrait) and (max-width: 600px) {
+  #lesson { top: calc(13.5% + var(--t)); }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 500px) and (max-width: 960px) {
+  #lesson {
+    top: auto;
+    bottom: calc(3% - 3px + var(--b));
+    z-index: 1;
+    pointer-events: none;
+    justify-content: space-between;
+    width: 180px;
+    height: 50px;
+    padding: 0 1px 0 14px;
+    border-color: #fff6cecc;
+    background: #151e40ee;
+  }
+  #lessonText {
+    position: absolute;
+    bottom: calc(100% + 5px);
+    left: 50%;
+    translate: -50% 0;
+    width: max-content;
+    padding: 3px 12px;
+    border-radius: 24px;
+    background: #151e40ee;
+    box-shadow: 0 2px #10193582;
+  }
+  #lesson.success #lessonText { background: #056453; }
+  #skipLesson { pointer-events: auto; }
+  #lesson:not([hidden]) ~ #pause { z-index: 2; }
+}
+
+#luluObs{position:absolute;left:50%;translate:-50% 0;top:calc(max(86px,14%) + var(--t));z-index:2;width:clamp(218px,25vw,300px);display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,.86fr);grid-template-areas:"title title" "figure subtitle" "figure buttons";grid-template-rows:auto auto 1fr;border:1px solid #b3c9ec8f;border-radius:14px;background:#131d36ef;overflow:hidden;box-shadow:0 6px 21px #10162855;color:#f6eadb;pointer-events:none}
+#luluObs[hidden]{display:none!important}
+#luluObs header{grid-area:title;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:3px 8px;background:linear-gradient(100deg,#354365,#2c3050)}
+#luluObs h2{font-size:14px;line-height:1.15;margin:0;color:#fedaaa;letter-spacing:.03em;text-shadow:none}
+#luluObs h2 small{display:block;margin-top:3px;color:#c2cff0;font-size:9px;letter-spacing:.1em}
+#luluObs button{font:600 12px/1.1 system-ui,"Microsoft YaHei",sans-serif;min-height:36px;padding:4px 7px;border:1px solid #b9c3e781;border-radius:7px;background:#2f3d5c;color:#faf0de;box-shadow:none;white-space:nowrap;pointer-events:auto;touch-action:manipulation;text-shadow:none}
+#luluObs button:disabled{opacity:.55;cursor:not-allowed}
+#luluObs button:focus-visible{outline:2px solid #ffdd9f;outline-offset:2px}
+#luluObs button[aria-pressed=true]{background:#fece97;color:#181b31}
+#luluObs #luluObsClose{min-width:37px;font-size:18px;background:transparent}
+#luluObsStage{grid-area:figure;height:clamp(105px,18vh,136px);background:radial-gradient(ellipse at 55% 44%,#5a4654,#212943 77%)}
+#luluObsStage canvas{display:block;width:100%;height:100%}
+#luluObsStatus{grid-area:subtitle;align-self:start;margin:0;padding:11px 7px 0;font:600 11px/1.25 system-ui,"Microsoft YaHei",sans-serif;letter-spacing:0;color:#dae5f9;text-align:left;text-shadow:none}
+#luluObs footer{grid-area:buttons;display:flex;flex-wrap:wrap;align-content:flex-end;gap:5px;padding:5px 7px 6px}
+#luluObs footer button:first-child{flex:1}
+#panel #luluObsToggle{min-height:38px}
+body:has(#shade:not([hidden]),#rotateGuide:not([hidden])) #luluObs,.pad-editing #luluObs{display:none!important}
+@media(orientation:portrait){#luluObs{width:clamp(204px,60vw,254px);top:calc(max(154px,25%) + var(--t))}#luluObsStage{height:clamp(100px,14vh,129px)}}
+@media(orientation:landscape) and (max-height:480px){#luluObs{width:clamp(184px,25vw,230px);top:calc(max(54px,14%) + var(--t))}#luluObsStage{height:clamp(67px,20vh,90px)}#luluObs h2{font-size:12px}#luluObs h2 small{display:none}}
+@media (pointer:coarse){#luluObs button{min-height:44px}#luluObs #luluObsClose{min-width:44px}}
+
+@media (orientation:landscape) and (max-height:480px){#luluObs{width:clamp(224px,33vw,270px);grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);grid-template-rows:49px 27px 49px}#luluObsStage{height:76px}#luluObs footer{flex-wrap:nowrap;gap:3px;padding:1px 5px 4px}#luluObs footer button{padding-inline:5px;font-size:11px}#luluObsStatus{padding:5px 5px 0}}
+#luluObs footer{gap:3px;justify-content:flex-start}#luluObs footer button{padding-inline:5px;min-width:0}#luluObs footer button:first-child{flex:0 0 auto}
+@media(orientation:portrait){#luluObs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#luluObs footer button{min-height:44px;padding-inline:4px}}
+
+#luluObs footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:3px}#luluObs footer button{width:100%;font-size:11px;padding-inline:2px;min-height:29px}
+@media(pointer:coarse) and (min-height:481px){#luluObs footer button{min-height:41px}}
+@media(orientation:landscape) and (max-height:480px){#luluObs{grid-template-rows:36px 27px 68px}#luluObsStage{height:95px}}
+
+/* One status readout, no moving overlay, extra hit target, or flash. */
+#practiceCoach[data-timing="approach"] { color:#ffe2a0; }
+#practiceCoach[data-timing="press"] { color:#ffe29a;font-weight:900; }
+#practiceCoach[data-timing="press"] kbd {
+  border-color:#ffe2a0;background:#58411a;color:#fff5d7;
+}
+
+
+/* Local calibration disclosure, no overlay until confirmed. */
+#panel:has(#calBrief) { max-width:min(100%,560px); }
+#panel:has(#calBrief) .row button { min-height:44px; white-space:normal; }
+#panel #calBrief p { line-height:1.5; }
+#panel #calBrief p + p { margin-top:.28em; }
+#fight:focus { outline:none; }
+#calHud {
+  display:none;position:absolute;z-index:3;pointer-events:none;
+  left:calc(max(12px,3%) + var(--l));top:calc(max(110px,16%) + var(--t));
+  width:max-content;max-width:calc(100% - 24px - var(--l) - var(--r));
+  align-items:center;gap:5px;
+  font:700 clamp(11px,1.2vw,14px)/1.24 system-ui,"Microsoft YaHei",sans-serif;
+}
+#calHud:has(#calStatus:not([hidden])) { display:flex; }
+#calStatus {
+  min-width:0;margin:0;padding:5px 8px;
+  color:#e9fff4;background:#183b3aee;border:1px solid #c5f5e6bf;
+  border-radius:8px;text-shadow:none;overflow-wrap:anywhere;
+}
+#calStatus:is([data-mode=fallback],[data-mode=loading]) {
+  color:#fff2ce;background:#50402eea;border-color:#ffe1a6b0;
+}
+#fight #calExit {
+  min-width:74px;min-height:44px;flex:0 0 auto;padding:0 .55em;
+  color:#d6fdf4;background:#15364c;border:1px solid #c8f4ebb0;
+  box-shadow:0 .15em 0 #12193994;text-shadow:none;
+  touch-action:manipulation;
+}
+@media (orientation:portrait) {
+  #calHud{left:50%;translate:-50% 0;top:calc(max(197px,25%) + var(--t))}
+}
+@media (orientation:landscape) and (max-height:475px) {
+  #calHud{top:calc(max(51px,18%) + var(--t))}
+}
+body:has(#shade:not([hidden]),#rotateGuide:not([hidden])) #calHud,.pad-editing #calHud {
+  display:none!important;
+}
+
+
+/* Keep the longer overtime counter clear of the duel meters and KO slot. */
+#timer.overtimeClock strong {
+  font-size: 2.8em;
+  line-height: 1.373;
+}
+@media (orientation: portrait) {
+  #timer.overtimeClock strong { font-size: 2.18em; line-height: 1.764; }
+}
+@media (max-width: 760px), (max-height: 540px) and (orientation: landscape) {
+  #timer.overtimeClock { padding-inline: 14px; }
+  #timer.overtimeClock strong { font-size: max(10px, 1.9em); line-height: 2.024; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #timer.overtimeClock strong { font-size: max(10px, 1.55em); line-height: 2.48; }
+}
+
+/* Same row and height as the original round number, below the number of
+   seconds. The real result badge never enters the portrait / combat area. */
+#timer small:has(> #announce.roundFinishLabel) { white-space: nowrap; }
+#timer small > #announce.roundFinishLabel:not(:empty) {
+  position: relative;
+  left: auto;
+  top: .56em;
+  display: inline;
+  width: auto;
+  max-width: none;
+  margin-inline-start: .48em;
+  padding: 0;
+  color: #ffe49f;
+  font-size: .80em;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: baseline;
+  transform: none;
+  translate: none;
+  -webkit-text-stroke: 0;
+  filter: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+
+/* Match the short landscape camera in director.js. Keep the existing
+   clock and round text centred; only the KO badge occupies the side slot. */
+@media (max-width: 760px), (max-height: 540px) and (orientation: landscape) {
+  #timer { min-width: max(62px, 8.57em); }
+  #hud > .hp { max-width: calc(50% - 35px); }
+  #timer small > #announce.roundFinishLabel:not(:empty) {
+    position: absolute;
+    inset: 50% 2px auto auto;
+    translate: 0 -50%;
+    display: inline-block;
+    margin: 0;
+    font-size: 0;
+    line-height: 1;
+  }
+  #timer small > #announce.roundFinishLabel[data-mini="负"] { right: auto; left: 2px; }
+  #timer small > #announce.roundFinishLabel::after {
+    content: attr(data-mini);
+    display: block;
+    font-size: 10px;
+    line-height: 1;
+  }
+}
+
+/* A portrait duel needs a gap for the clock, even before the result.
+   Team mode already reserves its own space; keep its original clock. */
+@media (orientation: portrait) {
+  #hud > .hp { max-width: calc(50% - max(35px, 5.25em)); }
+  #hud.hud4 + #timer { min-width: 6.84em; }
+}
+@media (min-width: 761px) and (orientation: portrait) {
+  /* Allow for a half-pixel counter line-box overhang on near-square tablets. */
+  #timer small > #announce.roundFinishLabel:not(:empty) { top: calc(.56em + .625px); }
+}
+
+/* Keep the existing 2v2 verdict outside the fight, within the clock lane. */
+#timer > #announce.teamKoFinish:not(:empty) {
+  top: 50%;
+  right: calc(100% + 2px);
+  left: auto;
+  translate: 0 -50%;
+  transform: none;
+  filter: none;
+  -webkit-text-stroke: 0;
+  display: block;
+  box-sizing: content-box;
+  width: 2.03em;
+  max-width: none;
+  padding: .14em .17em;
+  border-radius: .42em;
+  background: var(--ink);
+  color: #ffe49f;
+  font: 900 clamp(10px, 1.35vh, 14px)/1.04 system-ui, sans-serif;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  user-select: none;
+}
+@media (orientation: portrait) {
+  #timer > #announce.teamKoFinish:not(:empty) {
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: calc(100% + 1px);
+    translate: -50% 0;
+    width: max-content;
+    padding-inline: .3em;
+    border-radius: .42em .42em 0 0;
+    white-space: nowrap;
+  }
+}
+@media (orientation: landscape) and (min-width: 960px) and (min-height: 540px) {
+  #timer > #announce.teamKoFinish:not(:empty) {
+    font-size: clamp(12px, 1.4vh, 16px);
+  }
 }

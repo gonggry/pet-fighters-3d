@@ -1,6 +1,8 @@
 import {markersFor} from "./markers.js";
+import { combatAccents } from "./combat-ink.js";
 import { cameraRig } from "./director.js";
 import * as T from "three";
+import {makeLiveCalibration} from "./live-calibration.js";
 import {
   trail, burst, sweep, shieldMaterial, contactCue, beginContact, drawContact,
 } from "./impact.js";
@@ -238,6 +240,7 @@ export function world(canvas) {
   sun.position.set(-4, 7, 4);
   rim.position.set(2, 4, -5);
   scene.add(sun, rim, sky);
+  const cal=makeLiveCalibration(scene,document.getElementById("calStatus"),document.getElementById("luluObsModel"));
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -304,6 +307,7 @@ export function world(canvas) {
     scene.add(o);
     return o;
   }
+  const accents = combatAccents(scene);
   const curve = sweep();
   const slots = [0, 1, 2, 3].map(() => {
     const shadow = plane(
@@ -447,8 +451,9 @@ export function world(canvas) {
     paused = false,
     preview = null,
     sub = 0,
-    self = 0, wear = [],
+    self = 0, wear = [],calContext = null,
   ) {
+    cal.dormant();
     const elapsed = t - then;
     const dt = paused ? 0 : min(0.1, clamp(elapsed));
     then = t;
@@ -533,6 +538,20 @@ export function world(canvas) {
       }
       const f = pool[frameIndex++ % pool.length];
       f.cue = cue;
+      f.sourceIndex = e.i; // renderer-only owner, including recycled contact slots
+      // Protocol already tags the exact positive-height -> floor transition
+      // with ground dust at y=.04. Kickoff / dash / spring dust is y=.10.
+      // Event keys and world reset/rollback handling already deduplicate.
+      f.sole = e.kind === "dust" && e.y === .04;
+      // Presentation consumes the already de-duplicated result event, not a
+      // prediction from low health, the timeout or a control-zone point.
+      f.floorWin = e.kind === "ko" && g.phase === "round" && g.p.length === 2 &&
+        source.team === g.winner && source.hp > 0 && g.p.some(p => p.team !== g.winner && p.hp === 0);
+      f.travel = 0;
+      // A fox super fires exactly one direct hit or guard event after its first wave.
+      // Same caster, tick and adjacent serial exclude subsequent projectile contacts.
+      f.foxBurst = source.id === 3 && source.act === "super" && e.kind === "hit" && g.fx.some(w =>
+        w.key === e.key - 1 && w.i === e.i && w.tick === e.tick && w.kind === "wave");
       f.x = e.kind === "ko" ? source.x : e.x;
       f.y = e.y;
       f.z = depth(cue && e.t >= 0 ? e.t : e.i);
@@ -542,7 +561,17 @@ export function world(canvas) {
         if (abs(push) > abs(impactKick)) impactKick = push;
         continue;
       }
-      f.age = 0;
+      f.age = lag;
+      if(f.sole){
+        // Carry the horizontal momentum at the confirmed event into the
+        // trailing stroke. Its world anchor stays where contact occurred.
+        const vx = source.vx || 0,run = source.run || 0;
+        f.travel = min(1,abs(vx)*6.0+abs(run)*.26);
+        f.direction = abs(vx)>.025 ? Math.sign(vx) : run || source.dir;
+      }
+      f.pet = source.id;
+      f.wave = e.kind === "wave";
+      f.ultimate = f.wave && source.act === "super";
       f.dust = e.kind === "dust";
       f.charge = e.kind === "power";
       f.launch = e.kind === "wave" || e.kind === "cast";
@@ -555,13 +584,19 @@ export function world(canvas) {
       f.flash.material.color.set(col);
       const strong = e.kind === "ko" || f.charge;
       f.scale = f.dust ? 0.56 : strong ? 1.22 : 0.83;
-      f.life = f.dust ? 0.27 : strong ? 0.345 : 0.244;
+      f.life = f.sole ? 0.172 : f.dust ? 0.27 : strong ? 0.345 : 0.244;
       if (e.kind === "ko" && !reduced.matches && lag <= 0.05 && abs(impactKick) < 0.038)
         impactKick = f.direction * 0.038;
     }
+    const flarePressure = reduced.matches ? null : accents.crowd(g, sub);
     for (const f of pool) {
       const { ring, flash, rays, m, star } = f;
       if (f.age >= f.life || f.age === 999) {
+        ring.visible = flash.visible = rays.visible = star.visible = false;
+        continue;
+      }
+      // Do not stack the old round puff on the new grounded sole cue.
+      if(f.sole || f.floorWin){
         ring.visible = flash.visible = rays.visible = star.visible = false;
         continue;
       }
@@ -583,7 +618,9 @@ export function world(canvas) {
       const radius = k * (f.charge ? 1.2 - out : 0.11 + 0.92 * out);
       ring.scale.set(radius, radius, 1);
       flash.position.copy(ring.position);
-      flash.material.opacity = m.opacity * (f.dust ? 0.22 : 0.49);
+      const stacked = f.ultimate && f.launch ? (flarePressure?.[f.sourceIndex] || 0) : 0;
+      flash.material.opacity = m.opacity * (f.dust ? 0.22 : 0.49) * (1 - 0.68 * stacked);
+      m.opacity *= 1 - 0.22 * stacked; // decorative rays only, never a contact cue
       flash.scale.set(k * (2.06 - u), k * (f.dust ? 0.56 : 1.41 - u), 1);
       if (!rays.visible) continue;
       rays.count = f.launch ? 7 : f.dust ? 8 : 12;
@@ -685,6 +722,10 @@ export function world(canvas) {
         slot.trace(actors[i] || EMPTY_ACTOR, IDLE_PROBE, 0, true);
         continue;
       }
+      const probe=calContext && i===self && combat && !preview ? calContext:null;
+      // When explicitly calibrating, snap both visuals to the same solved arena
+      // pose rather than mixing a presentation extrapolation with the truth.
+      if(probe)p={...p,x:probe.x,y:probe.y,dir:probe.dir,act:probe.action};
       const key = p.id;
       const swapped = !actors[i] || actors[i].dataId !== key;
       if (swapped) {
@@ -741,6 +782,7 @@ export function world(canvas) {
       const z = combat ? depth(i) : i ? -0.312 : 0.27;
       a.root.position.z = z;
       slot.trace(a, p, dt, !combat, reset, reduced.matches);
+      if(probe && cal.update(probe,a,z))a.root.visible=false;
       a.flash.value = slot.flash;
       const { shadow, shield, aura, arc, badge, tag } = slot;
       shadow.position.set(p.x, 0.012, z);
@@ -844,6 +886,7 @@ export function world(canvas) {
         stream.position.z = z - 0.18;
       }
     }
+    accents(g, pool, depth, sub, t, reduced.matches, quality, W);
     const rising = [5,8,10].includes(n);
     for (let j = 0; j < bits.count; j++) {
       const z = ((j * 11) % 17) * 0.48 - 6;
@@ -887,5 +930,5 @@ export function world(canvas) {
     });
     renderer.render(scene, cam);
   }
-  return { draw, portraits };
+  return { draw, portraits,calibrate:on=>cal.activate(on),get calibrationOpen(){return cal.open;} };
 }

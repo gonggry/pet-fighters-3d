@@ -1,8 +1,14 @@
 # 萌宠格斗场 · PAW FIGHTERS
 
-浏览器横版格斗游戏。八名动物角色，十二张场地，支持 1v1 与 2v2 同场对战、自由练习、三档人机、好友房间与随机匹配。版本 **20261216-ai18**。
+浏览器横版格斗游戏。八名动物角色，十二张场地，支持 1v1 与 2v2 同场对战、自由练习、三档人机、好友房间与随机匹配。版本 **20261217-ai23**。
 
-[本版交接与实测](docs/HANDOFF-20261216-ai22.md) · [WorkBuddy 配置与验收](docs/RUNBOOK.md) · [AI 协作](CONTRIBUTING.md) · [变更记录](CHANGELOG.md)
+[本版交接与实测](docs/HANDOFF-20261217-ai23.md) · [WorkBuddy 配置与验收](docs/RUNBOOK.md) · [AI 协作](CONTRIBUTING.md) · [变更记录](CHANGELOG.md)
+
+## ai23 开发入口
+
+从仓库根目录的 `src/`、`server.mjs` 和 `build.mjs` 继续开发。运行 `npm ci` 和 `npm run build` 后打开 `dist/index.html`，Windows 也可双击 `play-ai23.cmd`。保留的 `previews/ai23/` 是 R16 历史快照。
+
+进入「训练基地 → 自由练习」，选择噜噜并暂停，可分别开启动作观察和动作外观预览。可选模型仅用于这项练习，未覆盖的动作沿用原角色。离线包内嵌模型，Node 服务在首次打开预览时加载。
 
 ## 娱乐玩法
 

@@ -262,6 +262,20 @@ export function burst(scene) {
       float lozenge(vec2 p, vec2 size) {
         return (dot(abs(p),1./size)-1.)*min(size.x,size.y);
       }
+      float distanceToStroke(vec2 p, vec2 a, vec2 b) {
+        vec2 ab=b-a;
+        return length(p-a-ab*clamp(dot(p-a,ab)/dot(ab,ab),0.,1.));
+      }
+      float returnTip(vec2 p,float offset) {
+        vec2 point=vec2(offset,0.);
+        vec2 heel=vec2(offset+.37,.36);
+        vec2 crease=vec2(offset+.28,0.);
+        // A pair of folded arrow tips points back at the incoming attack.
+        // The middle stays open; unlike the ordinary blue shield, this glyph
+        // also reads without green hue or peripheral particles.
+        p.y=abs(p.y);
+        return min(distanceToStroke(p,point,heel),distanceToStroke(p,heel,crease))-.060;
+      }
       float hexagon(vec2 p) {
         p=abs(p);
         return max(p.x, dot(p,vec2(.5,.8660254)))-.532;
@@ -291,9 +305,9 @@ export function burst(scene) {
             d=min(d,max(abs(split)-.19,hexagon(p)));
             d=max(d,.082-abs(split));
           } else if (shape>2.5) {
-            d=min(d,min(lozenge(p,vec2(.376,.095)),lozenge(p,vec2(.095,.417))));
+            d=min(returnTip(p,-.69),returnTip(p,-.20));
           }
-          highlight=.036;
+          highlight=shape>2.5 && shape<3.5 ? .031 : .036;
         } else {
           d=min(lozenge(diag,vec2(.79,.123)),lozenge(diag.yx,vec2(.79,.123)));
           d=min(d,abs(lozenge(p,vec2(.635)))-.04);
@@ -343,8 +357,10 @@ export function drawContact(f, u, dummy, reduced, many) {
   const scale = size * (reduced ? 0.74 : 0.67 + 0.33 * (1 - (1 - pop) ** 3));
   // Undo the camera's vertical projection of the offset from the contact plane.
   const y = f.y + (many ? 4.65 : 3.87) / 17 * 1.04;
-  star.position.set(f.x, y, f.z + 1.04);
-  star.scale.set(direction * scale, scale, 1);
+  const timed = cue === perfect;
+  // Leave the defender's eyes free and keep the accent outside the body.
+  star.position.set(f.x - (timed ? .10 * direction : 0), y - (timed ? .06 : 0), f.z + 1.04);
+  star.scale.set(direction * scale, timed ? scale * .91 : scale, 1);
   star.material.uniforms.opacity.value = opacity * (1 - ease((u - 0.20) / 0.56));
   star.visible = star.material.uniforms.opacity.value > 0.005;
   ring.visible = flash.visible = false;
