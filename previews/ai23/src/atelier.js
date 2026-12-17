@@ -27,13 +27,20 @@ function relief(texture){
  for(let i=0;i<n;i++)lum[i]=(px[i*4]*.3+px[i*4+1]*.59+px[i*4+2]*.11)/255;
  const tmp=new Float32Array(n),R=2;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  let s=0,k=0;for(let j=-R;j<=R;j++){const xx=x+j;if(xx>=0&&xx<w){s+=lum[y*w+xx];k++;}}tmp[y*w+x]=s/k;
+  const i=y*w+x;
+  // The interior always has five taps; retain the original edge bounds and sum order.
+  if(x>=R&&x+R<w){tmp[i]=(lum[i-2]+lum[i-1]+lum[i]+lum[i+1]+lum[i+2])/5;continue;}
+  let s=0,k=0;for(let j=-R;j<=R;j++){const xx=x+j;if(xx>=0&&xx<w){s+=lum[y*w+xx];k++;}}tmp[i]=s/k;
  }
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  let s=0,k=0;for(let j=-R;j<=R;j++){const yy=y+j;if(yy>=0&&yy<h){s+=tmp[yy*w+x];k++;}}
-  const p=(y*w+x)*4;
+  const i=y*w+x,p=i*4;
+  let avg;
+  if(y>=R&&y+R<h)avg=(tmp[i-2*w]+tmp[i-w]+tmp[i]+tmp[i+w]+tmp[i+2*w])/5;
+  else{let s=0,k=0;for(let j=-R;j<=R;j++){const yy=y+j;if(yy>=0&&yy<h){s+=tmp[yy*w+x];k++;}}avg=s/k;}
   const gold=Math.max(0,Math.min(1,(px[p]-px[p+2]-32)/62))*Math.min(1,px[p+1]/135);
-  const v=Math.max(0,Math.min(1,.5+(lum[y*w+x]-s/k)*2.45+gold*(.14+.06*Math.sin(2.4*x-1.1*y))))*255;
+  // With no gold the wave contributes exactly zero.
+  const emboss=gold ? gold*(.14+.06*Math.sin(2.4*x-1.1*y)) : 0;
+  const v=Math.max(0,Math.min(1,.5+(lum[i]-avg)*2.45+emboss))*255;
   px[(y*w+x)*4]=v;px[(y*w+x)*4+1]=v;px[(y*w+x)*4+2]=v;px[(y*w+x)*4+3]=255;
  }
  g.putImageData(d,0,0);
