@@ -2,6 +2,7 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { gunzipSync } from "three/examples/jsm/libs/fflate.module.js";
+import { observerBytes } from "./lulu-observer-bytes.js";
 
 export const eligibleLuLuMatch = ({freePractice, online, lesson, trial, fighter, seats}) =>
   !!freePractice && !online && !lesson && !trial && fighter===0 && seats===2;
@@ -59,7 +60,7 @@ export function nativeGroundHit(sample,afterSerial){
 export function luluMotionObserver({root,stage,status,sample,walk,hop,angle,close,payload}){
   const cadenceGate=advanceTrigger();
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-  let generation=0, open=false, ready=false, failed=false, paused=false, perspective=31;
+  let generation=0, open=false, ready=false, failed=false, paused=false, perspective=31, loading=null;
   let lastSerial=0, lastDraw=-Infinity, draws=0, logicalTime=0, playing=null, projectAir=false;
   let renderer, camera, scene, mixer, group, action, guardClip, advanceClip, jumpClip, hurtClip, duration=0, resized=true, sensor=null;
   const disposeActor=actor=>{
@@ -99,6 +100,7 @@ export function luluMotionObserver({root,stage,status,sample,walk,hop,angle,clos
     root.dataset.state="error";
   }
   const teardown=()=>{
+    loading?.abort();loading=null;
     playing=null;ready=false;scene?.remove(group);sensor?.disconnect();sensor=null;
     if(action&&mixer&&group){mixer.stopAllAction();mixer.uncacheRoot(group);}
     disposeActor(group);
@@ -128,12 +130,14 @@ export function luluMotionObserver({root,stage,status,sample,walk,hop,angle,clos
     root.dataset.renderCount="0";
     root.dataset.time="0";
     status.textContent="正在载入独立蒙皮样件…";
-    const load=()=>{
+    const load=async()=>{
       if(version!==generation||!open)return;
+      const controller=new AbortController();loading=controller;
+      // Use the same controller for cancel and timeout. Inline files need no network deadline.
+      const timeout=payload?.dataset?.observerSrc ? setTimeout(()=>controller.abort(),18000) : null;
       try{
-        const raw=atob(payload.textContent);
-        const compressed=new Uint8Array(raw.length);
-        for(let i=0;i<raw.length;i++)compressed[i]=raw.charCodeAt(i);
+        const compressed=await observerBytes(payload,{signal:controller.signal});
+        if(version!==generation||!open)return;
         const glb=gunzipSync(compressed);
         new GLTFLoader().parse(glb.buffer,"",asset=>{
           if(version!==generation||!open){disposeActor(asset.scene);return;}
@@ -156,13 +160,14 @@ export function luluMotionObserver({root,stage,status,sample,walk,hop,angle,clos
           }catch(error){report(error);}
         },report);
       }catch(error){report(error);}
+      finally{clearTimeout(timeout);if(loading===controller)loading=null;}
     };
     const report=error=>{
       if(version!==generation||!open)return;
       teardown();
       failed=true;
       root.dataset.state="error";
-      status.textContent="无法打开动作窗口，练习不会受影响。";
+      status.textContent="动作窗口暂不可用，练习可继续。关闭后可重试。";
     };
     // No geometry decoding or second WebGL context before deliberate opt-in.
     requestAnimationFrame(()=>requestAnimationFrame(load));

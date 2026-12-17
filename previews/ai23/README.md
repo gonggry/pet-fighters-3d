@@ -55,3 +55,10 @@
 - Existing 2v2 round titles no longer cover character faces on tested wide, narrow portrait or narrow landscape layouts. Timing and rules did not change.
 - In one complete narrow-screen team match, both ends cleared reconnection hints before showing their opposite round outcomes. 1,142 common authoritative snapshots matched, including 1,024 after reconnect.
 - Offline entry SHA-256: 517aa92e7ea33f8f5ba903bc903273d0794e865698f8e49df1d85799894c7a45. The R15 rules and server implementation are unchanged.
+
+## R17 · 动作观察器按需加载（测试候选）
+
+- 在线服务启动时分离可选的噜噜动作观察模型，普通入口和常规练习不请求模型。离线 index.html 保留原始内嵌字节，能直接用浏览器打开。
+- 仅在自由练习中主动打开观察窗口时加载。若请求失败，可以继续原练习；关闭再开即可重试。测试覆盖 Windows Chrome、Edge、模拟窄屏及新旧服务与页面混合回退组合，未验证实体手机、Safari 或 Firefox。
+- 同目录 server.mjs 与本版 index.html 配对。首次本地运行应使用干净预览目录；build.mjs 仅在未生成 dist/index.html 时物化核验过的单文件，不代替完整源码构建。仓库根目录的正式入口不变。
+- 离线文件 SHA-256: 090e0a8eb635734c335dec54f5f2c13a531f696ccaf7d3635eaf9f49c1a0ab7e；服务端 SHA-256: e6e1c8ba29c354226c80b07e5d69329cdede2a8cd55d42573a7b377961197e84；规则 SHA-256: 3b7bf7268626c99e36dc11aa49381c5ee67188ac8f883d0fe29f8cd57c9edc41。
