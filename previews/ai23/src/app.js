@@ -1,3 +1,4 @@
+import {rongyueEntry} from "./rongyue/entry.js";
 import * as career from "./career.js";
 import { scorebook, entrance, resultCard } from "./showdown.js";
 import qrcode from "qrcode-generator";
@@ -22,6 +23,7 @@ import * as cloudApp from "./cloud.js";
 import { version } from "../version.json";
 const $ = (id) => document.getElementById(id);
 let peerLinkHint = "", lastLinkSnapshot = NaN, linkClosed = false;
+const rabbit=rongyueEntry();
 const linkHud = { timer: $("timer"), badge: $("timerSync"), hint: $("linkHint"), live: $("linkLive") };
 const icons = {
   left: "M16 4 5 12l11 8V4Z",
@@ -254,6 +256,7 @@ function renderPracticeResult() {
   if (status.textContent !== result) status.textContent = result;
 }
 function resetPractice(enabled = false) {
+  if(rabbit.engaged)rabbit.bind(null,-1);
   if (enabled && document.activeElement === $("calExit")) focusArena();
   w.calibrate(false);
   $("calAnnouncement").textContent="";
@@ -645,6 +648,9 @@ $("calExit").onclick=()=>{
   if(!w.calibrationOpen || !canRetryPractice())return;
   endCalibration();
 };
+function rabbitMode(){
+  return !net&&!lesson&&!run&&!editing&&!done&&play==="classic"&&g?.p.length===2&&g.p[me]?.id===1&&!g.trial&&!g.challenge&&(!!practice||mode==="ai"&&!g.drill);
+}
 function menu() {
   if (!active || done) return;
   reset();
@@ -728,6 +734,7 @@ function menu() {
     hide();
     endCalibration();
   };
+  if(rabbitMode()){rabbit.bind(g,me);rabbit.install($("panel"));}
   if ($("battlePads"))
     $("battlePads").onclick = () => {
       hide();
@@ -2798,6 +2805,7 @@ function loop(now) {
     return;
   }
   lastRender=now;
+  if(rabbit.engaged&&!rabbitMode())rabbit.bind(null,-1);
   const dt = Math.min(180, now - last);
   last = now;
   if (g && !paused && !net && !done) {
@@ -2811,6 +2819,7 @@ function loop(now) {
             : bot(g, level, (ai[i] ??= {}), Math.random, i),
       );
       step(g, keys);
+      if(rabbit.engaged)rabbit.observe(g,keys,me);
       if (practice) updatePractice();
       if (luluObserve.listening && practice && !net && !editing && g.drill) {
         // Scalars and read-only event observations; this panel never writes to g.
@@ -2853,7 +2862,7 @@ function loop(now) {
     paused,
     preview,
     shownSub,
-    me,profile.wear,calContext,
+    me,profile.wear,calContext,rabbit.engaged?rabbit:null,
   );
   requestAnimationFrame(loop);
 }

@@ -460,7 +460,7 @@ export function world(canvas) {
     paused = false,
     preview = null,
     sub = 0,
-    self = 0, wear = [],calContext = null,
+    self = 0, wear = [],calContext = null,rabbit=null,
   ) {
     cal.dormant();
     const elapsed = t - then;
@@ -716,6 +716,7 @@ export function world(canvas) {
       zoom*=1+.14*reveal;
       focus+=.27*reveal;
     }
+    rabbit?.beginDraw();
     isFight = combat;
     const markerUnit=vertical ? max(.39,zoom*22/H) : max(.33,zoom*17/H);
     const marks=many ? markersFor(g.p,markerUnit) : [];
@@ -809,6 +810,7 @@ export function world(canvas) {
       slot.trace(a, p, dt, !combat, reset, reduced.matches);
       if(probe && cal.update(probe,a,z))a.root.visible=false;
       a.flash.value = slot.flash;
+      if(rabbit&&combat&&!probe&&!preview&&i===self)rabbit.apply(scene,a.root,p,i,g,paused,sub);
       const { shadow, shield, aura, arc, badge, tag } = slot;
       shadow.position.set(p.x, 0.012, z);
       shadow.material.opacity = max(0.12, 0.62 - p.y * 0.165);
@@ -954,6 +956,7 @@ export function world(canvas) {
       item.material.emissive.copy(item.material.color).multiplyScalar(.37);
     });
     renderer.render(scene, cam);
+    rabbit?.afterDraw();
   }
   return { draw, portraits,calibrate:on=>cal.activate(on),get calibrationOpen(){return cal.open;} };
 }

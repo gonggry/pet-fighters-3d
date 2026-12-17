@@ -3196,3 +3196,15 @@ body:has(#shade:not([hidden]),#rotateGuide:not([hidden])) #calHud,.pad-editing #
   color: #192346;
 }
 #loading .startup-failure :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+#rabbitCue {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+#rabbitChip {position:absolute;right:calc(50% + clamp(32px,5dvh,45px));bottom:calc(3% + var(--b) + 5px);margin:0;
+ padding:4px 7px;border:1px solid #cebdd776;border-radius:12px;background:#251c36ee;color:#fdf6ff;
+ font:700 clamp(10px,1.8vmin,12px)/1.2 system-ui,"Microsoft YaHei",sans-serif;white-space:nowrap;
+ pointer-events:none;text-shadow:none}
+#rabbitChip:is([data-state=suspended],[data-state=failed]){color:#fff1dc;border-color:#e4cc94b0}
+body:has(#shade:not([hidden]),#rotateGuide:not([hidden])) #rabbitChip,.pad-editing #rabbitChip{display:none!important}
+@media (orientation:landscape) and (max-height:465px){#rabbitChip{bottom:calc(1% + var(--b) + 5px)}}
+@media (orientation:portrait){#rabbitChip{right:calc(50% + 31px);bottom:calc(.7% + var(--b) + 7px)}}
+.rabbit-brief{margin-top:.56em}.rabbit-brief p{margin:.2em auto .4em;font-size:.86em}
+#rabbitDetail{font-weight:700}

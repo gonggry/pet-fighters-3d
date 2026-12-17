@@ -35,9 +35,28 @@ export function webBundle(html) {
         '" data-observer-sha="' + sha + '" data-observer-bytes="' + bytes.length + '"></script>');
     }
   }
-  return {home:Buffer.from(online),assets,observer};
+  const optional=new Map();
+  const rabbit={"runtime":{"inline":"<script type=\"application/octet-stream\" id=\"rabbitRuntime\" data-bytes=\"427044\" data-sha=\"0b5274181952db3258071fce7e179db668410bdc1954ce80141282ad8db29fa6\" data-http-split=\"rongyue-v1\">","split":"<script type=\"application/octet-stream\" id=\"rabbitRuntime\" data-bytes=\"427044\" data-sha=\"0b5274181952db3258071fce7e179db668410bdc1954ce80141282ad8db29fa6\" data-src=\"./assets/rongyue-runtime-0b5274181952db3258071fce7e179db668410bdc1954ce80141282ad8db29fa6.js\"></script>","suffix":"</script>","path":"/assets/rongyue-runtime-0b5274181952db3258071fce7e179db668410bdc1954ce80141282ad8db29fa6.js","sha":"0b5274181952db3258071fce7e179db668410bdc1954ce80141282ad8db29fa6","bytes":427044,"ext":"js"},"mesh":{"inline":"<script type=\"application/octet-stream\" id=\"rabbitModel\" data-bytes=\"2038598\" data-sha=\"2efb779bf1fd5f08cc9a46e99939b38d3760ce1f87cbf157a7aa907c48eb8fd1\" data-http-split=\"rongyue-v1\">","split":"<script type=\"application/octet-stream\" id=\"rabbitModel\" data-bytes=\"2038598\" data-sha=\"2efb779bf1fd5f08cc9a46e99939b38d3760ce1f87cbf157a7aa907c48eb8fd1\" data-src=\"./assets/rongyue-mesh-2efb779bf1fd5f08cc9a46e99939b38d3760ce1f87cbf157a7aa907c48eb8fd1.glb.gz\"></script>","suffix":"</script>","path":"/assets/rongyue-mesh-2efb779bf1fd5f08cc9a46e99939b38d3760ce1f87cbf157a7aa907c48eb8fd1.glb.gz","sha":"2efb779bf1fd5f08cc9a46e99939b38d3760ce1f87cbf157a7aa907c48eb8fd1","bytes":2038598,"ext":"glb.gz"}};
+  const staged=[];
+  for(const entry of Object.values(rabbit)){
+    const start=online.indexOf(entry.inline),end=start<0?-1:online.indexOf(entry.suffix,start+entry.inline.length);
+    if(start<0||end<0||online.indexOf(entry.inline,start+1)>=0)continue;
+    const data=online.slice(start+entry.inline.length,end);
+    if(data.length!==Math.ceil(entry.bytes/3)*4||!/^[A-Za-z0-9+/=]+$/.test(data))continue;
+    const b=Buffer.from(data,"base64");
+    if(b.length!==entry.bytes||createHash("sha256").update(b).digest("hex")!==entry.sha)continue;
+    staged.push({entry,b,text:online.slice(start,end+entry.suffix.length)});
+  }
+  if(staged.length!==2&&/<script[^>]+id="rabbit(?:Runtime|Model)"/.test(online)){
+    // Never emit contaminated optional base64 in the default document.
+    online=online.replace(/<script[^>]+id="rabbit(?:Runtime|Model)"[^>]*>[^<]*<\/script>/g,"");
+  }
+  if(staged.length===2)for(const {entry,b,text} of staged){
+    optional.set(entry.path,{bytes:b,sha:entry.sha});online=online.replace(text,()=>entry.split);
+  }
+  return {home:Buffer.from(online),assets,observer,optional};
 }
-const { home, assets, observer } = webBundle(readFileSync(new URL("dist/index.html", import.meta.url)));
+const { home, assets, observer, optional } = webBundle(readFileSync(new URL("dist/index.html", import.meta.url)));
 const homeHash = createHash("sha1").update(home).digest("hex").slice(0, 16);
 // 压缩结果进程内只算一次；br(q5) 对已内联 base64 贴图的页面仍有收益且首包可省数百 KB。
 let encodedHome;
@@ -683,6 +702,13 @@ export function arena(options = {}) {
         "Cache-Control":"public, max-age=31536000, immutable",
       });
       return res.end(req.method === "HEAD" ? undefined : asset);
+    }
+    if(optional.has(path)&&(req.method==="GET"||req.method==="HEAD")){
+      const o=optional.get(path),etag='"sha256-'+o.sha+'"';
+      const headers={"Content-Type":"application/octet-stream","Cache-Control":"public, max-age=31536000, immutable",
+        "X-Content-Type-Options":"nosniff",ETag:etag};
+      if(req.headers["if-none-match"]===etag){res.writeHead(304,headers);return res.end();}
+      res.writeHead(200,{...headers,"Content-Length":o.bytes.length});return res.end(req.method==="HEAD"?undefined:o.bytes);
     }
     if (observer?.path === path && (req.method === "GET" || req.method === "HEAD")) {
       const etag = '"sha256-' + observer.sha + '"';
