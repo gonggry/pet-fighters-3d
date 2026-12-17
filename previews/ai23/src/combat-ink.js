@@ -587,6 +587,48 @@ export function combatAccents(scene) {
   }
 
 
+  // A pair of ground-level brushstrokes flares out with the final contact.
+  // Cool enamel, gold flecks and an ivory edge read against sunlit boards.
+  const seal=[0x142448,0x42ecf5,0xfff8d4,0xffb629].map(c=>new T.Color(c));
+  function stamp(x,y,d,key,a){
+    const c=seal[key], p=position.array, rgba=color.array, k=n*3, l=n*4;
+    p[k]=x;p[k+1]=y;p[k+2]=d;
+    rgba[l]=c.r;rgba[l+1]=c.g;rgba[l+2]=c.b;rgba[l+3]=a;
+    n++;
+  }
+  function teamSeal(f){
+    const u=(f.age-.034)/(f.sealEnd-.034);
+    if(u<=0)return;
+    const power=smooth(u/.28)*(1-smooth((u-.41)/.59));
+    const t=out(u/.92),lift=sin(PI*u);
+    const rx=.77+.62*t,rz=.48+.38*t;
+    for(let sign=-1;sign<=1;sign+=2){
+      let x0=0,z0=0,x1=0,z1=0,x2=0,z2=0,w=0,h=0;
+      for(let i=0;i<=7;i++){
+        const v=i/7,a=1.56-1.91*v-.16*t;
+        const dx=sign*cos(a),dz=sin(a),q=sin(PI*v);
+        const alpha=power*(1-(1-q)**2);
+        const x=f.x+rx*dx,z=f.z+rz*dz;
+        const ox=.24*q*dx,oz=.36*q*dz;
+        const ax=x-ox,az=z-oz,cx=x+ox*.49,cz=z+oz*.49;
+        const crest=.057+.15*v*lift;
+        if(i){
+          stamp(x0,.043,z0,0,w*.32);stamp(x1,h,z1,0,w);stamp(ax,.043,az,0,alpha*.32);
+          stamp(x1,h,z1,0,w);stamp(cx,crest,cz,0,alpha);stamp(ax,.043,az,0,alpha*.32);
+          stamp(x1,h,z1,2,w);stamp(x2,.043,z2,1,w);stamp(cx,crest,cz,2,alpha);
+          stamp(x2,.043,z2,1,w);stamp(x+ox,.043,z+oz,1,alpha);stamp(cx,crest,cz,2,alpha);
+        }
+        x0=ax;z0=az;x1=cx;z1=cz;x2=x+ox;z2=z+oz;w=alpha;h=crest;
+      }
+      // Grounded endpoints: the split tip grows up, never below the mat.
+      const a=.57-.23*t,len=.46+.058*lift;
+      origin(f.x+sign*(rx-.24),.074+.041*lift,f.z,.04,sign,1,seal,power);
+      fleck(.58*len*cos(a),.58*len*sin(a),a,len,.050,1,3,2);
+      fleck(.27,.005,.13-.10*t,.47-.11*u,.031,.96,0,2);
+      glint(.43,.09+.071*lift,.20+.26*t,.118,1);
+    }
+  }
+
   function shot(s,id,plane,sub,time) {
     const dir=Math.sign(s.v)||1;
     origin(s.x+s.v*sub,s.y,plane,-.14,dir,1,palettes[id],.97);
@@ -643,6 +685,14 @@ export function combatAccents(scene) {
       if(f.cue||f.age>=f.life)continue;
       if(f.sole&&n+78<=CAP)soleContact(f,f.age,reduced);
       else if(f.floorWin&&n+264<=CAP)floorWin(f,f.age,reduced);
+    }
+    // Embellishment comes last. Never wake the mesh, take an extra draw,
+    // crowd a contact out of the buffer or change the low-motion fallback.
+    if(many && game.phase==="round" && !reduced && quality>=.8 && n && n+216<=CAP){
+      for(const f of pool)if(f.age<f.sealEnd){
+        teamSeal(f);
+        break;
+      }
     }
     g.setDrawRange(0,n);
     mesh.visible=n>0;

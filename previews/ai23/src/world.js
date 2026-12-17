@@ -379,6 +379,9 @@ export function world(canvas) {
       stream: sprite(0, 0, 0, 0xff8833, 1),
     };
   });
+  // A flat award ring faces +Z throughout. Use the existing front-face
+  // shader variant, not a first-time back-face pass on the knockout tick.
+  const awardRing = new T.MeshBasicMaterial({transparent:true, depthWrite:false});
   const pool = Array.from({ length: 9 }, () => {
     let m = new T.MeshBasicMaterial({
       transparent: true,
@@ -547,6 +550,17 @@ export function world(canvas) {
       // prediction from low health, the timeout or a control-zone point.
       f.floorWin = e.kind === "ko" && g.phase === "round" && g.p.length === 2 &&
         source.team === g.winner && source.hp > 0 && g.p.some(p => p.team !== g.winner && p.hp === 0);
+      // Only a confirmed classic team knockout can leave a victory seal.
+      // Match the winning side's contact in this update, not an older hit
+      // or an unrelated control-zone award, and expire before its ink does.
+      f.sealEnd = 0;
+      if (e.kind === "ko" && g.phase === "round" && g.p.length === 4 &&
+          !g.bench && !g.drill && !g.boss && !g.timeout && (!g.mode || g.mode === "classic") &&
+          g.tick >= e.tick && g.winner >= 0 && source.team === g.winner && source.hp > 0 &&
+          g.p.every(p => p.team === g.winner || p.hp === 0)) {
+        for (const hit of pool) if (hit.cue && hit.age === lag && g.p[hit.sourceIndex].team === g.winner)
+          f.sealEnd = max(f.sealEnd, hit.life * .91);
+      }
       f.travel = 0;
       // A fox super fires exactly one direct hit or guard event after its first wave.
       // Same caster, tick and adjacent serial exclude subsequent projectile contacts.
@@ -613,6 +627,11 @@ export function world(canvas) {
       flash.visible = !reduced.matches || !f.dust;
       m.opacity =
         (1 - u) ** 1.38 * (f.dust ? 0.59 : 1) * (reduced.matches ? 0.55 : 1);
+      if (f.sealEnd) {
+        awardRing.color.copy(m.color);
+        awardRing.opacity = m.opacity;
+        ring.material = awardRing;
+      } else ring.material = m;
       const z = f.z + (f.dust ? 0.23 : 0.96);
       ring.position.set(f.x, f.y, z);
       const radius = k * (f.charge ? 1.2 - out : 0.11 + 0.92 * out);
