@@ -2,6 +2,6 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const html=readFileSync(new URL('./index.html',import.meta.url));
-if(createHash('sha256').update(html).digest('hex')!=='090e0a8eb635734c335dec54f5f2c13a531f696ccaf7d3635eaf9f49c1a0ab7e')throw Error('unverified preview entry');
+if(createHash('sha256').update(html).digest('hex')!=='7835e1b55c0e0fe762d8f21dce8d42908c996d2c853dbe98fbd9d0ef57bcc949')throw Error('unverified preview entry');
 mkdirSync(new URL('./dist/',import.meta.url),{recursive:true});
 writeFileSync(new URL('./dist/index.html',import.meta.url),html,{flag:'wx'});

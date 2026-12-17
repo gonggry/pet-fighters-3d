@@ -2,6 +2,7 @@
 import * as T from "three";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {gunzipSync} from "three/examples/jsm/libs/fflate.module.js";
+import { observerBytes } from "./lulu-observer-bytes.js";
 const ACT=Object.freeze({sprint:"LULU_Sprint_Forward_InPlace_4p92",guard:"LULU_Guard_Receive_Reset",run:"LULU_Forward_Advance_Brake",jump:"LULU_Jump_Landing_Recovery",hurt:"LULU_Body_Hit_Recoil_Recovery"});
 const TPS=120;
 const clamp=(x,l,h)=>Math.min(h,Math.max(l,x));
@@ -68,6 +69,7 @@ function promiseTick(){return new Promise(ok=>requestAnimationFrame(ok));}
 // changed, never any collision, health, feedback or renderer-wide settings.
 export function makeLiveCalibration(scene,statsElem,payload){
   let group=null,model=null,mixer=null,clips=null,rootBone=null,table=null;
+  let loading=null;
   let opened=false,token=0,ready=false,err=null,scale=null,lastKey="",lastSlice=null,lastPhase="",frame=null;
   let meshes=[],shoeSupport={};
   const history=[];let stats={mode:"off"};
@@ -82,15 +84,18 @@ export function makeLiveCalibration(scene,statsElem,payload){
     if(statsElem.textContent!==s)statsElem.textContent=s;
     if(statsElem.dataset.mode!==mode)statsElem.dataset.mode=mode;
   }
+  function disposeActor(actor){
+    if(!actor)return;
+    const mats=new Set(),buf=new Set(),skeletons=new Set();
+    actor.traverse(o=>{if(o.geometry)buf.add(o.geometry);if(o.material)for(const m of (Array.isArray(o.material)?o.material:[o.material]))mats.add(m);if(o.skeleton)skeletons.add(o.skeleton);});
+    for(const o of [...mats,...buf,...skeletons])o.dispose();
+  }
   function unload(){
+    loading?.abort();loading=null;
     ready=false;scale=null;lastKey="";lastSlice=null;gaitGate.reset();
     if(group)scene.remove(group);
     if(model && mixer){mixer.stopAllAction();mixer.uncacheRoot(model);}
-    if(model){
-      const mats=new Set(),buf=new Set(),skeletons=new Set();
-      model.traverse(o=>{if(o.geometry)buf.add(o.geometry);if(o.material)mats.add(o.material);if(o.skeleton)skeletons.add(o.skeleton);});
-      for(const o of [...mats,...buf,...skeletons])o.dispose();
-    }
+    disposeActor(model);
     group=model=mixer=clips=rootBone=table=null;meshes=[];shoeSupport={};
   }
   function setPose(name,t){
@@ -119,6 +124,13 @@ export function makeLiveCalibration(scene,statsElem,payload){
     }
     return {root:origin,floor:Math.min(...floors),feet,t};
   }
+  async function loadCalibrationBytes(){
+    if(!payload?.dataset?.observerSrc)return observerBytes(payload);
+    const controller=new AbortController();loading=controller;
+    const timer=setTimeout(()=>controller.abort(),18000);
+    try{return await observerBytes(payload,{signal:controller.signal});}
+    finally{clearTimeout(timer);if(loading===controller)loading=null;}
+  }
   async function activate(value){
     if(value===opened)return;
     opened=value;token++;
@@ -131,10 +143,10 @@ export function makeLiveCalibration(scene,statsElem,payload){
     try{
       await promiseTick();await promiseTick();
       if(id!==token)return;
-      const raw=atob(payload.textContent),b=new Uint8Array(raw.length);
-      for(let i=0;i<raw.length;i++)b[i]=raw.charCodeAt(i);
-      const asset=await new GLTFLoader().parseAsync(gunzipSync(b).buffer,"");
+      const b=await loadCalibrationBytes();
       if(id!==token)return;
+      const asset=await new GLTFLoader().parseAsync(gunzipSync(b).buffer,"");
+      if(id!==token){disposeActor(asset.scene);return;}
       model=asset.scene;group=new T.Group();group.visible=false;group.name="AI23_Offline_Calibration_Only";group.add(model);
       // Not added to the game scene until profile computation is finished.
       mixer=new T.AnimationMixer(model);
