@@ -364,7 +364,7 @@ function updateKeys(source, contribution = 0) {
       pendingLocalTaps.set(source, (pendingLocalTaps.get(source) || 0) | pending);
   }
   mask = next;
-  net?.keys(mask);
+  net?.keys(mask, source, contribution);
   for (let [k, b] of pressed) b.classList.toggle("pressed", !!(mask & k));
 }
 function reset() {
@@ -375,6 +375,7 @@ function reset() {
   captures.clear();
   inputs.clear();
   updateKeys();
+  net?.discardPending();
   tap = 0;
   pendingLocalTaps.clear();
 }
@@ -2415,8 +2416,25 @@ function clearPointer(e) {
   const contact = captures.get(e.pointerId);
   if (!contact) return;
   captures.delete(e.pointerId);
+  const opening = contact.button === pauseButton;
+  if (opening || contact.button === $("resume")) {
+    if (e.type === "pointerup" && !contact.left && $("shade").hidden === opening &&
+        contact.button.contains(document.elementFromPoint(e.clientX, e.clientY))) {
+      unlock();
+      sound("click");
+      if (opening) {
+        menu();
+        // Only the Continue button created by this gesture may use the same
+        // second finger. Never expand it to leave, restart or other choices.
+        const resume = $("resume");
+        if (resume) bindSecondaryTap(resume);
+      } else contact.button.onclick?.();
+    }
+    return;
+  }
   endPad(e);
   if (inputs.delete(e.pointerId)) updateKeys();
+  if (e.type !== "pointerup") net?.discardPending(contact);
   if (e.type !== "pointerup" && pendingLocalTaps.delete(contact)) {
     tap = 0;
     for (const edge of pendingLocalTaps.values()) tap |= edge;
@@ -2597,7 +2615,26 @@ $("accountBtn").onclick = () => accountPanel();
   };
   sync();
 })();
-$("pause").onclick = menu;
+// Browsers may omit click for a second thumb while a fight pad is held.
+// Reuse pad capture so a rotation, blur or cancellation also disarms this tap.
+const pauseButton = $("pause");
+function bindSecondaryTap(button) {
+  button.onpointerdown = (e) => {
+    if (e.pointerType !== "touch" || e.isPrimary || e.button !== 0 ||
+        !active || done || editing) return;
+    if (button === pauseButton ? !captures.size || paused || !$("shade").hidden
+      : $("shade").hidden || button !== $("resume")) return;
+    e.preventDefault();
+    capturePad(e, button);
+  };
+  button.onpointermove = (e) => {
+    const contact = captures.get(e.pointerId);
+    if (contact?.button === button &&
+        !button.contains(document.elementFromPoint(e.clientX, e.clientY))) contact.left = true;
+  };
+}
+bindSecondaryTap(pauseButton);
+pauseButton.onclick = () => { if ($("shade").hidden) menu(); };
 function cabinet(page="任务",id=hero){
  const c=profile, tabs=["任务","熟练度","成就","背包","战绩","赛季"];
  const meter=(name,n,max,extra)=>'<div class="xpLine"><b>'+name+'</b><span>'+Math.min(n,max)+' / '+max+' · '+extra+'</span><progress max="'+max+'" value="'+n+'"></progress></div>';

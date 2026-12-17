@@ -20,6 +20,7 @@ export function connect(options, recv) {
     pollTimer,
     heartbeat;
   const actions = [];
+  const pendingPollTaps = new Map();
   function accept(d) {
     if (closed) return;
     last = performance.now();
@@ -52,6 +53,7 @@ export function connect(options, recv) {
     try {
       const req = token ? { token, k: k | tap, seq, ...actions.shift() } : options;
       tap = 0;
+      pendingPollTaps.clear();
       const r = await post(req);
       if (!r.token && !r.error) throw Error();
       token = r.token;
@@ -145,10 +147,25 @@ export function connect(options, recv) {
       }, 1000);
   }
   return {
-    keys(mask) {
-      if (closed || k === mask) return;
+    // HTTP polling can outlive a tap. Keep unsent edges by source, so that
+    // cancelling one thumb cannot replay it or erase another intentional tap.
+    discardPending(source) {
+      if (method !== "HTTP") return;
+      if (source === undefined) pendingPollTaps.clear();
+      else if (!pendingPollTaps.delete(source)) return;
+      tap = 0;
+      for (const bits of pendingPollTaps.values()) tap |= bits;
+    },
+    keys(mask, source, contribution = 0) {
+      if (closed) return;
+      if (method === "HTTP") {
+        tap |= mask & ~k;
+        const pending = tap & contribution;
+        if (source !== undefined && pending)
+          pendingPollTaps.set(source, (pendingPollTaps.get(source) || 0) | pending);
+      }
+      if (k === mask) return;
       seq = prediction.push(mask, performance.now());
-      tap |= mask & ~k;
       k = mask;
       transport?.keys(k, seq);
       send({ k, seq });
