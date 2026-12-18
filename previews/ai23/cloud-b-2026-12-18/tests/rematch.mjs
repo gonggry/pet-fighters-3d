@@ -1,0 +1,41 @@
+import {mkdirSync} from "node:fs";
+import {arena} from "../server.mjs";
+import {chromium} from "playwright-core";
+import {once} from "node:events";
+import assert from "node:assert/strict";
+mkdirSync(".qa",{recursive:true});
+const s=arena();
+s.listen(0,"127.0.0.1");await once(s,"listening");
+const b=await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader","--mute-audio"]});
+try{
+ const pages=await Promise.all([0,1].map(()=>b.newPage({viewport:{width:850,height:480}})));
+ const errors=[];
+ const both=f=>Promise.all(pages.map(f));
+ await both(async p=>{
+   p.on("pageerror",e=>errors.push(e.message));
+   p.on("console",e=>{if(e.text().includes("Shader Error"))errors.push(e.text())});
+   await p.goto("http://127.0.0.1:"+s.address().port);
+   await p.click("[data-mode=friend]");
+ });
+ const [a,c]=pages;
+ await a.click('[data-pet="7"]');await a.fill("#code","527906");await a.click("#create");
+ await a.waitForSelector("#roomNumber");await c.click('[data-pet="6"]');
+ await c.fill("#code","527906");await c.click("#join");
+ await both(p=>p.waitForSelector("#fight:visible"));
+ await a.keyboard.down("d");await a.keyboard.down("j");
+ await both(p=>p.waitForSelector("#again",{timeout:72000}));
+ await a.keyboard.up("j");await a.keyboard.up("d");
+ await a.click("#again");await a.waitForSelector("#again:disabled");
+ await c.click("#again");
+ await both(p=>p.waitForSelector("#shade[hidden]",{state:"attached",timeout:7500}));
+ await both(p=>p.waitForFunction(()=>document.querySelector("#timer strong").textContent==="59"));
+ await a.screenshot({path:".qa/rematch.png"});
+ await a.keyboard.down("d");await a.keyboard.down("j");
+ await both(p=>p.waitForSelector("#again",{timeout:72000}));
+ await a.click("#again");await c.click("#back");
+ await a.waitForSelector("#again:enabled");
+ assert.match(await a.locator("#again").textContent(),/重新组房/);
+ await a.click("#again");await a.waitForSelector("#create");
+ assert.deepEqual(errors,[]);
+ console.log("Two Chrome clients reached the second fight in the same friend room");
+}finally{await b.close();s.close()}

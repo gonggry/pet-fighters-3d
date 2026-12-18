@@ -1,0 +1,125 @@
+{
+  "note": "由 tests/replay.test.mjs 维护的确定性基线；更新方式见该文件头注释。",
+  "scenarios": {
+    "1v1 水豚 vs 狐狸 · 脚本输入 1800 tick": {
+      "name": "1v1 水豚 vs 狐狸 · 脚本输入 1800 tick",
+      "kind": "input",
+      "ids": [
+        0,
+        3
+      ],
+      "map": 0,
+      "seed": 20261216,
+      "ticks": 1800,
+      "digest": "9864f6b39390b2fe148b8317a770e24b5a7f845515de376d24db83f312d465a9",
+      "summary": {
+        "phase": "fight",
+        "round": 2,
+        "tick": 1800,
+        "clock": 3355,
+        "score": [
+          1,
+          0
+        ],
+        "winner": -1,
+        "hp": [
+          82,
+          74
+        ],
+        "sp": [
+          46.24,
+          47.68
+        ],
+        "x": [
+          -3.1306,
+          -1.5206
+        ],
+        "shots": 0
+      }
+    },
+    "1v1 雪兔 vs 白虎 · 双满级电脑 1800 tick": {
+      "name": "1v1 雪兔 vs 白虎 · 双满级电脑 1800 tick",
+      "kind": "bot",
+      "ids": [
+        1,
+        7
+      ],
+      "map": 1,
+      "seed": 77,
+      "ticks": 1800,
+      "levels": [
+        2,
+        2
+      ],
+      "digest": "4da4d996acfafc437a6effe6ae03cab5a62ebdb0b71ac274b8663ff3798d6f7a",
+      "summary": {
+        "phase": "fight",
+        "round": 2,
+        "tick": 1800,
+        "clock": 3133,
+        "score": [
+          1,
+          0
+        ],
+        "winner": -1,
+        "hp": [
+          67,
+          8
+        ],
+        "sp": [
+          26.24,
+          6.8
+        ],
+        "x": [
+          0.7127,
+          3.0783
+        ],
+        "shots": 0
+      }
+    },
+    "2v2 熊猫+橘猫 vs 雪兔+企鹅 · 脚本输入 1200 tick": {
+      "name": "2v2 熊猫+橘猫 vs 雪兔+企鹅 · 脚本输入 1200 tick",
+      "kind": "input",
+      "ids": [
+        2,
+        4,
+        1,
+        5
+      ],
+      "map": 2,
+      "seed": 424242,
+      "ticks": 1200,
+      "digest": "fc4dea27a17856565c25de746f681165aa9da242e120ae6138b4d1b10ab0e72c",
+      "summary": {
+        "phase": "fight",
+        "round": 1,
+        "tick": 1200,
+        "clock": 2676,
+        "score": [
+          0,
+          0
+        ],
+        "winner": -1,
+        "hp": [
+          59,
+          0,
+          19,
+          37
+        ],
+        "sp": [
+          71.88,
+          74.92,
+          56.72,
+          100
+        ],
+        "x": [
+          -1.491,
+          -0.8968,
+          1.7044,
+          0.1945
+        ],
+        "shots": 0
+      }
+    }
+  }
+}
