@@ -1,0 +1,11 @@
+#adventure-starter-gear{min-inline-size:0;margin:0 0 10px;background:#162d35;color:var(--paper,#eef6e9);border:1px solid var(--line,#476971);border-radius:10px}
+#adventure-starter-gear[hidden],.adventure-starter-gear__icon[hidden]{display:none}
+#adventure-starter-gear>summary{min-block-size:44px;padding:11px;cursor:pointer;color:var(--pale,#a6e9cc);font-size:.88rem;font-weight:700}
+#adventure-starter-gear>summary:focus-visible{outline:2px solid #ffcf89;outline-offset:2px;border-radius:8px}
+.adventure-starter-gear__slots{list-style:none;margin:0;padding:0 10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:6px}
+.adventure-starter-gear__item{min-inline-size:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;padding:6px;background:#213b43;border-radius:7px}
+.adventure-starter-gear__icon{inline-size:28px;block-size:28px;object-fit:contain}
+.adventure-starter-gear__item>div{grid-column:-2;min-inline-size:0;overflow-wrap:anywhere}
+.adventure-starter-gear__item strong{font-size:.85rem}
+.adventure-starter-gear__kind,.adventure-starter-gear__note{color:var(--quiet,#bad0c9);font-size:.75rem}
+.adventure-starter-gear__kind{display:block}.adventure-starter-gear__note{margin:0;padding:6px 10px 9px}

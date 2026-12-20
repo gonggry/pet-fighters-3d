@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "scope": "single explicit loopback chapter/Ridge wrapper, existing canonical links, no practice document",
+  "inputs": {
+    "../adventure-chapter-safe-return-local-20261220/launch.mjs": "e25f3021e83374fc658859409fc06ffccd385475a4962d5907cf9db02199c57b",
+    "../adventure-chapter-safe-return-local-20261220/candidate-pins.json": "384f0108f5664cf23cdb985d790546b34b9299c50943b14d3ff601016ae494a0",
+    "../adventure-ridge-prestart-gear-local-20261220/launch.mjs": "b6c524c16e1f093d2bd390e4124587ec09bcf4f386cf97fab1739064d85fdbe9",
+    "../adventure-ridge-prestart-gear-local-20261220/candidate-pins.json": "f478705471b1aa81d3cbef2e88d31022a8b47655779a0777d0558a21b78afcb5"
+  },
+  "chapter": "/adventure/chapters/?chapterOverview=1",
+  "ordinaryRidge": "/adventure/ridge/",
+  "ordinaryRidgePrior": {
+    "bytes": 2629,
+    "sha256": "ae4fc16401619678d813c6c62a7143a10eed2b75fbd4d17f2ff6615b432570c5"
+  },
+  "standaloneEntryNotMounted": "/adventure/ridge/?ridgeGearPrepare=1",
+  "fromTrial": {
+    "/adventure/ridge/": {
+      "bytes": 2661,
+      "sha256": "baa9a1c518e7022bcec5d45407ef815bb0d6477dbb311b702d1afeca6e598289"
+    },
+    "/adventure/ridge/ridge-bootstrap-prepare-gear.mjs?ridgeGearPrepare=1": {
+      "bytes": 2461,
+      "sha256": "53317610900c6040db8c951fe4b5fd09620d07d8ccb336722c4a52fc6ce96d5a"
+    },
+    "/adventure/ridge/lab-prepare-gear.mjs?ridgeGearPrepare=1": {
+      "bytes": 16721,
+      "sha256": "4ebfa852dc995ee361d890effc76fec18e4f654a8c7f99644dba0a0640cee533"
+    },
+    "/adventure/ridge/mounted-gear.mjs?ridgeGearPrepare=1": {
+      "bytes": 3546,
+      "sha256": "0c6404997dd59815b39dfa7d00e5c562aa2a7aebfa9408b321e5c6bd6fee190a"
+    },
+    "/adventure/ridge/prep-brace-view.mjs?ridgeGearPrepare=1": {
+      "bytes": 2631,
+      "sha256": "a246f0273ca185230c321d0426b3e2772ab24449d93930d254283d391c32efa4"
+    },
+    "/adventure/ridge/prep-brace-authority.mjs?ridgeGearPrepare=1": {
+      "bytes": 7633,
+      "sha256": "0cc76c12bac81ef8bb45a2245403205db8443bffaed88b227bd5b4d85d2f6bb6"
+    },
+    "/adventure/ridge/first-start.mjs?ridgeGearPrepare=1": {
+      "bytes": 3464,
+      "sha256": "898d360848115346b1c18754a1f5ba810f65e25c3c7d035164a5bc4e5c08da58"
+    }
+  },
+  "newResponses": {
+    "/adventure/ridge/": {
+      "bytes": 2661,
+      "sha256": "baa9a1c518e7022bcec5d45407ef815bb0d6477dbb311b702d1afeca6e598289"
+    },
+    "/adventure/ridge/ridge-bootstrap-prepare-gear.mjs?ridgeGearPrepare=1": {
+      "bytes": 2693,
+      "sha256": "33d8a1fecf2443d751c4c8e595bb3f0c81043b45e6d5103b0f0cc35c95834ffc"
+    },
+    "/adventure/ridge/lab-prepare-gear.mjs?ridgeGearPrepare=1": {
+      "bytes": 16721,
+      "sha256": "4ebfa852dc995ee361d890effc76fec18e4f654a8c7f99644dba0a0640cee533"
+    },
+    "/adventure/ridge/mounted-gear.mjs?ridgeGearPrepare=1": {
+      "bytes": 3546,
+      "sha256": "0c6404997dd59815b39dfa7d00e5c562aa2a7aebfa9408b321e5c6bd6fee190a"
+    },
+    "/adventure/ridge/prep-brace-view.mjs?ridgeGearPrepare=1": {
+      "bytes": 2631,
+      "sha256": "a246f0273ca185230c321d0426b3e2772ab24449d93930d254283d391c32efa4"
+    },
+    "/adventure/ridge/prep-brace-authority.mjs?ridgeGearPrepare=1": {
+      "bytes": 7614,
+      "sha256": "7da3701273689ed883b4598aba3e2b04ca37d7d5703ae283d296ac963911fa5b"
+    },
+    "/adventure/ridge/first-start.mjs?ridgeGearPrepare=1": {
+      "bytes": 3464,
+      "sha256": "898d360848115346b1c18754a1f5ba810f65e25c3c7d035164a5bc4e5c08da58"
+    }
+  },
+  "byteForByteFromTrial": [
+    "/adventure/ridge/",
+    "/adventure/ridge/lab-prepare-gear.mjs?ridgeGearPrepare=1",
+    "/adventure/ridge/mounted-gear.mjs?ridgeGearPrepare=1",
+    "/adventure/ridge/prep-brace-view.mjs?ridgeGearPrepare=1",
+    "/adventure/ridge/first-start.mjs?ridgeGearPrepare=1"
+  ],
+  "exactSourceChanges": {
+    "/adventure/ridge/ridge-bootstrap-prepare-gear.mjs?ridgeGearPrepare=1": "native canonical host/path/no-query/real-role dispatch, legacy bare or malformed fragment still loads old Lab",
+    "/adventure/ridge/prep-brace-authority.mjs?ridgeGearPrepare=1": "page search must be empty; module URL and the remaining authority bytes are unchanged"
+  }
+}

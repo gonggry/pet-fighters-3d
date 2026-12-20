@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "overlay": "pose",
+  "poseWire": {
+    "bytes": 1197,
+    "sha256": "9c6b48d7003d207216b864db366c4464c6e87b680d75c7953247a36075e91dff"
+  },
+  "pose": {
+    "bytes": 719,
+    "sha256": "d6ad6d5e5fd37b32971c9dd69b0d814864b640a8ba808d88023b06a095c5a583"
+  },
+  "responses": {
+    "/adventure/level/?petStyles=1": {
+      "bytes": 3055,
+      "sha256": "1eabd57b35599e3e84e3640bec5087c5f5bc4c134067370ca680005f3f7b9831"
+    },
+    "/adventure/level/workbench-pet-loadout-runtime.mjs": {
+      "bytes": 19502,
+      "sha256": "880b1281c6aa4de0b8f2eed9bc13f539feca13be7eaac0faf316be1b02a754a1"
+    },
+    "/adventure/level/pet-combat-pose.mjs": {
+      "bytes": 719,
+      "sha256": "d6ad6d5e5fd37b32971c9dd69b0d814864b640a8ba808d88023b06a095c5a583"
+    }
+  }
+}

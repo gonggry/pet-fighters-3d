@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "scope": "explicit loopback union of two exact, independently verified fixes; default unchanged",
+  "inputs": {
+    "../adventure-chapter-return-local-20261220/launch.mjs": "801501ce2c6ed99c411ce45d3a0a583f3e9ab01905a78e674582b1021199c13c",
+    "../adventure-chapter-return-local-20261220/candidate-pins.json": "7f1bdcb377b6e47c7ac134a5683308fffc79e70efcc0e6484f4e75a7d4de0c26",
+    "../adventure-chapter-selection-fence-local-20261220/launch.mjs": "0ab0e8f2b7eaa8e0aa46218cc058d47a3bc6f4850ae83c5e2c4bde3c4e92db82",
+    "../adventure-chapter-selection-fence-local-20261220/candidate-pins.json": "079327ec4012677f82025e0da3365eda919e4dcd61eaa3ea69642ed8276715a5",
+    "../adventure-chapter-return-gesture-local-20261220/launch.mjs": "12035c7ee18c6331c9f63bd23faccbc3373542cad86b5790b2874dfa6638e8fc",
+    "../adventure-chapter-return-gesture-local-20261220/candidate-pins.json": "7c5c622ff8ad4c56f069f50ed06471bbff4006ea7aa0195977ef240a3ceaeb7c"
+  },
+  "dispatchSelectionOnly": "/adventure/chapters/chapter-view.mjs?chapterOverview=1",
+  "unchanged": {
+    "/adventure/suspended-lamp-lift/practice.mjs?sixJourney=1": {
+      "bytes": 16467,
+      "sha256": "200725a902b1d803cb4f0d75036202b025fe204187af2ab534d76deb001a9239"
+    },
+    "/adventure/chapters/?chapterOverview=1": {
+      "bytes": 960,
+      "sha256": "c26f116ccad60d63d20e1a227c14f34754df386586098da91114d1521cb00fe9"
+    }
+  },
+  "overrides": {
+    "/adventure/chapters/chapter-view.mjs?chapterOverview=1": {
+      "before": {
+        "bytes": 8403,
+        "sha256": "258b784c5588600f72d7fa501f64634b0c37a1f1734c618ad9663a9507a25351"
+      },
+      "after": {
+        "bytes": 9237,
+        "sha256": "9297e73e88c802e80c3c685e98d185ec0ed0142aa4d078743ba809c0fac0bd2a"
+      }
+    },
+    "/adventure/suspended-lamp-lift/chapter-return.mjs?sixJourney=1": {
+      "before": {
+        "bytes": 5194,
+        "sha256": "8b395b98e40e1d8dec62bae328363385b55386c770c6866f05b34d7ad25af984"
+      },
+      "after": {
+        "bytes": 5306,
+        "sha256": "b5686df20a8c35165ec4c610e4be9f412d159cce7aa3dc2471f60b9247bf3b45"
+      }
+    }
+  },
+  "added": {
+    "/adventure/suspended-lamp-lift/return-activation.mjs?sixJourney=1": {
+      "bytes": 3222,
+      "sha256": "3805f370241abf3c64c90044bc5d519df74ff90dd897ba43b62b87e68d06ab50"
+    }
+  },
+  "deltaStaticClosure": {
+    "/adventure/suspended-lamp-lift/chapter-return.mjs?sixJourney=1": [
+      "/adventure/suspended-lamp-lift/return-activation.mjs?sixJourney=1"
+    ],
+    "/adventure/suspended-lamp-lift/return-activation.mjs?sixJourney=1": []
+  }
+}

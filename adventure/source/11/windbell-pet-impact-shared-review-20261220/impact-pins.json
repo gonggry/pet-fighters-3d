@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "status": "review-candidate",
+  "optIn": "/adventure/level/?petStyles=1&niangaoImpact=1",
+  "base": {
+    "launcher": {
+      "bytes": 9403,
+      "sha256": "5f14ce7d4441d88918c6ddc232a6ef30212edec59dc418a933887e4b9a40621b"
+    },
+    "manifest": {
+      "bytes": 916,
+      "sha256": "a8ea74fc746a25ef15b57e9559f117979408fbdbddceb6221d54c0f2aa5a6c6b"
+    }
+  },
+  "inputs": {
+    "../windbell-pet-impact-20261220/wire-niangao-impact.mjs": {
+      "bytes": 1180,
+      "sha256": "680471aed93b98ae874c6df67d4e62653be23fc7907fa639db3cbca31aa716f6"
+    },
+    "../windbell-pet-impact-20261220/pet-impact-state.mjs": {
+      "bytes": 2269,
+      "sha256": "4df02e3d8f9234df13a053a68740f219ee52ed3821e8e252ee5799d443a88350"
+    },
+    "../pet-art-loadout-20261220/niangao-impact-joined.mjs": {
+      "bytes": 3266,
+      "sha256": "1a75e660782f2aecb4e4fae081ccc2f6b534dce5337efb9db32b5039175775fd"
+    }
+  },
+  "delta": {
+    "/adventure/level/?petStyles=1&niangaoImpact=1": {
+      "derivedFrom": "/adventure/level/?petStyles=1",
+      "before": {
+        "sha256": "79631c13e57e2d6055d2e05450479a2c04766a05dada1f46408cfd68e50f3f5a",
+        "bytes": 3054
+      },
+      "after": {
+        "bytes": 3054,
+        "sha256": "dcdc601d0bc6b79e4eb29ebcceb075b47a3ca6c080a4bb8582aad7dd5bfa6a8b"
+      }
+    },
+    "/adventure/level/workbench-pet-niangao-impact.mjs": {
+      "derivedFrom": "/adventure/level/workbench-pet-loadout-shared.mjs",
+      "before": {
+        "sha256": "0f2d4aeed1a3ffdd4fda6bbc5dbfdf0da78e6041cbfdf07d5a0ba409ba81b4ca",
+        "bytes": 19618
+      },
+      "after": {
+        "bytes": 20082,
+        "sha256": "f5e960867df5b08e2e378ba1cfe5d0abcdf386c9a245a988475075b45b29cff7"
+      }
+    },
+    "/adventure/level/pet-impact-state.mjs": {
+      "derivedFrom": null,
+      "before": null,
+      "after": {
+        "bytes": 2269,
+        "sha256": "4df02e3d8f9234df13a053a68740f219ee52ed3821e8e252ee5799d443a88350"
+      }
+    },
+    "/adventure/level/pet-impact-art.mjs": {
+      "derivedFrom": null,
+      "before": null,
+      "after": {
+        "bytes": 3266,
+        "sha256": "1a75e660782f2aecb4e4fae081ccc2f6b534dce5337efb9db32b5039175775fd"
+      }
+    }
+  },
+  "retainedPaths": [
+    "/classic/",
+    "/adventure/level/",
+    "/adventure/level/?petStyles=1",
+    "/adventure/level/workbench-pet-loadout-shared.mjs",
+    "/adventure/level/simulation-pet-loadout.mjs",
+    "/adventure/level/readable-cue-pet-loadout.mjs",
+    "/ai21-render/player-pet-shared.mjs",
+    "/adventure/ridge/",
+    "/adventure/workshop/"
+  ],
+  "addedScriptBodyBytes": 5999,
+  "draftSource": {
+    "sha256": "e0df6ffa1cb809a632393650491d6de86838080a625264135a0c4d74af7fac0e",
+    "bytes": 5058
+  }
+}

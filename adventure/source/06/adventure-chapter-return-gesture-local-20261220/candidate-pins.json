@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "scope": "explicit local-only chapter-return gesture guard; 801 only, no chapter-selection fence",
+  "inputs": {
+    "../adventure-chapter-return-local-20261220/launch.mjs": "801501ce2c6ed99c411ce45d3a0a583f3e9ab01905a78e674582b1021199c13c",
+    "../adventure-chapter-return-local-20261220/candidate-pins.json": "7f1bdcb377b6e47c7ac134a5683308fffc79e70efcc0e6484f4e75a7d4de0c26",
+    "../adventure-chapter-overview-local-20261220/candidate-pins.json": "578dc3c84a8e7227046c4638549da88d4e4486b784f38fb96732a28fac1d85d0",
+    "../adventure-six-journey-local-20261220/candidate-pins.json": "99a787cb7b1b170d9246cdc85a38b7213847c908a689a12694ce78ef4e5f8d6f",
+    "../adventure-chapter-return-activation-20261220/return-activation.mjs": "3805f370241abf3c64c90044bc5d519df74ff90dd897ba43b62b87e68d06ab50"
+  },
+  "unchangedController": {
+    "bytes": 16467,
+    "sha256": "200725a902b1d803cb4f0d75036202b025fe204187af2ab534d76deb001a9239"
+  },
+  "unchangedPicker": {
+    "bytes": 960,
+    "sha256": "c26f116ccad60d63d20e1a227c14f34754df386586098da91114d1521cb00fe9"
+  },
+  "overrides": {
+    "/adventure/suspended-lamp-lift/chapter-return.mjs?sixJourney=1": {
+      "before": {
+        "bytes": 5194,
+        "sha256": "8b395b98e40e1d8dec62bae328363385b55386c770c6866f05b34d7ad25af984"
+      },
+      "after": {
+        "bytes": 5306,
+        "sha256": "b5686df20a8c35165ec4c610e4be9f412d159cce7aa3dc2471f60b9247bf3b45"
+      }
+    }
+  },
+  "newResponses": {
+    "/adventure/suspended-lamp-lift/return-activation.mjs?sixJourney=1": {
+      "bytes": 3222,
+      "sha256": "3805f370241abf3c64c90044bc5d519df74ff90dd897ba43b62b87e68d06ab50"
+    }
+  },
+  "controllerImports": [
+    "/adventure/suspended-lamp-lift/chapter-return.mjs?sixJourney=1",
+    "/adventure/suspended-lamp-lift/core.mjs?sixJourney=1",
+    "/adventure/suspended-lamp-lift/authority.mjs?sixJourney=1",
+    "/adventure/suspended-lamp-lift/r5-receipt.mjs?sixJourney=1",
+    "/adventure/suspended-lamp-lift/r4-receipt.mjs?sixJourney=1",
+    "/adventure/suspended-lamp-lift/lift-scene.mjs?sixJourney=1",
+    "/adventure/suspended-lamp-lift/view.mjs?sixJourney=1",
+    "/adventure/suspended-lamp-lift/tuning-view.mjs?sixJourney=1",
+    "/adventure/suspended-lamp-lift/facade.mjs?sixJourney=1",
+    "/adventure/suspended-lamp-lift/input.mjs?sixJourney=1",
+    "/adventure/suspended-lamp-lift/focus.mjs?sixJourney=1"
+  ],
+  "controllerDynamic": [
+    "/ai21-render/player.mjs"
+  ],
+  "deltaStaticClosure": {
+    "/adventure/suspended-lamp-lift/chapter-return.mjs?sixJourney=1": [
+      "/adventure/suspended-lamp-lift/return-activation.mjs?sixJourney=1"
+    ],
+    "/adventure/suspended-lamp-lift/return-activation.mjs?sixJourney=1": []
+  }
+}

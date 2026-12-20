@@ -1,0 +1,138 @@
+{
+  "ai21_commit": "54d32dcac40130ab95c339259c532c209cffd71f",
+  "r2_build_manifest_sha256": "293462ea52e6ae056f6c7147e44d31802425dc91a25ad2d9c16817482ef2f3e3",
+  "runtime": {
+    "adventure-level-alone/src/adventure/level/.rig-cache/player.mjs": {
+      "bytes": 548962,
+      "origin": "s2-sealed",
+      "sha256": "fac5f3e81f3c43d1ef8c5c18945e6a0b3fd2896bddff8d00c7e712b9e65048db",
+      "source": "adventure-level-alone/src/adventure/level/.rig-cache/player.mjs"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-0.json": {
+      "bytes": 72638,
+      "origin": "s2-sealed",
+      "sha256": "21ad6ac16a737ff482650a59bd384ae1451f3118d1a4880be43ce6b25ba486be",
+      "source": "adventure-level-alone/src/adventure/level/.rig-cache/role-0.json"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-1.json": {
+      "bytes": 78596,
+      "origin": "s2-sealed",
+      "sha256": "36ac55cf06c0925c6308625ea0530d371936fb42d65f92c10c3696b1470774c9",
+      "source": "adventure-level-alone/src/adventure/level/.rig-cache/role-1.json"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-2.json": {
+      "bytes": 92825,
+      "origin": "s2-sealed",
+      "sha256": "bab5ac033d3f9e3a3bcaf1edc6dfa56da57af894117716489e2d1660aa8446e0",
+      "source": "adventure-level-alone/src/adventure/level/.rig-cache/role-2.json"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-3.json": {
+      "bytes": 83810,
+      "origin": "s2-sealed",
+      "sha256": "8c8f7063918978d37b2324c1ae0414ad20c4dbfd42142c1530ad78272735f3b0",
+      "source": "adventure-level-alone/src/adventure/level/.rig-cache/role-3.json"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-4.json": {
+      "bytes": 101660,
+      "origin": "s2-sealed",
+      "sha256": "55bcba36fc786e90d52448a98719ac0578efccd63984629e7dc94a5718f4c0bf",
+      "source": "adventure-level-alone/src/adventure/level/.rig-cache/role-4.json"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-5.json": {
+      "bytes": 105012,
+      "origin": "s2-sealed",
+      "sha256": "94b12df5873de65dbae7d29406cc53ffcb05b1ca8bf5df1a10759d3faed1d135",
+      "source": "adventure-level-alone/src/adventure/level/.rig-cache/role-5.json"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-6.json": {
+      "bytes": 105673,
+      "origin": "s2-sealed",
+      "sha256": "d3fdc3ecba48572ab146c364bb973bcde15bc09b58942df00f22acc5dbad34b0",
+      "source": "adventure-level-alone/src/adventure/level/.rig-cache/role-6.json"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-7.json": {
+      "bytes": 142514,
+      "origin": "s2-sealed",
+      "sha256": "4c3b4ee81b0dd2f696d2874cf8b9edc853716b7be970b13e91a5a9333d16d30a",
+      "source": "adventure-level-alone/src/adventure/level/.rig-cache/role-7.json"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/roster-a.webp": {
+      "bytes": 446388,
+      "origin": "ai21-local",
+      "sha256": "9422c8da87bca76a5c4e0e2b3871450c57a17093a8e0752fa45226d4c719f1a4",
+      "source": "src/art/roster-a.webp"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/roster-b.webp": {
+      "bytes": 445042,
+      "origin": "ai21-local",
+      "sha256": "95138d4a0c818347c3f4b81e50eddafce969bc647992af58a50169f963825f22",
+      "source": "src/art/roster-b.webp"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/sha-receipt.json": {
+      "bytes": 2188,
+      "origin": "s2-sealed",
+      "sha256": "613efd5311d8ed04a99d18d20c7f682120e310ec4cdbe451aa7b99cd5b3f8638",
+      "source": "adventure-level-alone/src/adventure/level/.rig-cache/sha-receipt.json"
+    },
+    "base-54d32dca/dist/index.html": {
+      "bytes": 6389410,
+      "origin": "ai21-local",
+      "sha256": "abf8f22ba1223a10351f3f5500739acf9355756261adb3433193b70fbfd34757",
+      "source": "dist/index.html"
+    }
+  },
+  "s2_archive": {
+    "bytes": 6080494,
+    "sha256": "0ca3f8581a877c605e84fdbebdc60ac93b48b751ab4a6dca842920679ebdf8d5"
+  },
+  "schema": "windbell-r2-local-materials/1",
+  "team": {
+    "candidate": "ws 8.23.2",
+    "files_allowed": false,
+    "status": "HOLD_LOCK_NOT_FINAL"
+  },
+  "roles": {
+    "pinebell-workshop-roles-local-20261219/ridge-routes.mjs": {
+      "bytes": 8415,
+      "sha256": "537dac73cfb82269a72112213cac2b6c49d121979040acc35ccb619b9e428250"
+    },
+    "pinebell-workshop-roles-local-20261219/workshop-routes.mjs": {
+      "bytes": 2578,
+      "sha256": "6655c57e5c430577930790fff1924ac6afc7765fa42ad09b1116832876efe920"
+    },
+    "pinebell-workshop-roles-local-20261219/workshop-pins.json": {
+      "bytes": 738,
+      "sha256": "d1e2dbd09f8cf186007d4b056650f8c05e3a1ce6a2acf1bc5021f8059c0e02a9"
+    },
+    "pinebell-workshop-roles-local-20261219/windbell-workbench-with-ridge.mjs": {
+      "bytes": 17874,
+      "sha256": "e96c949f3bf292dbea72b2ce61e3f18723fdd2ae34e22bb25959579eac64b4f7"
+    }
+  },
+  "role_sha256": {
+    "ridge-routes.mjs": "537dac73cfb82269a72112213cac2b6c49d121979040acc35ccb619b9e428250",
+    "workshop-routes.mjs": "6655c57e5c430577930790fff1924ac6afc7765fa42ad09b1116832876efe920",
+    "workshop-pins.json": "d1e2dbd09f8cf186007d4b056650f8c05e3a1ce6a2acf1bc5021f8059c0e02a9",
+    "windbell-workbench-with-ridge.mjs": "e96c949f3bf292dbea72b2ce61e3f18723fdd2ae34e22bb25959579eac64b4f7",
+    "workshop.html": "cc5cf2b1692cec953e0df1dca00b9df50f65c3e7c87019fd27c8d970af3948a7",
+    "workshop.css": "6e4cdc382172d345852a23b2cd722e583cb11fa9a18d53f2c1b43cc4bfd6414f",
+    "workshop-bootstrap.mjs": "b0ccbe41892c210b24d64478fb40384fa3ec7e1f7ab6710582462c6a5f54cb7a",
+    "workshop-game.mjs": "81d532bd792f909907b4d293407c0aa48da1629080b2c024ddaa8059aa5bc9dc",
+    "pinebell-workshop.mjs": "e8a271323b2ee77047194a8b24e484781b1e14fa226e2115b456e44b6b975391",
+    "workshop-settlement.mjs": "c1f3535e8e34fafaf2cd4978fb1657b9274bba1fe32b8875577dfd7f069679bb",
+    "workshop-view.mjs": "b58bde87df0dd75a6504c6975f6032d6b0cefff9fd9546f1f4e3baf17d9748a8",
+    "workshop-entry.mjs": "3ca0bb09204f390c1f22c697e8783ce57e66969497328e2736ace6330c0a498a",
+    "ridge-player-frame-roles.mjs": "cc0374363b8893198806f6c0948b381b6d42558fd7c69a1699a2da28bc9a27a3",
+    "story-role.mjs": "8b8f4fe26da7452bea1b8071b158a7b2da8ee78c5dd61c403aece28c1346e7ce",
+    "adventure-xp.mjs": "c8d2b533a9ddf758426d5803ba35069fe0717339dab25144c8b7fd8739947f3d"
+  },
+  "missing_at_recovery_01": [
+    "ridge-routes.mjs",
+    "windbell-workbench-with-ridge.mjs",
+    "workshop-bootstrap.mjs",
+    "workshop-game.mjs",
+    "workshop-view.mjs",
+    "ridge-player-frame-roles.mjs",
+    "story-role.mjs"
+  ]
+}

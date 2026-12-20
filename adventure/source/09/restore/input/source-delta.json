@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "repository": "gonggry/pet-fighters-3d",
+  "requiresGitHubCommit": "6d323452b4bde47e13e348bd6d597950730442ec",
+  "predecessorsInRestoreOrder": [
+    {
+      "commit": "a70f14d1c0a680c9add72014041f3331cc2bed69",
+      "repositoryBlob": "backup/windbell/20261220/ai21-adventure-pet-loadouts-source-delta.zip.b64.txt",
+      "zipSHA256": "645830332d280e31b1cf7884c71c9131151f0c51de816c1be0a2f92ed78700ab",
+      "zipEntries": 26
+    },
+    {
+      "commit": "6d323452b4bde47e13e348bd6d597950730442ec",
+      "repositoryBlob": "backup/windbell/20261220/ai21-pet-resilience-impact-source-addendum.zip.b64.txt",
+      "blobSHA": "ca9236a22c5be7007ed254f1674dbb7af1ee374d",
+      "zipSHA256": "2fd3dd004329eaaf5137a5d770107e909e43d35efb98f45ca1f005c86e3626a9",
+      "zipEntries": 16
+    }
+  ],
+  "authorizedLocalBaselineDirectories": [
+    "r1-first-player-guidance",
+    "windbell-r22-local-20261219",
+    "r22-solo-overlay-20261219",
+    "pinebell-workshop-roles-local-20261219",
+    "recovery-progression",
+    "windbell-ridge-gate-offline-20261219",
+    "pinebell-workshop-gate-offline-20261219"
+  ],
+  "payload": {
+    "zip": "pet-fighters-input-source-after-6d32345.zip",
+    "zipBytes": 8934,
+    "zipSHA256": "156348546bb9bb160f56c3b76a086c7fc7c3e0868a2b69d75c31a24e9565682d",
+    "entries": [
+      {
+        "path": "adventure-pet-input-combined-20261220/candidate-pins.json",
+        "bytes": 2564,
+        "sha256": "81730c801552846d4bdd27f2cf476f64fa21d51696d67dab1f00e302d9056c4d"
+      },
+      {
+        "path": "adventure-pet-input-combined-20261220/candidate.mjs",
+        "bytes": 4132,
+        "sha256": "b3db681bdbcff1a98a7fe3efc526c56d5b94657572f4fd75614d297439bf4e39"
+      },
+      {
+        "path": "adventure-pet-touch-cancel-20261220/candidate.mjs",
+        "bytes": 3550,
+        "sha256": "d7b93f65b2b7750818c2857923cb12013a6a1f9e41bd779026026ded383ecdeb"
+      },
+      {
+        "path": "windbell-pet-recovery-jump-20261220/candidate.mjs",
+        "bytes": 6960,
+        "sha256": "b891cad416a81bf874985686df86fdf21c7aaaa2007e8471f42eadb4d9ea145d"
+      },
+      {
+        "path": "windbell-pet-recovery-jump-20261220/pet-recovery-jump.mjs",
+        "bytes": 1770,
+        "sha256": "097f09ac10a195c7213973845b68ff288832d87e2948445cc8a98de2445eb59a"
+      }
+    ]
+  },
+  "scope": "Windbell local input recovery; jump + touch cancellation; independent opt-ins retained",
+  "excluded": [
+    "browser runner and Chromium",
+    "screenshots",
+    "QA tests and raw receipts",
+    "art assets/models/atlases and derived bundles",
+    "logs and saves",
+    "XP and stage-two UX changes"
+  ]
+}

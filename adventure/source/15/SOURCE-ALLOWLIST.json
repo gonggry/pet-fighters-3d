@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "scope": "source delta; optional independent loopback practice only",
+  "base": {
+    "commit": "e7d2b1ae21011198da99badb44d900ac811387ef",
+    "candidateManifest": "f1723fd74521f215c86b7fe0a7e076fdeb2c532aa71ad2a18ae3d555311a9bc5",
+    "inheritedInputs": {
+      "adventure-chapter-ridge-prestart-local-20261220/launch.mjs": "a0e060bd749bf8af9e88bca69ac1f2db9b23b0f339da7382406bfb218209bd09",
+      "adventure-chapter-ridge-prestart-local-20261220/candidate-pins.json": "f1723fd74521f215c86b7fe0a7e076fdeb2c532aa71ad2a18ae3d555311a9bc5",
+      "adventure-stage4-input-20261220/stage4-input.mjs": "7af68e47a39231e061d26e9ae6ac466544228e0ac5cbc692b4c924d35f8fa37c"
+    }
+  },
+  "candidate": {
+    "seal": "ccde54a2d3ebd9a1b423ef936e0a533d4e8e2fdac1ec14eba21f135f90e2a05b",
+    "launcher": "paper-lantern-fork-practice-local-20261220/launch.mjs",
+    "checkFlag": "--check",
+    "runFlag": "--paper-fork-practice"
+  },
+  "sourceFiles": {
+    "paper-lantern-fork-practice-local-20261220/launch.mjs": {
+      "bytes": 9666,
+      "sha256": "d0f36a75b18d93ec8e59d6bffb2e6457af70776b9c6950ab48be5ff55c8519c6"
+    },
+    "paper-lantern-fork-practice-local-20261220/candidate-pins.json": {
+      "bytes": 3624,
+      "sha256": "ccde54a2d3ebd9a1b423ef936e0a533d4e8e2fdac1ec14eba21f135f90e2a05b"
+    },
+    "paper-lantern-fork-practice-local-20261220/practice.html": {
+      "bytes": 534,
+      "sha256": "6763f6699f1e018f646b0f1ac585c3da505e1e6c7e7c9957058e35cacb1c7692"
+    },
+    "paper-lantern-fork-practice-local-20261220/practice.mjs": {
+      "bytes": 9959,
+      "sha256": "81e4039ed0480897a6121ffd2d893261806a2b6f1630b58528c0a053f636c7d9"
+    },
+    "paper-lantern-fork-dom-20261220/fork-view.css": {
+      "bytes": 2749,
+      "sha256": "f3796badc20f9eb022992169344c09ea78174d5ebdc5a0b9fd5669a19dbf8beb"
+    },
+    "paper-lantern-fork-dom-20261220/fork-view.mjs": {
+      "bytes": 11544,
+      "sha256": "704f3d9b8d2ed4cea50c050f0cec6e17bdaec99e0306b73ed2dcc6d2c602115a"
+    },
+    "adventure-paper-lantern-fork-core-20261220/paper-lantern-fork.mjs": {
+      "bytes": 8751,
+      "sha256": "207f4fa6ab95c59809eac1501339659043cd6e4f92a8e1db160d8f98ea380502"
+    },
+    "paper-lantern-fork-canvas-20261220/fork-scene.mjs": {
+      "bytes": 9151,
+      "sha256": "09effe35a0da845e45c0b60023248ca2871aed05b758f378b5c340bac8a786ac"
+    }
+  },
+  "fileCount": 8,
+  "payloadBytes": 55978
+}

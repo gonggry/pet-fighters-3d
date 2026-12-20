@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "scope": "Local-only source increment; no deployment, private art, old assets, QA scripts or player records",
+  "repository": "gonggry/pet-fighters-3d",
+  "afterPublicCommit": "55b6741877946726111e36cd7d25a3a89c4de369",
+  "predecessorsInRestoreOrder": [
+    {
+      "commit": "a70f14d1c0a680c9add72014041f3331cc2bed69",
+      "repositoryBlob": "backup/windbell/20261220/ai21-adventure-pet-loadouts-source-delta.zip.b64.txt",
+      "zipSHA256": "645830332d280e31b1cf7884c71c9131151f0c51de816c1be0a2f92ed78700ab",
+      "zipEntries": 26
+    },
+    {
+      "commit": "6d323452b4bde47e13e348bd6d597950730442ec",
+      "repositoryBlob": "backup/windbell/20261220/ai21-pet-resilience-impact-source-addendum.zip.b64.txt",
+      "zipSHA256": "2fd3dd004329eaaf5137a5d770107e909e43d35efb98f45ca1f005c86e3626a9",
+      "zipEntries": 16
+    },
+    {
+      "commit": "55b6741877946726111e36cd7d25a3a89c4de369",
+      "repositoryBlob": "backup/windbell/20261220/ai21-input-and-workshop-xp-source.zip.b64.txt",
+      "zipSHA256": "2437dcdb22faa189d36791c15928ed8a0ea13c4a20809dce24a012ba474106aa",
+      "runtimeEntries": 8
+    }
+  ],
+  "authorizedLocalBaselineDirectories": [
+    "r1-first-player-guidance",
+    "windbell-r22-local-20261219",
+    "r22-solo-overlay-20261219",
+    "pinebell-workshop-roles-local-20261219",
+    "recovery-progression",
+    "windbell-ridge-gate-offline-20261219",
+    "pinebell-workshop-gate-offline-20261219"
+  ],
+  "initialBasisPins": {
+    "r1-first-player-guidance/R2/BUILD-MANIFEST.json": "293462ea52e6ae056f6c7147e44d31802425dc91a25ad2d9c16817482ef2f3e3",
+    "windbell-r22-local-20261219/runtime-lock.json": "ec4143772a7eb331fe49ddc2560ccdbbc5dac22084c3b746b57cf5c104536045"
+  },
+  "workshopInputsFromVerifiedAncestorPatch": {
+    "patchPath": "pinebell-workshop-xp-display-20261220/workshop-xp-display.patch",
+    "patchSHA256": "eb1e41e98df4bf0a133dbf9f4ecd314603fcd45d8ef8a459fef74a9caba4fa40",
+    "targetDirectory": "pinebell-workshop-xp-display-20261220",
+    "existingBaseDirectory": "pinebell-workshop-roles-local-20261219",
+    "preimage": [
+      {
+        "path": "adventure-xp.mjs",
+        "bytes": 1578,
+        "sha256": "c8d2b533a9ddf758426d5803ba35069fe0717339dab25144c8b7fd8739947f3d"
+      },
+      {
+        "path": "workshop-game.mjs",
+        "bytes": 8019,
+        "sha256": "81d532bd792f909907b4d293407c0aa48da1629080b2c024ddaa8059aa5bc9dc"
+      },
+      {
+        "path": "workshop.html",
+        "bytes": 2514,
+        "sha256": "cc5cf2b1692cec953e0df1dca00b9df50f65c3e7c87019fd27c8d970af3948a7"
+      }
+    ],
+    "expected": [
+      {
+        "path": "adventure-xp.mjs",
+        "bytes": 1948,
+        "sha256": "c6e0e5b74fb19c1995f8633925378261f5f41d162148a042b36ad510079ab5cc"
+      },
+      {
+        "path": "workshop-game.mjs",
+        "bytes": 8795,
+        "sha256": "f300ac30ce286813921c119bf10e78cd7cb1b8732bb09f782471e20f7a0c1235"
+      },
+      {
+        "path": "workshop-xp.mjs",
+        "bytes": 1137,
+        "sha256": "e35007eba2db558b070f0387917bcda256840e4f821daa1be02788ccd33c42f6"
+      },
+      {
+        "path": "workshop.html",
+        "bytes": 2562,
+        "sha256": "c7066f71ea5bfc026c1b0c23f4dafc778ffd519f967ecd2fe8a6c872715894b2"
+      }
+    ]
+  },
+  "requiredPublic55b6741Runtime": [
+    {
+      "path": "adventure-pet-input-combined-20261220/candidate-pins.json",
+      "sha256": "81730c801552846d4bdd27f2cf476f64fa21d51696d67dab1f00e302d9056c4d"
+    },
+    {
+      "path": "adventure-pet-input-combined-20261220/candidate.mjs",
+      "sha256": "b3db681bdbcff1a98a7fe3efc526c56d5b94657572f4fd75614d297439bf4e39"
+    },
+    {
+      "path": "adventure-pet-loadout-combined-workshop-xp-20261220/candidate-pins.json",
+      "sha256": "82b29439f802051a76ba5911bf2f59dcec2f28d078c4442157937d3423d7138c"
+    },
+    {
+      "path": "adventure-pet-loadout-combined-workshop-xp-20261220/launch.mjs",
+      "sha256": "6fd232e360562ac944c453c5fed5b278295d5518fe6c6f8e1ce0808f8950040c"
+    },
+    {
+      "path": "adventure-pet-loadout-v3-workshop-xp-20261220/proposal.mjs",
+      "sha256": "e9aa8cece2016369d78eda290fb8728326143da4703c29b815cbd6c88afda5ec"
+    },
+    {
+      "path": "adventure-pet-touch-cancel-20261220/candidate.mjs",
+      "sha256": "d7b93f65b2b7750818c2857923cb12013a6a1f9e41bd779026026ded383ecdeb"
+    },
+    {
+      "path": "windbell-pet-recovery-jump-20261220/candidate.mjs",
+      "sha256": "b891cad416a81bf874985686df86fdf21c7aaaa2007e8471f42eadb4d9ea145d"
+    },
+    {
+      "path": "windbell-pet-recovery-jump-20261220/pet-recovery-jump.mjs",
+      "sha256": "097f09ac10a195c7213973845b68ff288832d87e2948445cc8a98de2445eb59a"
+    }
+  ],
+  "payload": [
+    {
+      "path": "adventure-isolated-host-20261220/adapter.mjs",
+      "bytes": 6416,
+      "sha256": "b611b06dd9a465ac8814441aece7a921c40808f186ec9dccb0cc7fd5935f2967"
+    },
+    {
+      "path": "adventure-ordinary-host-durable-20261220/candidate-pins.json",
+      "bytes": 12275,
+      "sha256": "7a9f6a98e5e716498d2718aeb796f485a192faa093309e7b61a1e088db129fee"
+    },
+    {
+      "path": "adventure-ordinary-host-durable-20261220/launch.mjs",
+      "bytes": 13652,
+      "sha256": "421f3695ed4b29aa9002d3c8fbc53a43b28010c852531c515b6714cd27ee993d"
+    },
+    {
+      "path": "adventure-ordinary-journey-preview-20261220/candidate-pins.json",
+      "bytes": 3190,
+      "sha256": "4fef8e4db05d83f58306e2eda34596566dc1ac23874f7e610484f9a3eb68bd2b"
+    },
+    {
+      "path": "adventure-ordinary-journey-preview-20261220/launch.mjs",
+      "bytes": 9198,
+      "sha256": "84fc78577d4499ec9a82ef6baa670f6943b0694f2453d2f533b391a4aecf2591"
+    },
+    {
+      "path": "adventure-windbell-durable-readback-20261220/durability-overlay.mjs",
+      "bytes": 2458,
+      "sha256": "21c8287b5527797886d880cc559596ddb7729dc7f9e7cbae878a49929120148d"
+    },
+    {
+      "path": "windbell-ordinary-input-20261220/candidate-pins.json",
+      "bytes": 579,
+      "sha256": "51b5932b4a7a87763708d0765edd1d71d691aa5bc85da801a2b45ffde41c7fcd"
+    },
+    {
+      "path": "windbell-ordinary-input-20261220/candidate.mjs",
+      "bytes": 3325,
+      "sha256": "c84709536f0662851f325022e6160e7aebd081735febc4b96f0d31627925c508"
+    },
+    {
+      "path": "windbell-ordinary-input-20261220/ordinary-pulse-owners.mjs",
+      "bytes": 1083,
+      "sha256": "16195ded6f93721a761399f13a9762abd5253c02d1b1358fd6e926ad43a74103"
+    }
+  ],
+  "launcher": "adventure-ordinary-host-durable-20261220/launch.mjs",
+  "exactIntegratedSeal": "7a9f6a98e5e716498d2718aeb796f485a192faa093309e7b61a1e088db129fee",
+  "localFinalResponses": {
+    "/adventure/level/": {
+      "code": 200,
+      "bytes": 2951,
+      "sha256": "8667c484747a4ef7cb1e42c3dcfe9fd405e750cd73bb4db1134cd2b4ddd65544"
+    },
+    "/adventure/level/workbench.mjs": {
+      "code": 200,
+      "bytes": 18180,
+      "sha256": "30a954d952f1aeffb3cc6df5fdf1629cd9398fd6e2e2ccde9aaa1d826ef8da42"
+    },
+    "/adventure/level/ordinary-pulse-owners.mjs": {
+      "code": 200,
+      "bytes": 1083,
+      "sha256": "16195ded6f93721a761399f13a9762abd5253c02d1b1358fd6e926ad43a74103"
+    },
+    "/adventure/level/simulation.mjs": {
+      "code": 200,
+      "bytes": 8432,
+      "sha256": "0b652578681b2e624356cb164232d1b46d8503fafa09441ffa975906f56846d5"
+    },
+    "/adventure/level/readable-cue.mjs": {
+      "code": 200,
+      "bytes": 1917,
+      "sha256": "edd1e002d429225bdf993369ccc1dd895f53aac21a6623a2b2fdc4ef07b6d6d7"
+    },
+    "/adventure/progression/index.mjs": {
+      "code": 200,
+      "bytes": 7381,
+      "sha256": "81d2abe2c0c690c4d665d511acfcbb702d96f47d364bcffd8f07c65301462694"
+    },
+    "/adventure/progression/windbell-host.mjs": {
+      "code": 200,
+      "bytes": 6062,
+      "sha256": "76052c0a535105eeba843d3082561cc4927d382a658eb79a5f20a0abb179302c"
+    },
+    "/adventure/progression/level-session.mjs": {
+      "code": 200,
+      "bytes": 6038,
+      "sha256": "038889573961b5ec8163a17d6444d151987a761d47b3d66e95918e454eac0634"
+    },
+    "/adventure/ridge/": {
+      "code": 200,
+      "bytes": 2629,
+      "sha256": "ae4fc16401619678d813c6c62a7143a10eed2b75fbd4d17f2ff6615b432570c5"
+    },
+    "/adventure/ridge/lab.mjs": {
+      "code": 200,
+      "bytes": 14979,
+      "sha256": "8e315a526b4ba3144012d894c07f5ec0413555d561dd4941112872de926b4bd7"
+    },
+    "/adventure/ridge/adventure-xp.mjs": {
+      "code": 200,
+      "bytes": 1578,
+      "sha256": "c8d2b533a9ddf758426d5803ba35069fe0717339dab25144c8b7fd8739947f3d"
+    },
+    "/adventure/ridge/ridge-gate.mjs": {
+      "code": 200,
+      "bytes": 1235,
+      "sha256": "fbce30de4a44db71bcfacb762e6f967cb669fd04f31c57d24111df4234c86893"
+    },
+    "/adventure/workshop/": {
+      "code": 200,
+      "bytes": 2562,
+      "sha256": "c7066f71ea5bfc026c1b0c23f4dafc778ffd519f967ecd2fe8a6c872715894b2"
+    },
+    "/adventure/workshop/workshop-game.mjs": {
+      "code": 200,
+      "bytes": 11950,
+      "sha256": "0fadfa039181246b9848ef522b5c72fe11bc387b4736cb00f3696617efc1eae2"
+    },
+    "/adventure/workshop/workshop-gate.mjs": {
+      "code": 200,
+      "bytes": 1217,
+      "sha256": "97d2476a8a596574e37c405a3b499bcca5a68f51b0bd8f5a2fe8be3534fb1560"
+    }
+  },
+  "https": {
+    "policy": "synthetic offline candidate only",
+    "listenerIncluded": false,
+    "siteDeployed": false,
+    "approvedAudienceVerification": "pending"
+  },
+  "excluded": [
+    "art or lobby assets",
+    "generated renderers/models/atlases",
+    "browser runtime and QA scripts",
+    "raw receipts, logs and accounts",
+    "save data, credentials and tokens",
+    "existing public packages and private baseline bytes"
+  ]
+}

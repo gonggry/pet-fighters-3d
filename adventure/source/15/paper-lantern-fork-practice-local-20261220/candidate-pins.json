@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "scope": "exact enabled loopback paper-lantern exercise only; no saves, rewards, or chapter links",
+  "entry": "/adventure/paper-lantern-fork/?paperForkPractice=1",
+  "controller": "/adventure/paper-lantern-fork/practice.mjs?paperForkPractice=1",
+  "inputs": {
+    "../adventure-chapter-ridge-prestart-local-20261220/launch.mjs": "a0e060bd749bf8af9e88bca69ac1f2db9b23b0f339da7382406bfb218209bd09",
+    "../adventure-chapter-ridge-prestart-local-20261220/candidate-pins.json": "f1723fd74521f215c86b7fe0a7e076fdeb2c532aa71ad2a18ae3d555311a9bc5",
+    "../paper-lantern-fork-dom-20261220/fork-view.css": "f3796badc20f9eb022992169344c09ea78174d5ebdc5a0b9fd5669a19dbf8beb",
+    "../paper-lantern-fork-dom-20261220/fork-view.mjs": "704f3d9b8d2ed4cea50c050f0cec6e17bdaec99e0306b73ed2dcc6d2c602115a",
+    "../adventure-paper-lantern-fork-core-20261220/paper-lantern-fork.mjs": "207f4fa6ab95c59809eac1501339659043cd6e4f92a8e1db160d8f98ea380502",
+    "../paper-lantern-fork-canvas-20261220/fork-scene.mjs": "09effe35a0da845e45c0b60023248ca2871aed05b758f378b5c340bac8a786ac",
+    "../adventure-stage4-input-20261220/stage4-input.mjs": "7af68e47a39231e061d26e9ae6ac466544228e0ac5cbc692b4c924d35f8fa37c"
+  },
+  "own": {
+    "practice.html": {
+      "bytes": 534,
+      "sha256": "6763f6699f1e018f646b0f1ac585c3da505e1e6c7e7c9957058e35cacb1c7692"
+    },
+    "practice.mjs": {
+      "bytes": 9959,
+      "sha256": "81e4039ed0480897a6121ffd2d893261806a2b6f1630b58528c0a053f636c7d9"
+    }
+  },
+  "responses": {
+    "/adventure/paper-lantern-fork/?paperForkPractice=1": {
+      "bytes": 534,
+      "sha256": "6763f6699f1e018f646b0f1ac585c3da505e1e6c7e7c9957058e35cacb1c7692"
+    },
+    "/adventure/paper-lantern-fork/practice.css?paperForkPractice=1": {
+      "bytes": 2749,
+      "sha256": "f3796badc20f9eb022992169344c09ea78174d5ebdc5a0b9fd5669a19dbf8beb"
+    },
+    "/adventure/paper-lantern-fork/practice.mjs?paperForkPractice=1": {
+      "bytes": 9959,
+      "sha256": "81e4039ed0480897a6121ffd2d893261806a2b6f1630b58528c0a053f636c7d9"
+    },
+    "/adventure/paper-lantern-fork/paper-lantern-fork.mjs?paperForkPractice=1": {
+      "bytes": 8751,
+      "sha256": "207f4fa6ab95c59809eac1501339659043cd6e4f92a8e1db160d8f98ea380502"
+    },
+    "/adventure/paper-lantern-fork/fork-view.mjs?paperForkPractice=1": {
+      "bytes": 11544,
+      "sha256": "704f3d9b8d2ed4cea50c050f0cec6e17bdaec99e0306b73ed2dcc6d2c602115a"
+    },
+    "/adventure/paper-lantern-fork/fork-scene.mjs?paperForkPractice=1": {
+      "bytes": 9151,
+      "sha256": "09effe35a0da845e45c0b60023248ca2871aed05b758f378b5c340bac8a786ac"
+    },
+    "/adventure/paper-lantern-fork/one-finger-input.mjs?paperForkPractice=1": {
+      "bytes": 2953,
+      "sha256": "7af68e47a39231e061d26e9ae6ac466544228e0ac5cbc692b4c924d35f8fa37c"
+    }
+  },
+  "closure": {
+    "/adventure/paper-lantern-fork/?paperForkPractice=1": [
+      "/adventure/paper-lantern-fork/practice.css?paperForkPractice=1",
+      "/adventure/paper-lantern-fork/practice.mjs?paperForkPractice=1"
+    ],
+    "/adventure/paper-lantern-fork/practice.mjs?paperForkPractice=1": [
+      "/adventure/paper-lantern-fork/paper-lantern-fork.mjs?paperForkPractice=1",
+      "/adventure/paper-lantern-fork/fork-view.mjs?paperForkPractice=1",
+      "/adventure/paper-lantern-fork/fork-scene.mjs?paperForkPractice=1",
+      "/adventure/paper-lantern-fork/one-finger-input.mjs?paperForkPractice=1"
+    ],
+    "existingDynamic": [
+      "/ai21-render/player.mjs"
+    ],
+    "originalActor": {
+      "bytes": 548962,
+      "sha256": "fac5f3e81f3c43d1ef8c5c18945e6a0b3fd2896bddff8d00c7e712b9e65048db"
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "scope": "independent local resilience + tested Niangao impact; no workshop XP",
+  "optIn": "/adventure/level/?petStyles=1&niangaoImpact=1",
+  "inputs": {
+    "resilientManifest": {
+      "bytes": 808,
+      "sha256": "4cbac92d229d5d7fd8c84d919db85feb3d19b29d612ca85040e5dcb78f022a64"
+    },
+    "testedImpactManifest": {
+      "bytes": 2722,
+      "sha256": "fceb501f4f74614205b591c173bfc2aeaf6fd52b512e5821878a3fec8c358c09"
+    },
+    "impactWire": {
+      "bytes": 1180,
+      "sha256": "680471aed93b98ae874c6df67d4e62653be23fc7907fa639db3cbca31aa716f6"
+    }
+  },
+  "inheritedArt": {
+    "/ai21-render/player-pet-resilient.mjs": {
+      "bytes": 550623,
+      "sha256": "de8ad65f6aa87da94e3227fc42118edf5fd4d8658f69c4429ccc9108663678f9"
+    },
+    "/adventure/starter-gear/rig-art-resilient.mjs": {
+      "bytes": 11289,
+      "sha256": "b9d233d8d739d27a6d0e4f6dc0030e6e8415f255175f7658fc02ece0102ba491"
+    }
+  },
+  "impactBenchNormalizedSHA256": "f5e960867df5b08e2e378ba1cfe5d0abcdf386c9a245a988475075b45b29cff7",
+  "responses": {
+    "/adventure/level/?petStyles=1&niangaoImpact=1": {
+      "bytes": 3056,
+      "sha256": "42dd657e1e1462f48e4a9cec5c1cf151c2b33ab357fb594fdc79ee2e0eef0614"
+    },
+    "/adventure/level/workbench-pet-resilient-impact.mjs": {
+      "bytes": 20085,
+      "sha256": "b2e3cd57721a7614e9a31db50fab6193c22b4cec29a33cc5a716c14c987616ce"
+    },
+    "/adventure/level/pet-impact-state.mjs": {
+      "bytes": 2269,
+      "sha256": "4df02e3d8f9234df13a053a68740f219ee52ed3821e8e252ee5799d443a88350"
+    },
+    "/adventure/level/pet-impact-art.mjs": {
+      "bytes": 3266,
+      "sha256": "1a75e660782f2aecb4e4fae081ccc2f6b534dce5337efb9db32b5039175775fd"
+    }
+  }
+}

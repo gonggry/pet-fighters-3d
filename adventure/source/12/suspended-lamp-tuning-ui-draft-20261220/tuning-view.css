@@ -1,0 +1,18 @@
+.st6-tuning,.st6-tuning *{box-sizing:border-box}
+.st6-tuning{--ink:#f8f1e7;--soft:#ded4e9;--base:#302640;--pad:#3a2e4d;--edge:#8b759f;--hot:#f9db9c;color:var(--ink);inline-size:min(100%,42rem);font:1rem/1.4 system-ui,"Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+.st6-tuning [hidden],.st6-tuning[hidden]{display:none!important}
+.st6-tuning h2,.st6-tuning p{margin:0}
+.st6-tuning .st6-card,.st6-tuning .st6-result{display:grid;grid-template-columns:minmax(0,1fr);gap:.48rem;padding:.68rem .74rem;border:1px solid var(--edge);border-radius:.68rem;background:var(--base)}
+.st6-tuning h2{font-size:1.06em}
+.st6-tuning .st6-explainer,.st6-tuning .st6-option-detail{font-size:.875em;color:var(--soft)}
+.st6-tuning .st6-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.48rem}
+.st6-tuning .st6-option,.st6-tuning .st6-retry{min-inline-size:44px;min-block-size:44px;border:1px solid var(--edge);border-radius:.53rem;padding:.4rem .65rem;background:var(--pad);color:var(--ink);font:inherit;cursor:pointer}
+.st6-tuning .st6-option{min-block-size:56px;display:grid;justify-items:start;gap:.12rem;text-align:start}
+.st6-tuning .st6-option-label{font-weight:700}
+.st6-tuning .st6-option[aria-pressed="true"]{border-color:var(--hot);box-shadow:inset 0 0 0 1px var(--hot)}
+.st6-tuning .st6-option[aria-pressed="true"] .st6-option-label::after{content:" · 已选";font-weight:520}
+.st6-tuning [aria-disabled="true"]{cursor:default}
+.st6-tuning .st6-option:focus-visible,.st6-tuning .st6-retry:focus-visible,.st6-tuning .st6-result-title:focus-visible{outline:2px solid #fff2ca;outline-offset:2px}
+.st6-tuning .st6-retry{justify-self:start}
+@media(max-width:390px){.st6-tuning .st6-options{grid-template-columns:minmax(0,1fr)}.st6-tuning .st6-retry{min-block-size:48px}}
+@media(prefers-reduced-motion:reduce){.st6-tuning *{animation:none!important;transition:none!important}}

@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "scope": "exact separately enabled loopback chapter overview, read-only, no old overrides",
+  "inputs": {
+    "../adventure-six-journey-local-20261220/launch.mjs": "034c59ca3c74103d59dd5c707c8beef5749f6c83c5a956513daf887659282d30",
+    "../adventure-six-journey-local-20261220/candidate-pins.json": "99a787cb7b1b170d9246cdc85a38b7213847c908a689a12694ce78ef4e5f8d6f",
+    "../adventure-chapter-overview-draft-20261220/candidate-pins.json": "7364e62f30e6c27e047bead242b4557848df1599a9b9f063258d6ad380166467"
+  },
+  "localInputs": {
+    "overview.html": {
+      "bytes": 960,
+      "sha256": "c26f116ccad60d63d20e1a227c14f34754df386586098da91114d1521cb00fe9"
+    },
+    "chapter-host.mjs": {
+      "bytes": 5251,
+      "sha256": "6c43ade077cda2cb67e9855daf40246b82aebf1b39bcc5b856e7028c65754db3"
+    },
+    "portal.css": {
+      "bytes": 687,
+      "sha256": "8652c89f5dbb9ecdabb3a3ad57112e189011828ad915afa90af0c31188b64fd6"
+    }
+  },
+  "draftSources": {
+    "chapter-overview.mjs": {
+      "bytes": 9779,
+      "sha256": "3e6993d4ed77fe613b88293f1111191f767f7f96be014aa68e7c35193cccdf15"
+    },
+    "chapter-view.mjs": {
+      "bytes": 8385,
+      "sha256": "14d554bd6a7f6f7112e8c2091a746b7a8578a51e47de98d9626ba439c91c609b"
+    },
+    "chapter.css": {
+      "bytes": 2623,
+      "sha256": "7dde619af6efdcaf62cbe369bbc65d25364525ce98666d323ffa41824c5d1580"
+    }
+  },
+  "originalReaderResponses": {
+    "/adventure/ridge/ridge-gate.mjs": {
+      "bytes": 1235,
+      "sha256": "fbce30de4a44db71bcfacb762e6f967cb669fd04f31c57d24111df4234c86893"
+    },
+    "/adventure/workshop/workshop-gate.mjs": {
+      "bytes": 1217,
+      "sha256": "97d2476a8a596574e37c405a3b499bcca5a68f51b0bd8f5a2fe8be3534fb1560"
+    },
+    "/adventure/ridge/ridge-settlement.mjs": {
+      "bytes": 2475,
+      "sha256": "9f16d2a1ef989f7259dd52dda5dcd562fae32deaa966d7fec227cd82de5e6e4c"
+    },
+    "/adventure/workshop/workshop-settlement.mjs": {
+      "bytes": 2839,
+      "sha256": "c1f3535e8e34fafaf2cd4978fb1657b9274bba1fe32b8875577dfd7f069679bb"
+    },
+    "/adventure/workshop/workshop-game.mjs": {
+      "bytes": 12729,
+      "sha256": "21fa3919f8caa93d4f04a3b63d06fe66bff74c5efa84236d1f988b7aff7880b6"
+    },
+    "/adventure/dual-seal-yard/authority.mjs?fourJourney=1": {
+      "bytes": 15680,
+      "sha256": "feba4123a6c5c0f27207adb9dc8de4f42465c2b454ab40c78fb085b7254d7394"
+    },
+    "/adventure/copper-rain-corridor/authority.mjs?fiveJourney=1": {
+      "bytes": 15195,
+      "sha256": "9cc4a34782db4cef3f9278ee3916cf4eca6748f4681dc2e6d7f996c3adc0cebf"
+    },
+    "/adventure/suspended-lamp-lift/authority.mjs?sixJourney=1": {
+      "bytes": 15562,
+      "sha256": "22afa64050582c39eb7a4ae874e701103b6f8c5c3414ec8a10dc9bddd8a0bec4"
+    }
+  },
+  "newResponses": {
+    "/adventure/chapters/?chapterOverview=1": {
+      "bytes": 960,
+      "sha256": "c26f116ccad60d63d20e1a227c14f34754df386586098da91114d1521cb00fe9"
+    },
+    "/adventure/chapters/chapter-host.mjs?chapterOverview=1": {
+      "bytes": 5251,
+      "sha256": "6c43ade077cda2cb67e9855daf40246b82aebf1b39bcc5b856e7028c65754db3"
+    },
+    "/adventure/chapters/chapter-overview.mjs?chapterOverview=1": {
+      "bytes": 9779,
+      "sha256": "3e6993d4ed77fe613b88293f1111191f767f7f96be014aa68e7c35193cccdf15"
+    },
+    "/adventure/chapters/chapter-view.mjs?chapterOverview=1": {
+      "bytes": 8403,
+      "sha256": "258b784c5588600f72d7fa501f64634b0c37a1f1734c618ad9663a9507a25351"
+    },
+    "/adventure/chapters/chapter.css?chapterOverview=1": {
+      "bytes": 3311,
+      "sha256": "7eb68cc375cefe6ac3cbfb34152dadb916a78cd0d4d47383100ceda693d5e285"
+    },
+    "/adventure/chapters/chapter-xp.mjs?chapterOverview=1": {
+      "bytes": 1948,
+      "sha256": "c6e0e5b74fb19c1995f8633925378261f5f41d162148a042b36ad510079ab5cc"
+    }
+  }
+}

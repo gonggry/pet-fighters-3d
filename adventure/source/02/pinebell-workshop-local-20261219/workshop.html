@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>松钟工坊 · 萌宠格斗场</title>
+<link rel="stylesheet" href="/adventure/ridge/lab.css">
+<link rel="stylesheet" href="./workshop.css">
+</head>
+<body>
+<main id="workshop-gateway">
+  <h1>松钟工坊</h1>
+  <p id="workshop-gate-note" role="status">正在核对灯笼山脊通关记录…</p>
+  <a href="/adventure/ridge/">返回灯笼山脊</a>
+</main>
+<main id="workshop-game" hidden inert>
+  <header>
+    <div><p class="tag">冒险 · 第 3 关</p><h1>松钟工坊</h1></div>
+    <div class="actions" role="group" aria-label="关卡操作">
+      <button id="workshop-start" type="button" disabled>开始</button>
+      <button id="workshop-pause" type="button" disabled>暂停</button>
+    </div>
+  </header>
+  <section class="game" aria-label="松钟工坊关卡">
+    <div class="scene">
+      <canvas id="workshop-stage" width="940" height="414" tabindex="0" aria-label="关卡画面"></canvas>
+      <canvas id="workshop-hero" width="940" height="414" aria-hidden="true" hidden></canvas>
+      <p id="workshop-splash">正在准备角色…</p>
+      <small id="workshop-health" class="workshop-hp" hidden></small>
+      <div id="workshop-boss" class="workshop-boss" aria-label="首领状态" role="group" hidden>
+        <span data-boss-name></span>
+        <progress data-boss-life aria-label="首领生命值" max="1" value="0"></progress>
+      </div>
+    </div>
+    <div class="round-actions">
+      <p id="workshop-cue" aria-label="当前提示"></p>
+      <button id="workshop-retry" type="button" disabled>重新开始</button>
+    </div>
+    <p id="workshop-a11y" class="sr-only" role="status"></p>
+    <div class="pads workshop-pads" role="group" aria-label="游戏操作">
+      <button type="button" data-bit="1" disabled>左移</button>
+      <button type="button" data-bit="2" disabled>右移</button>
+      <button type="button" data-bit="4" disabled>跳跃</button>
+      <button type="button" data-bit="16" aria-label="反击" disabled>攻</button>
+    </div>
+    <p class="help">方向键或 A／D 移动，↑ 或 W 跳跃，J 反击。<a id="workshop-back" href="/adventure/ridge/">返回灯笼山脊</a></p>
+  </section>
+</main>
+<script type="module" src="./workshop-bootstrap.mjs"></script>
+</body>
+</html>

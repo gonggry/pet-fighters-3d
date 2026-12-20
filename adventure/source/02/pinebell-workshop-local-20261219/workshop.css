@@ -1,0 +1,10 @@
+[hidden] { display: none !important; }
+#workshop-cue { margin: 0; min-height: 1.45em; color: #fff0c9; font-weight: 650; }
+#workshop-stage:focus-visible { outline: 3px solid #ffe6a0; outline-offset: -3px; }
+#workshop-splash { position: absolute; inset: 40% 14% auto; text-align: center; background: #291e29; padding: 6px; color: #fff0c9; }
+.workshop-pads { grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); }
+.workshop-boss, .workshop-hp { position: absolute; top: 6px; z-index: 2; background: #291e29; color: #fff0c9; border-radius: 5px; padding: 4px 7px; pointer-events: none; }
+.workshop-boss { inset-inline: 0; width: min(48%,192px); margin-inline: auto; text-align: center; }
+.workshop-boss progress { display: block; width: 100%; height: 4px; accent-color: #e4a176; }
+.workshop-hp { left: 6px; }
+.scene #workshop-hero { position: absolute; inset: 0; pointer-events: none; }

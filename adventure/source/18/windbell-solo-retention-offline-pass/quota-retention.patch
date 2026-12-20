@@ -1,0 +1,52 @@
+--- a/adventure-level-alone/src/adventure/ui/charm-button.mjs
++++ b/adventure-level-alone/src/adventure/ui/charm-button.mjs
+@@ -19,7 +19,9 @@
+  if(preparation.has(v.mode)){
+   if(v.canRetrySave===true&&v.inventory==="reward-unsaved"){
+     const bad=storageError==="corrupt"||storageError==="unsupported-version";
+-    const description=bad?(storageError==="corrupt"?"原档损坏":"存档版本不支持")+"，未覆盖；请保留此页。":"已通关，护符待保存。请勿刷新或关闭此页。";
++    const consequence="请保留此页，刷新或关闭会丢失本次未保存的领取资格。";
++    const description=bad?(storageError==="corrupt"?"原档损坏":"存档版本不支持")+"，未覆盖。"+consequence:
++      "护符尚未保存。"+consequence+"存储恢复后重试。";
+     return {show:true,placement:"prepare",text:bad?"重查存档":"重试保存护符",description,intent:"retry-save",showDetail:true};
+   }
+   if(owned&&v.canEquip===true&&storageError==="unavailable")
+@@ -63,6 +65,21 @@
+  wrap.append(button,feedback,description);
+  prepareRoot.append(wrap);
+  let latest=null, generation=0, pending=null, pressed=null, noticeText="", disposed=false;
++ const page=doc.defaultView;
++ let leaveWarningArmed=false;
++ const needsLeaveWarning=()=>!disposed&&latest?.inventory==="reward-unsaved";
++ function warnBeforeLeave(event){
++  if(!needsLeaveWarning())return;
++  event.preventDefault();
++  event.returnValue=true;
++ }
++ function updateLeaveWarning(){
++  const wantsWarning=needsLeaveWarning();
++  if(wantsWarning===leaveWarningArmed||!page?.addEventListener||!page?.removeEventListener)return;
++  if(wantsWarning)page.addEventListener("beforeunload",warnBeforeLeave);
++  else page.removeEventListener("beforeunload",warnBeforeLeave);
++  leaveWarningArmed=wantsWarning;
++ }
+  function notice(text){noticeText=text;paintNotice(classify(latest));}
+  function paintNotice(view){
+   const text=noticeText||(view.showDetail?view.description:"");
+@@ -90,6 +107,7 @@
+    generation++;pending=null;pressed=null;notice("");
+   }
+   latest=next;
++  updateLeaveWarning();
+   present();
+  }
+  function resultText(action,result){
+@@ -157,7 +175,7 @@
+  button.addEventListener("keydown",suppressRepeat);
+  return Object.freeze({render,dispose(){
+   if(disposed)return;
+-  disposed=true;generation++;pending=null;pressed=null;notice("");
++  disposed=true;generation++;pending=null;pressed=null;updateLeaveWarning();notice("");
+   button.removeEventListener("pointerdown",rememberPress);
+   button.removeEventListener("pointercancel",clearPress);
+   button.removeEventListener("click",click);

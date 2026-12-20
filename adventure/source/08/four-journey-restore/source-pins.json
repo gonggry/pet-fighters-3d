@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "sourceScope": "Two source modules and one candidate seal; local-only opt-in four-stage handoff",
+  "repository": "gonggry/pet-fighters-3d",
+  "afterPublicCommit": "e974904fa4c9970d4ab7679840e260aaa2f7947d",
+  "predecessorsInRestoreOrder": [
+    {
+      "commit": "a70f14d1c0a680c9add72014041f3331cc2bed69",
+      "repositoryBlob": "backup/windbell/20261220/ai21-adventure-pet-loadouts-source-delta.zip.b64.txt",
+      "zipSHA256": "645830332d280e31b1cf7884c71c9131151f0c51de816c1be0a2f92ed78700ab",
+      "zipEntries": 26
+    },
+    {
+      "commit": "6d323452b4bde47e13e348bd6d597950730442ec",
+      "repositoryBlob": "backup/windbell/20261220/ai21-pet-resilience-impact-source-addendum.zip.b64.txt",
+      "zipSHA256": "2fd3dd004329eaaf5137a5d770107e909e43d35efb98f45ca1f005c86e3626a9",
+      "zipEntries": 16
+    },
+    {
+      "commit": "55b6741877946726111e36cd7d25a3a89c4de369",
+      "repositoryBlob": "backup/windbell/20261220/ai21-input-and-workshop-xp-source.zip.b64.txt",
+      "zipSHA256": "2437dcdb22faa189d36791c15928ed8a0ea13c4a20809dce24a012ba474106aa",
+      "runtimeEntries": 8
+    },
+    {
+      "commit": "2eaf9aa6f4f95d6ace810fa7f3fb03e9885abf71",
+      "repositoryBlob": "backup/windbell/20261220/ai21-ordinary-three-stage-7a9f6a98-source.zip.b64.txt",
+      "zipSHA256": "bcbec75ee5e4023185905914d0febebfcf1aea6b85adb70c6ce50d0b6ac4494d",
+      "runtimeEntries": 9
+    },
+    {
+      "commit": "e974904fa4c9970d4ab7679840e260aaa2f7947d",
+      "repositoryBlob": "backup/windbell/20261220/ai21-stage4-34694b26-source.zip.b64.txt",
+      "zipSHA256": "560ae4043ac5e1801228f9089c0b7489efde7400d3716690396d0931681d53ed",
+      "runtimeEntries": 14
+    }
+  ],
+  "stageThreeCandidate": "7a9f6a98e5e716498d2718aeb796f485a192faa093309e7b61a1e088db129fee",
+  "stageFourPracticeCandidate": "34694b26b4d0eb35495d9360dc38b3bdf1ab35652b631ced6abab4979121c1d1",
+  "stageFourPracticeRecoveryNotes": "stage4-restore/README.zh-CN.md",
+  "stageFourPracticeRecoveryPins": "stage4-restore/source-pins.json",
+  "launcher": "adventure-four-journey-local-20261220/launch.mjs",
+  "candidateSealSHA256": "c051d8997dbf0c53c657847094b4518d55ab2e66d451506cdbe4e033a05c5ac4",
+  "expectedOfflineValidation": {
+    "status": "SEALED_FOUR_JOURNEY_LOCAL_PREFLIGHT",
+    "privateRoutes": 10,
+    "unchangedOldGetHead": 60
+  },
+  "defaultPolicy": "Ordinary three-stage frontend has no fourth-stage link; all 10 private HTML/module/CSS routes are 404 by default.",
+  "payload": [
+    {
+      "path": "adventure-four-journey-local-20261220/candidate-pins.json",
+      "bytes": 4729,
+      "sha256": "c051d8997dbf0c53c657847094b4518d55ab2e66d451506cdbe4e033a05c5ac4"
+    },
+    {
+      "path": "adventure-four-journey-local-20261220/launch.mjs",
+      "bytes": 12665,
+      "sha256": "f2bfd1953616865ac25198ef9fa17b6af943b5733626003db5e50c54c4ad915f"
+    },
+    {
+      "path": "adventure-four-journey-local-20261220/yard-entry.mjs",
+      "bytes": 3004,
+      "sha256": "1951d2200bfd5e62102e13343b4184303e6b48ece63bf68d7b7be5cc34582698"
+    }
+  ],
+  "excluded": [
+    "earlier baseline and artwork",
+    "browser QA and fixtures",
+    "raw receipts and logs",
+    "accounts, credentials and data",
+    "fifth stage and alternative focus work",
+    "public site / test deployment"
+  ]
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灯笼山脊｜内部规则原型</title>
+<link rel="stylesheet" href="./lab.css">
+<main>
+  <header>
+    <div><p class="tag">内部规则原型 · 冒险第 2 关</p><h1>灯笼山脊</h1></div>
+    <div class="actions" role="group" aria-label="关卡操作">
+      <button id="start" type="button">开始</button>
+      <button id="pause" type="button" disabled>暂停</button>
+    </div>
+  </header>
+  <section class="game" aria-label="灯笼山脊原型关卡">
+    <div class="scene">
+      <canvas id="stage" width="940" height="414" tabindex="0" aria-label="关卡画面"></canvas>
+      <canvas id="hero" width="940" height="414" aria-hidden="true" hidden></canvas>
+      <p id="splash">正在准备原角色…</p>
+    </div>
+    <div class="round-actions">
+      <p id="cue" aria-label="当前提示"></p>
+      <button id="retry" type="button" disabled>重新开始</button>
+    </div>
+    <p id="a11y" class="sr-only" role="status"></p>
+    <div class="pads" role="group" aria-label="游戏操作">
+      <button type="button" data-bit="1" disabled>左移</button>
+      <button type="button" data-bit="2" disabled>右移</button>
+      <button type="button" data-bit="4" disabled>跳跃</button>
+      <button type="button" data-bit="32" disabled>防御</button>
+    </div>
+    <p class="help">键盘：A／D 或左右方向键移动，W 或 ↑ 跳跃，L 防御。</p>
+  </section>
+</main>
+<script type="module" src="./lab.mjs"></script>
+</html>

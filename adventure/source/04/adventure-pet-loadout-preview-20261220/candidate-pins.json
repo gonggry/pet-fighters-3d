@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "base": {
+    "pinebell-workshop-roles-local-20261219/ridge-routes.mjs": {
+      "bytes": 8415,
+      "sha256": "537dac73cfb82269a72112213cac2b6c49d121979040acc35ccb619b9e428250"
+    },
+    "pinebell-workshop-roles-local-20261219/workshop-routes.mjs": {
+      "bytes": 2578,
+      "sha256": "6655c57e5c430577930790fff1924ac6afc7765fa42ad09b1116832876efe920"
+    },
+    "pinebell-workshop-roles-local-20261219/workshop-pins.json": {
+      "bytes": 738,
+      "sha256": "d1e2dbd09f8cf186007d4b056650f8c05e3a1ce6a2acf1bc5021f8059c0e02a9"
+    },
+    "pinebell-workshop-roles-local-20261219/windbell-workbench-with-ridge.mjs": {
+      "bytes": 17874,
+      "sha256": "e96c949f3bf292dbea72b2ce61e3f18723fdd2ae34e22bb25959579eac64b4f7"
+    }
+  },
+  "trial": {
+    "windbell-pet-styles-combat-20261220/wire-windbell-pet-combat.mjs": {
+      "bytes": 4051,
+      "sha256": "6768e9ab231aad5930b48818e794afdaa2729bb5cf71c19569bdd3b7c8d7c37d"
+    },
+    "windbell-pet-styles-combat-20261220/pet-combat-overlay.mjs": {
+      "bytes": 2398,
+      "sha256": "ce05571a597aa7e5e30e3be29f3bc322d3d5b2a6aa53dbb90d592df4727eb389"
+    },
+    "windbell-pet-styles-combat-20261220/pet-combat-kit.mjs": {
+      "bytes": 1959,
+      "sha256": "a328966ce7b78bfde90246348f0bcdd296ee7b7fccd42e5ea01370d7fb1c6e55"
+    },
+    "adventure-pet-loadout-preview-20261220/ui/wire-ui.mjs": {
+      "bytes": 975,
+      "sha256": "4d56c7aa4fb9a4ec9dfc5b7f7276bd8aad58b006b1ec5a7095f8cd6d299c2d92"
+    },
+    "adventure-pet-loadout-preview-20261220/ui/ui.mjs": {
+      "bytes": 1993,
+      "sha256": "9fb79e56df4f8ed69d9fe40f2e3bd83cfb97fa914465b23388ef109b8423f871"
+    },
+    "adventure-pet-loadout-preview-20261220/ui/ui.css": {
+      "bytes": 1272,
+      "sha256": "5853e6fcc6396fc45965b606cfe985f56bf2924ed993906c6eb7dd4c07a589e1"
+    },
+    "adventure-starter-gear-20261220/starter-gear.mjs": {
+      "bytes": 1255,
+      "sha256": "1076526feb24517e9c614ee4341931255a58f2e695072bb1b61ead030a390243"
+    },
+    "pet-art-loadout-20261220/icons/role-0-weapon.svg": {
+      "bytes": 584,
+      "sha256": "d48b8c9bc57b775e158eac8cf1c0bdefa96fd7891123c167fec9b3e6d2d0207d"
+    },
+    "pet-art-loadout-20261220/icons/role-0-armor.svg": {
+      "bytes": 447,
+      "sha256": "7341d775aaceee3fc25b9e5911a3a5d5cb941cb162e585b44f15d7c4fcacff16"
+    },
+    "pet-art-loadout-20261220/icons/role-3-weapon.svg": {
+      "bytes": 583,
+      "sha256": "31eb00ec4f6b6c501b47b9c28584c563f7879e466bfa2901217069c98e2f9a38"
+    },
+    "pet-art-loadout-20261220/icons/role-3-armor.svg": {
+      "bytes": 480,
+      "sha256": "0c17f6f58c489fbc99b363ca30eaca6436743de0db1729707d614babfb905b69"
+    },
+    "pet-art-loadout-20261220/icons/role-4-weapon.svg": {
+      "bytes": 514,
+      "sha256": "a68c191dc608c877f298fc564b745007f8d11d241a5d57466d22e02ac9b689f8"
+    },
+    "pet-art-loadout-20261220/icons/role-4-armor.svg": {
+      "bytes": 510,
+      "sha256": "36c8b99f971456773642a1d14a44cf771484f6a3322e3c07c4dfb9c8c16b6dd9"
+    }
+  },
+  "trialResponses": {
+    "/adventure/level/?petStyles=1": {
+      "bytes": 3047,
+      "sha256": "b07930ff6b50e24b4f0d28f0daf73cd3f8d63d7f820e7ce201dc1b838312b735"
+    },
+    "/adventure/level/workbench-pet-loadout.mjs": {
+      "bytes": 19421,
+      "sha256": "fbf60bd017b435549bdc2a09cfb948652a20de754e68546797c6db8237e84dc7"
+    },
+    "/adventure/level/simulation-pet-loadout.mjs": {
+      "bytes": 8904,
+      "sha256": "41e0fce8e71ff8f4e1cbb26aac3a1915c62065d98e27b2c6dfd2951f35964e5d"
+    },
+    "/adventure/level/readable-cue-pet-loadout.mjs": {
+      "bytes": 2154,
+      "sha256": "e710e385d611f77b1f80bef4a26bf7152ea433b197cff8669c29e00708de8ae1"
+    },
+    "/adventure/level/pet-combat-kit.mjs": {
+      "bytes": 1959,
+      "sha256": "a328966ce7b78bfde90246348f0bcdd296ee7b7fccd42e5ea01370d7fb1c6e55"
+    },
+    "/adventure/starter-gear/ui.mjs": {
+      "bytes": 1993,
+      "sha256": "9fb79e56df4f8ed69d9fe40f2e3bd83cfb97fa914465b23388ef109b8423f871"
+    },
+    "/adventure/starter-gear/starter-gear.mjs": {
+      "bytes": 1255,
+      "sha256": "1076526feb24517e9c614ee4341931255a58f2e695072bb1b61ead030a390243"
+    },
+    "/adventure/starter-gear/ui.css": {
+      "bytes": 1272,
+      "sha256": "5853e6fcc6396fc45965b606cfe985f56bf2924ed993906c6eb7dd4c07a589e1"
+    },
+    "/adventure/starter-gear/icons/role-0-weapon.svg": {
+      "bytes": 584,
+      "sha256": "d48b8c9bc57b775e158eac8cf1c0bdefa96fd7891123c167fec9b3e6d2d0207d"
+    },
+    "/adventure/starter-gear/icons/role-0-armor.svg": {
+      "bytes": 447,
+      "sha256": "7341d775aaceee3fc25b9e5911a3a5d5cb941cb162e585b44f15d7c4fcacff16"
+    },
+    "/adventure/starter-gear/icons/role-3-weapon.svg": {
+      "bytes": 583,
+      "sha256": "31eb00ec4f6b6c501b47b9c28584c563f7879e466bfa2901217069c98e2f9a38"
+    },
+    "/adventure/starter-gear/icons/role-3-armor.svg": {
+      "bytes": 480,
+      "sha256": "0c17f6f58c489fbc99b363ca30eaca6436743de0db1729707d614babfb905b69"
+    },
+    "/adventure/starter-gear/icons/role-4-weapon.svg": {
+      "bytes": 514,
+      "sha256": "a68c191dc608c877f298fc564b745007f8d11d241a5d57466d22e02ac9b689f8"
+    },
+    "/adventure/starter-gear/icons/role-4-armor.svg": {
+      "bytes": 510,
+      "sha256": "36c8b99f971456773642a1d14a44cf771484f6a3322e3c07c4dfb9c8c16b6dd9"
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "scope": "stage five dedicated loopback opt-in; no fourth/fifth link from preceding game; not published",
+  "exactHost": "127.0.0.1:41774",
+  "entry": "/adventure/copper-rain-corridor/?stage5Practice=1",
+  "priorPins": {
+    "../adventure-four-journey-local-20261220/launch.mjs": "f2bfd1953616865ac25198ef9fa17b6af943b5733626003db5e50c54c4ad915f",
+    "../adventure-four-journey-local-20261220/candidate-pins.json": "c051d8997dbf0c53c657847094b4518d55ab2e66d451506cdbe4e033a05c5ac4"
+  },
+  "inputs": {
+    "../adventure-stage5-armor-authority-20261220/authority.mjs": "f421baf4415461d8c4468a71882a633cdba10907b63bcd881fd09b81958c99d9",
+    "../adventure-stage5-folded-armor-20261220/stage5-armor.mjs": "c1e3cf54a9daeb9434953dcdabeb58f2cd9559ee90a9cb553cedb28df013b7e8",
+    "../adventure-stage4-weapon-authority-20261220/authority.mjs": "b7f104210358cb5435ac62100d96fd726b09cde095ea9e8384dae2cf47e6fec5",
+    "../adventure-stage4-weapon-kit-20261220/stage4-weapon.mjs": "e38669ad5644b3310d2c9191a06fcf83005e5bfe7b2b044200a032e3a088a16e",
+    "../adventure-stage4-input-20261220/stage4-input.mjs": "7af68e47a39231e061d26e9ae6ac466544228e0ac5cbc692b4c924d35f8fa37c",
+    "../adventure-stage4-focus-boundary-qa-20261220/focus-boundary.mjs": "4a745382ed127f15913fc5b194bc1691b707e58bef6cf5c15db89b3dddeab72d",
+    "../adventure-stage4-focus-boundary-qa-20261220/derive-input.mjs": "f400e636e8212c630b09331fc4436f2d1eca0c4964f8f1d77e97a1884500780f",
+    "../copper-rain-gallery-canvas-20261220/rain-gallery-view.mjs": "c17e5f92e85283e4512a38c04a9a7ab58a351ae78000f9a8ceb9cc0374d3f9a2",
+    "../copper-rain-gallery-impact-20261220/contact-view.mjs": "6a585fd8ddae8fd5ab517c5abf9137c290af2bdd35d27bb5ae91b453d623b8d9",
+    "../copper-rain-gallery-dom-20261220/rain-gallery-view.mjs": "78bb96a7567f65235939934765852fd145bbb17e906b47ea85ef5b89a3bb5259",
+    "../copper-rain-gallery-dom-20261220/rain-gallery-view.css": "6f5ba4cf7dfb362a0de79236703a7cf12baaea52ef8c7c50ece13158693a7f35",
+    "practice.html": "ef911f5f47621a3915d9b462e20f4096c263ccf64a1f805614acc1ecfba5a251",
+    "practice.mjs": "951f7fbd5d525c86db18b183a922fa586f576ebdb5497f692aa322b243fb3820",
+    "../adventure-stage5-armor-state-20261220/candidate.mjs": "9c9c15baa3b6d5b7721002d07f482af3fd277b324b2f840cbe0bb290e185c3a9",
+    "../adventure-stage5-armor-state-20261220/candidate-pins.json": "9eea4c1083d3cdb85b91b50202096f0015467fc877e5f8152d27c3c7770f15e1",
+    "../adventure-stage5-copper-rain-armor-20261220/candidate.mjs": "23a64cca8f6f749f69287f9aac5562cd23085721ecd2c8cee44c5644a83cf10b",
+    "../adventure-stage5-copper-rain-armor-20261220/candidate-pins.json": "0714a609aec07ef276de063c859a25b0e784ab2bdef4f0b0329a0e3fbb06b124",
+    "../adventure-stage5-copper-rain-core-20261220/copper-rain-corridor.mjs": "8d3751768e4a40eaf28175be6b9c16d8af5f577f10f44b3c34011cafef1378db"
+  },
+  "portableCoreSHA": "eb532117d5289ceb466ca2480ae973b146140ca48d14289e6daef59bc298102c",
+  "responses": {
+    "/adventure/copper-rain-corridor/?stage5Practice=1": {
+      "bytes": 653,
+      "sha256": "ef911f5f47621a3915d9b462e20f4096c263ccf64a1f805614acc1ecfba5a251"
+    },
+    "/adventure/copper-rain-corridor/practice.css?stage5Practice=1": {
+      "bytes": 5071,
+      "sha256": "3e461f1fb32fe92e666d6d7128625b9900fab624640bfca06cae9d52f8e66738"
+    },
+    "/adventure/copper-rain-corridor/practice.mjs?stage5Practice=1": {
+      "bytes": 15154,
+      "sha256": "951f7fbd5d525c86db18b183a922fa586f576ebdb5497f692aa322b243fb3820"
+    },
+    "/adventure/copper-rain-corridor/authority.mjs?stage5Practice=1": {
+      "bytes": 15204,
+      "sha256": "b8fe7d0b89b24c0476e2c7267839bc3f086ea6e27851bb8b89332f1a6d9e9e38"
+    },
+    "/adventure/copper-rain-corridor/core.mjs?stage5Practice=1": {
+      "bytes": 11043,
+      "sha256": "7fba571e39caee18aa529cccec966d7372fbaa63819a33c6a6479f6466f27130"
+    },
+    "/adventure/copper-rain-corridor/folded-rib-armor.mjs?stage5Practice=1": {
+      "bytes": 4013,
+      "sha256": "c1e3cf54a9daeb9434953dcdabeb58f2cd9559ee90a9cb553cedb28df013b7e8"
+    },
+    "/adventure/copper-rain-corridor/stage4-receipt.mjs?stage5Practice=1": {
+      "bytes": 1431,
+      "sha256": "e170f5cb7b4efd5284de5c837f4573581d1ebc0b232ae00973fb01838f9c30b3"
+    },
+    "/adventure/copper-rain-corridor/stage4-weapon.mjs?stage5Practice=1": {
+      "bytes": 3582,
+      "sha256": "e38669ad5644b3310d2c9191a06fcf83005e5bfe7b2b044200a032e3a088a16e"
+    },
+    "/adventure/copper-rain-corridor/input.mjs?stage5Practice=1": {
+      "bytes": 3276,
+      "sha256": "0e48d125f6dbd41ffa71141f47fd4dce6f5bb6ddb6d9f111d7cc02126060f209"
+    },
+    "/adventure/copper-rain-corridor/focus.mjs?stage5Practice=1": {
+      "bytes": 1137,
+      "sha256": "4a745382ed127f15913fc5b194bc1691b707e58bef6cf5c15db89b3dddeab72d"
+    },
+    "/adventure/copper-rain-corridor/impact.mjs?stage5Practice=1": {
+      "bytes": 4053,
+      "sha256": "aa40fc158c32e01cecefde091e832ee37a1c69d32939dc21e9fd04b6f864770c"
+    },
+    "/adventure/copper-rain-corridor/rain-scene.mjs?stage5Practice=1": {
+      "bytes": 10561,
+      "sha256": "c17e5f92e85283e4512a38c04a9a7ab58a351ae78000f9a8ceb9cc0374d3f9a2"
+    },
+    "/adventure/copper-rain-corridor/view.mjs?stage5Practice=1": {
+      "bytes": 12839,
+      "sha256": "51ca1f6ac370412e7d61db22ff68cceed76328ed5d39344020c1c7f904695361"
+    }
+  }
+}

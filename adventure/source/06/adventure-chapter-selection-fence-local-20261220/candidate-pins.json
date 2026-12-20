@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "scope": "explicit optional loopback chapter selection guard; no new route",
+  "inputs": {
+    "../adventure-chapter-return-local-20261220/launch.mjs": "801501ce2c6ed99c411ce45d3a0a583f3e9ab01905a78e674582b1021199c13c",
+    "../adventure-chapter-return-local-20261220/candidate-pins.json": "7f1bdcb377b6e47c7ac134a5683308fffc79e70efcc0e6484f4e75a7d4de0c26",
+    "../adventure-chapter-overview-local-20261220/launch.mjs": "f2fd017f6543dbc3a03fb9543ddc74c99cf76e514d514fe40a867c5ddfc53b81",
+    "../adventure-chapter-overview-local-20261220/candidate-pins.json": "578dc3c84a8e7227046c4638549da88d4e4486b784f38fb96732a28fac1d85d0",
+    "../adventure-six-journey-local-20261220/candidate-pins.json": "99a787cb7b1b170d9246cdc85a38b7213847c908a689a12694ce78ef4e5f8d6f"
+  },
+  "sourceTransform": {
+    "bytes": 4604,
+    "sha256": "68f5ea1cbe98d60f05f138dcb37b25363c1a72ec4e278b50e95badf2ae5f2f52"
+  },
+  "overrides": {
+    "/adventure/chapters/chapter-view.mjs?chapterOverview=1": {
+      "before": {
+        "bytes": 8403,
+        "sha256": "258b784c5588600f72d7fa501f64634b0c37a1f1734c618ad9663a9507a25351"
+      },
+      "after": {
+        "bytes": 9237,
+        "sha256": "9297e73e88c802e80c3c685e98d185ec0ed0142aa4d078743ba809c0fac0bd2a"
+      }
+    }
+  }
+}

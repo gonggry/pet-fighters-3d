@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "sourceScope": "Independent fourth-stage local-only practice, authenticated by pins, no public release",
+  "repository": "gonggry/pet-fighters-3d",
+  "afterPublicCommit": "2eaf9aa6f4f95d6ace810fa7f3fb03e9885abf71",
+  "predecessorsInRestoreOrder": [
+    {
+      "commit": "a70f14d1c0a680c9add72014041f3331cc2bed69",
+      "repositoryBlob": "backup/windbell/20261220/ai21-adventure-pet-loadouts-source-delta.zip.b64.txt",
+      "zipSHA256": "645830332d280e31b1cf7884c71c9131151f0c51de816c1be0a2f92ed78700ab",
+      "zipEntries": 26
+    },
+    {
+      "commit": "6d323452b4bde47e13e348bd6d597950730442ec",
+      "repositoryBlob": "backup/windbell/20261220/ai21-pet-resilience-impact-source-addendum.zip.b64.txt",
+      "zipSHA256": "2fd3dd004329eaaf5137a5d770107e909e43d35efb98f45ca1f005c86e3626a9",
+      "zipEntries": 16
+    },
+    {
+      "commit": "55b6741877946726111e36cd7d25a3a89c4de369",
+      "repositoryBlob": "backup/windbell/20261220/ai21-input-and-workshop-xp-source.zip.b64.txt",
+      "zipSHA256": "2437dcdb22faa189d36791c15928ed8a0ea13c4a20809dce24a012ba474106aa",
+      "runtimeEntries": 8
+    },
+    {
+      "commit": "2eaf9aa6f4f95d6ace810fa7f3fb03e9885abf71",
+      "repositoryBlob": "backup/windbell/20261220/ai21-ordinary-three-stage-7a9f6a98-source.zip.b64.txt",
+      "zipSHA256": "bcbec75ee5e4023185905914d0febebfcf1aea6b85adb70c6ce50d0b6ac4494d",
+      "runtimeEntries": 9
+    }
+  ],
+  "authorizedLocalBaselineDirectories": [
+    "r1-first-player-guidance",
+    "windbell-r22-local-20261219",
+    "r22-solo-overlay-20261219",
+    "pinebell-workshop-roles-local-20261219",
+    "recovery-progression",
+    "windbell-ridge-gate-offline-20261219",
+    "pinebell-workshop-gate-offline-20261219"
+  ],
+  "initialBasisPins": {
+    "r1-first-player-guidance/R2/BUILD-MANIFEST.json": "293462ea52e6ae056f6c7147e44d31802425dc91a25ad2d9c16817482ef2f3e3",
+    "windbell-r22-local-20261219/runtime-lock.json": "ec4143772a7eb331fe49ddc2560ccdbbc5dac22084c3b746b57cf5c104536045"
+  },
+  "workshopInputsFromVerifiedAncestorPatch": {
+    "patchPath": "pinebell-workshop-xp-display-20261220/workshop-xp-display.patch",
+    "patchSHA256": "eb1e41e98df4bf0a133dbf9f4ecd314603fcd45d8ef8a459fef74a9caba4fa40",
+    "targetDirectory": "pinebell-workshop-xp-display-20261220",
+    "existingBaseDirectory": "pinebell-workshop-roles-local-20261219",
+    "preimage": [
+      {
+        "path": "adventure-xp.mjs",
+        "bytes": 1578,
+        "sha256": "c8d2b533a9ddf758426d5803ba35069fe0717339dab25144c8b7fd8739947f3d"
+      },
+      {
+        "path": "workshop-game.mjs",
+        "bytes": 8019,
+        "sha256": "81d532bd792f909907b4d293407c0aa48da1629080b2c024ddaa8059aa5bc9dc"
+      },
+      {
+        "path": "workshop.html",
+        "bytes": 2514,
+        "sha256": "cc5cf2b1692cec953e0df1dca00b9df50f65c3e7c87019fd27c8d970af3948a7"
+      }
+    ],
+    "expected": [
+      {
+        "path": "adventure-xp.mjs",
+        "bytes": 1948,
+        "sha256": "c6e0e5b74fb19c1995f8633925378261f5f41d162148a042b36ad510079ab5cc"
+      },
+      {
+        "path": "workshop-game.mjs",
+        "bytes": 8795,
+        "sha256": "f300ac30ce286813921c119bf10e78cd7cb1b8732bb09f782471e20f7a0c1235"
+      },
+      {
+        "path": "workshop-xp.mjs",
+        "bytes": 1137,
+        "sha256": "e35007eba2db558b070f0387917bcda256840e4f821daa1be02788ccd33c42f6"
+      },
+      {
+        "path": "workshop.html",
+        "bytes": 2562,
+        "sha256": "c7066f71ea5bfc026c1b0c23f4dafc778ffd519f967ecd2fe8a6c872715894b2"
+      }
+    ]
+  },
+  "launcher": "double-stamp-practice-steady-cue-20261220/launch.mjs",
+  "candidateSHA": "34694b26b4d0eb35495d9360dc38b3bdf1ab35652b631ced6abab4979121c1d1",
+  "closedFlag": "default all fourth-stage HTML/module/style routes 404; no fourth-stage link in prior ordinary pages",
+  "releaseState": "loopback explicit opt-in only; not published; focus safety follow-up deliberately not mixed",
+  "expectedPrivateGetResponses": {
+    "/adventure/dual-seal-yard/?stage4Practice=1": {
+      "sha256": "cd2bb362d809a6189311a2695e841913da0c470c2b7a3b2722988421233a54f5",
+      "bytes": 664
+    },
+    "/adventure/dual-seal-yard/practice.css?stage4Practice=1": {
+      "bytes": 5789,
+      "sha256": "0c8864ca2935db9c06c045712920cda288f61abe93cc38bb3b47ae253ab7f9c1"
+    },
+    "/adventure/dual-seal-yard/practice.mjs?stage4Practice=1": {
+      "sha256": "1d37600a238241d46e1c0ea255f25034ea170081c93740f49def1c51fa4d7624",
+      "bytes": 12606
+    },
+    "/adventure/dual-seal-yard/authority.mjs?stage4Practice=1": {
+      "sha256": "873a0e3568bc5a2206ee5424e0801ea38090ff7e6520a884573bf124b4c6efeb",
+      "bytes": 15686
+    },
+    "/adventure/dual-seal-yard/dual-seal-yard.mjs?stage4Practice=1": {
+      "sha256": "c3fe534e38a90cdcd23ecf9852f69707ed7b3f112a4eb4b6a781dd8016fa0776",
+      "bytes": 8746
+    },
+    "/adventure/dual-seal-yard/weapon.mjs?stage4Practice=1": {
+      "sha256": "e38669ad5644b3310d2c9191a06fcf83005e5bfe7b2b044200a032e3a088a16e",
+      "bytes": 3582
+    },
+    "/adventure/dual-seal-yard/input.mjs?stage4Practice=1": {
+      "sha256": "7af68e47a39231e061d26e9ae6ac466544228e0ac5cbc692b4c924d35f8fa37c",
+      "bytes": 2953
+    },
+    "/adventure/dual-seal-yard/scene.mjs?stage4Practice=1": {
+      "sha256": "df794f8448d898ebae7eac407b56ed22ca985acfcd97ad18e16e94c393a04075",
+      "bytes": 8474
+    },
+    "/adventure/dual-seal-yard/view.mjs?stage4Practice=1": {
+      "sha256": "760ae2379dd818d1212a2d7f8b236c466cec30e02d1a19261639cabc4cdddde0",
+      "bytes": 12365
+    }
+  },
+  "payload": [
+    {
+      "path": "adventure-stage4-dual-seal-core-20261220/dual-seal-yard.mjs",
+      "bytes": 8774,
+      "sha256": "f841f9bdd0e0f2508976f54a1ea147a96ef85545458b8b3a3253431406f9f285"
+    },
+    {
+      "path": "adventure-stage4-input-20261220/stage4-input.mjs",
+      "bytes": 2953,
+      "sha256": "7af68e47a39231e061d26e9ae6ac466544228e0ac5cbc692b4c924d35f8fa37c"
+    },
+    {
+      "path": "adventure-stage4-weapon-authority-20261220/authority.mjs",
+      "bytes": 15739,
+      "sha256": "b7f104210358cb5435ac62100d96fd726b09cde095ea9e8384dae2cf47e6fec5"
+    },
+    {
+      "path": "adventure-stage4-weapon-kit-20261220/stage4-weapon.mjs",
+      "bytes": 3582,
+      "sha256": "e38669ad5644b3310d2c9191a06fcf83005e5bfe7b2b044200a032e3a088a16e"
+    },
+    {
+      "path": "double-stamp-practice-local-20261220/candidate-pins.json",
+      "bytes": 2970,
+      "sha256": "72ca8f4ea7fe2a969378c0e994b67997d5200fb97da6db762999da0e558a208f"
+    },
+    {
+      "path": "double-stamp-practice-local-20261220/launch.mjs",
+      "bytes": 10713,
+      "sha256": "3ddff3217703fbf94814db466148264e49424b630f4242c6b2599f6446ef2168"
+    },
+    {
+      "path": "double-stamp-practice-local-20261220/practice.html",
+      "bytes": 664,
+      "sha256": "cd2bb362d809a6189311a2695e841913da0c470c2b7a3b2722988421233a54f5"
+    },
+    {
+      "path": "double-stamp-practice-local-20261220/practice.mjs",
+      "bytes": 12606,
+      "sha256": "1d37600a238241d46e1c0ea255f25034ea170081c93740f49def1c51fa4d7624"
+    },
+    {
+      "path": "double-stamp-practice-steady-cue-20261220/candidate-pins.json",
+      "bytes": 831,
+      "sha256": "34694b26b4d0eb35495d9360dc38b3bdf1ab35652b631ced6abab4979121c1d1"
+    },
+    {
+      "path": "double-stamp-practice-steady-cue-20261220/launch.mjs",
+      "bytes": 5830,
+      "sha256": "396e0527e70dee3e6f314c124e930bc1e7c7862cf3230b8a99105bd83753ee8a"
+    },
+    {
+      "path": "double-stamp-practice-steady-cue-20261220/steady-cue.css",
+      "bytes": 849,
+      "sha256": "b3313ee204199c88fd8dc13e422af1fade3d151ba9836733e8c23d1433e008eb"
+    },
+    {
+      "path": "double-stamp-stage4-view-20261220/stage4-view.css",
+      "bytes": 4448,
+      "sha256": "3d99a894ff12dcb853d966033007b30c74d6c3cb70b0644bbc6a2d5eac8d7291"
+    },
+    {
+      "path": "double-stamp-stage4-view-20261220/stage4-view.mjs",
+      "bytes": 12011,
+      "sha256": "ae79ce47b119b8278a3aec377d1dd1ad5762a58ebd9ecbf9cf16332834b1099b"
+    },
+    {
+      "path": "stage4-dual-seal-view-20261220/stamp-view.mjs",
+      "bytes": 8474,
+      "sha256": "df794f8448d898ebae7eac407b56ed22ca985acfcd97ad18e16e94c393a04075"
+    }
+  ],
+  "excluded": [
+    "old source archive duplicates",
+    "renderer / original character / texture / lobby assets",
+    "all QA executable scripts and fixtures",
+    "browser screenshot, receipts, logs and sessions",
+    "saved data, account information and credentials",
+    "actual publication or Host/HTTPS deployment configuration"
+  ]
+}

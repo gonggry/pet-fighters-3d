@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "scope": "Stage 5 readonly frame.armorState only; no default armor, route, save, or combat changes",
+  "sourceInputs": {
+    "../adventure-stage5-copper-rain-armor-20261220/candidate.mjs": "23a64cca8f6f749f69287f9aac5562cd23085721ecd2c8cee44c5644a83cf10b",
+    "../adventure-stage5-copper-rain-armor-20261220/candidate-pins.json": "0714a609aec07ef276de063c859a25b0e784ab2bdef4f0b0329a0e3fbb06b124",
+    "../adventure-stage5-folded-armor-20261220/stage5-armor.mjs": "c1e3cf54a9daeb9434953dcdabeb58f2cd9559ee90a9cb553cedb28df013b7e8"
+  },
+  "beforePortable": {
+    "bytes": 10893,
+    "sha256": "604c624407cca4827199790d39b7ff0c06ddbe451f44c361a2caf4c225f32178"
+  },
+  "portableModule": {
+    "bytes": 11062,
+    "sha256": "eb532117d5289ceb466ca2480ae973b146140ca48d14289e6daef59bc298102c"
+  },
+  "outputField": {
+    "name": "armorState",
+    "states": [
+      "not-equipped",
+      "ready",
+      "spent"
+    ]
+  }
+}

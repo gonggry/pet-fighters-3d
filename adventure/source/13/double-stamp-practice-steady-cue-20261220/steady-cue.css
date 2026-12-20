@@ -1,0 +1,25 @@
+/* Independent Stage 4 override. Preserve two readable hint lines without moving play controls. */
+.ds4 .ds4-cue {
+  line-height: 1.4;
+  padding-block: .38rem;
+  block-size: calc(2.8em + .76rem);
+  min-block-size: calc(2.8em + .76rem);
+  max-block-size: calc(2.8em + .76rem);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+body.ds4-practice-body { padding-block-end: max(.75rem, env(safe-area-inset-bottom)); }
+@media (max-width: 520px) {
+  .ds4 .ds4-stats {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    grid-template-rows: repeat(2, 1.4em);
+    row-gap: .28rem;
+    line-height: 1.4;
+  }
+  .ds4 .ds4-life { grid-column: 1; grid-row: 1; }
+  .ds4 .ds4-boss { grid-column: 2; grid-row: 1; }
+  .ds4 .ds4-active { grid-column: 1 / -1; grid-row: 2; }
+}

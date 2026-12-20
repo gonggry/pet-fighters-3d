@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "scope": "exact explicit loopback Ridge preparation; one existing equipment panel and first native attempt only",
+  "inputs": {
+    "../adventure-chapter-safe-return-local-20261220/launch.mjs": "e25f3021e83374fc658859409fc06ffccd385475a4962d5907cf9db02199c57b",
+    "../adventure-chapter-safe-return-local-20261220/candidate-pins.json": "384f0108f5664cf23cdb985d790546b34b9299c50943b14d3ff601016ae494a0",
+    "../adventure-ridge-prestart-equipment-authority-20261220/prep-brace-authority.mjs": "0cc76c12bac81ef8bb45a2245403205db8443bffaed88b227bd5b4d85d2f6bb6",
+    "../adventure-ridge-first-start-seam-20261220/first-start.mjs": "898d360848115346b1c18754a1f5ba810f65e25c3c7d035164a5bc4e5c08da58",
+    "../adventure-ridge-prestart-gear-view-20261220/view.mjs": "a246f0273ca185230c321d0426b3e2772ab24449d93930d254283d391c32efa4"
+  },
+  "original": {
+    "/adventure/ridge/": "ae4fc16401619678d813c6c62a7143a10eed2b75fbd4d17f2ff6615b432570c5",
+    "/adventure/ridge/ridge-bootstrap.mjs": "0d05f5442b8244de9dca35e0d5b3bdb8806fa4c10d8d048667b318618e3832d2",
+    "/adventure/ridge/lab.mjs": "8e315a526b4ba3144012d894c07f5ec0413555d561dd4941112872de926b4bd7",
+    "/adventure/ridge/lab.css": "145787d43d812596d1d39ad36f19b7e5eb2dea168d64d6b68c056dddde354e6f",
+    "/adventure/ridge/ridge-equipment-ui.mjs": "70d18a6ec01e39df564f167ff250277e11d6bcd8525d84afe1e010dda2f46546",
+    "/adventure/ridge/ridge-equipment.mjs": "f706059a403630a903591f5117d7d7325a93361693d05b5d79199e346882a8bf",
+    "/adventure/ridge/ridge-settlement.mjs": "9f16d2a1ef989f7259dd52dda5dcd562fae32deaa966d7fec227cd82de5e6e4c",
+    "/adventure/ridge/ridge-lab-steps.mjs": "4a6da5d1fec51e014b9460f12e9d02fcbc92a96f40b322f34679b86fb9ab485d",
+    "/adventure/ridge/windbox-lantern-boss.mjs": "394ab96db646b4437d1be42a7bfd6e7768ba056b59a44c9a2dbdb58232a0b5e0",
+    "/adventure/ridge/ridge-gate.mjs": "fbce30de4a44db71bcfacb762e6f967cb669fd04f31c57d24111df4234c86893",
+    "/adventure/ridge/role-ready-gate.mjs": "833308dd37e6f6c066974a29c77c68774d4a65811dea35cc3b02975ab1195e38"
+  },
+  "closure": {
+    "/adventure/ridge/?ridgeGearPrepare=1": [
+      "/adventure/ridge/ridge-bootstrap-prepare-gear.mjs?ridgeGearPrepare=1"
+    ],
+    "/adventure/ridge/ridge-bootstrap-prepare-gear.mjs?ridgeGearPrepare=1": [
+      "/adventure/ridge/lab-prepare-gear.mjs?ridgeGearPrepare=1"
+    ],
+    "/adventure/ridge/lab-prepare-gear.mjs?ridgeGearPrepare=1": [
+      "/adventure/ridge/mounted-gear.mjs?ridgeGearPrepare=1",
+      "/adventure/ridge/prep-brace-authority.mjs?ridgeGearPrepare=1",
+      "/adventure/ridge/first-start.mjs?ridgeGearPrepare=1"
+    ],
+    "/adventure/ridge/mounted-gear.mjs?ridgeGearPrepare=1": [
+      "/adventure/ridge/prep-brace-view.mjs?ridgeGearPrepare=1"
+    ],
+    "/adventure/ridge/prep-brace-view.mjs?ridgeGearPrepare=1": [],
+    "/adventure/ridge/prep-brace-authority.mjs?ridgeGearPrepare=1": [],
+    "/adventure/ridge/first-start.mjs?ridgeGearPrepare=1": []
+  },
+  "own": {
+    "mounted-gear.mjs": {
+      "bytes": 3546,
+      "sha256": "0c6404997dd59815b39dfa7d00e5c562aa2a7aebfa9408b321e5c6bd6fee190a"
+    }
+  },
+  "newResponses": {
+    "/adventure/ridge/?ridgeGearPrepare=1": {
+      "bytes": 2661,
+      "sha256": "baa9a1c518e7022bcec5d45407ef815bb0d6477dbb311b702d1afeca6e598289"
+    },
+    "/adventure/ridge/ridge-bootstrap-prepare-gear.mjs?ridgeGearPrepare=1": {
+      "bytes": 2461,
+      "sha256": "53317610900c6040db8c951fe4b5fd09620d07d8ccb336722c4a52fc6ce96d5a"
+    },
+    "/adventure/ridge/lab-prepare-gear.mjs?ridgeGearPrepare=1": {
+      "bytes": 16721,
+      "sha256": "4ebfa852dc995ee361d890effc76fec18e4f654a8c7f99644dba0a0640cee533"
+    },
+    "/adventure/ridge/mounted-gear.mjs?ridgeGearPrepare=1": {
+      "bytes": 3546,
+      "sha256": "0c6404997dd59815b39dfa7d00e5c562aa2a7aebfa9408b321e5c6bd6fee190a"
+    },
+    "/adventure/ridge/prep-brace-view.mjs?ridgeGearPrepare=1": {
+      "bytes": 2631,
+      "sha256": "a246f0273ca185230c321d0426b3e2772ab24449d93930d254283d391c32efa4"
+    },
+    "/adventure/ridge/prep-brace-authority.mjs?ridgeGearPrepare=1": {
+      "bytes": 7633,
+      "sha256": "0cc76c12bac81ef8bb45a2245403205db8443bffaed88b227bd5b4d85d2f6bb6"
+    },
+    "/adventure/ridge/first-start.mjs?ridgeGearPrepare=1": {
+      "bytes": 3464,
+      "sha256": "898d360848115346b1c18754a1f5ba810f65e25c3c7d035164a5bc4e5c08da58"
+    }
+  }
+}

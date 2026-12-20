@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "wire": {
+    "sha256": "f3c3a908a578392fb5e0ed742829e94a434fe8a6a71d73671a19c54b6d1d2866",
+    "bytes": 2802
+  },
+  "sealedV2Art": {
+    "sha256": "c2978f5f3a78ec690d5a2ee04d518a999aee53a015bb43f3398e81359e33a19e",
+    "bytes": 1574
+  },
+  "responses": {
+    "/adventure/level/?petStyles=1": {
+      "sha256": "79631c13e57e2d6055d2e05450479a2c04766a05dada1f46408cfd68e50f3f5a",
+      "bytes": 3054
+    },
+    "/adventure/level/workbench-pet-loadout-shared.mjs": {
+      "sha256": "0f2d4aeed1a3ffdd4fda6bbc5dbfdf0da78e6041cbfdf07d5a0ba409ba81b4ca",
+      "bytes": 19618
+    },
+    "/ai21-render/player-pet-shared.mjs": {
+      "sha256": "8a2170b19315cb6fdd0b87d859b1c18d3ac92d3d56fb97b8f0b5b95325a49959",
+      "bytes": 550587
+    },
+    "/adventure/starter-gear/rig-art.mjs": {
+      "sha256": "bca36a9ecaa0ee280b566ffe31426748242647074de61f5eae15ab3044d60c8c",
+      "bytes": 11182
+    }
+  }
+}

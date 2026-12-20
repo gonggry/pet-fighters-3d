@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "stageId": "suspended-lamp-lift",
+  "scope": "Isolated Stage 6 tuning rules trial: legal lamp start deadline or real ordinary sweep recovery only. No default effect, route, saves, graphics, or reward.",
+  "sourceInputs": {
+    "../adventure-stage6-suspended-lamp-core-20261220/suspended-lamp-lift.mjs": {
+      "sha256": "beb4b8f2f4ec58dccd3a159a73e9578bb988e2265ba2e0081ea08fcc146702c8",
+      "bytes": 12574
+    }
+  },
+  "portableModule": {
+    "sha256": "ae94a0c601da2b07e30dc8d99ed9f8490065a01e931ea3761709e13db4ef590a",
+    "bytes": 12518
+  },
+  "trial": {
+    "recommended": {
+      "hold-window": 6,
+      "quick-recover": 6
+    },
+    "anchorWindow": 44,
+    "anchorGroundHurt": 14,
+    "maxQuickRecoveryReduction": 8
+  }
+}

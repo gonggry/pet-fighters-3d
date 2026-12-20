@@ -1,0 +1,8 @@
+/* Only the dedicated local chapter page imports this theme. */
+.chapter-local-page{margin:0;min-block-size:100vh;background:#0e1d27;color:#f2f7f7;font:1rem/1.5 system-ui,"Microsoft YaHei",sans-serif}
+#chapters{max-inline-size:62rem;margin-inline:auto;min-inline-size:0;padding-block:.45rem .75rem;overflow-wrap:anywhere}
+#chapters [hidden]{display:none!important}
+#chapter-scope,#chapter-startup,#chapter-pending-note{margin:.45rem clamp(.6rem,2.5vw,1.25rem);color:#c5d9dc}
+#chapter-scope{font-weight:650;letter-spacing:.035em}
+#chapter-pending-note{border-top:1px solid #5d7786;padding-block-start:.65rem}
+#chapters .chapter-xp{margin-block:.45rem .1rem;color:#ffe0a5;font-weight:650}

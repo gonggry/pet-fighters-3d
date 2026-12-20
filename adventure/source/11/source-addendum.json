@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "purpose": "Source-only addendum preserving explicit shared/resilient/combined trials and the standalone impact rollback",
+  "previousBackup": {
+    "commit": "a70f14d1c0a680c9add72014041f3331cc2bed69",
+    "blob": "backup/windbell/20261220/ai21-adventure-pet-loadouts-source-delta.zip.b64.txt",
+    "zipSHA256": "645830332d280e31b1cf7884c71c9131151f0c51de816c1be0a2f92ed78700ab",
+    "publishedSourceEntries": 26,
+    "required": true
+  },
+  "authorizedBaselineRequired": true,
+  "requiredForCombined": [
+    {
+      "path": "adventure-pet-loadout-shared-20261220/launch.mjs",
+      "bytes": 9403,
+      "sha256": "5f14ce7d4441d88918c6ddc232a6ef30212edec59dc418a933887e4b9a40621b"
+    },
+    {
+      "path": "adventure-pet-loadout-shared-20261220/wire-shared.mjs",
+      "bytes": 2802,
+      "sha256": "f3c3a908a578392fb5e0ed742829e94a434fe8a6a71d73671a19c54b6d1d2866"
+    },
+    {
+      "path": "adventure-pet-loadout-shared-20261220/candidate-pins.json",
+      "bytes": 916,
+      "sha256": "a8ea74fc746a25ef15b57e9559f117979408fbdbddceb6221d54c0f2aa5a6c6b"
+    },
+    {
+      "path": "adventure-pet-loadout-resilient-20261220/launch.mjs",
+      "bytes": 6390,
+      "sha256": "95971a4cc64f6c8d30c236dc68286dd8172c6d212f1686e40a3b2683d979288b"
+    },
+    {
+      "path": "adventure-pet-loadout-resilient-20261220/wire-optional-safety.mjs",
+      "bytes": 2411,
+      "sha256": "1050977b5c4f4d70d0f7dd13f5fb9adc04b7748813a14d788d13ad35b5d0a625"
+    },
+    {
+      "path": "adventure-pet-loadout-resilient-20261220/candidate-pins.json",
+      "bytes": 808,
+      "sha256": "4cbac92d229d5d7fd8c84d919db85feb3d19b29d612ca85040e5dcb78f022a64"
+    },
+    {
+      "path": "windbell-pet-impact-shared-review-20261220/impact-pins.json",
+      "bytes": 2722,
+      "sha256": "fceb501f4f74614205b591c173bfc2aeaf6fd52b512e5821878a3fec8c358c09"
+    },
+    {
+      "path": "windbell-pet-impact-20261220/wire-niangao-impact.mjs",
+      "bytes": 1180,
+      "sha256": "680471aed93b98ae874c6df67d4e62653be23fc7907fa639db3cbca31aa716f6"
+    },
+    {
+      "path": "windbell-pet-impact-20261220/pet-impact-state.mjs",
+      "bytes": 2269,
+      "sha256": "4df02e3d8f9234df13a053a68740f219ee52ed3821e8e252ee5799d443a88350"
+    },
+    {
+      "path": "pet-art-loadout-20261220/niangao-impact-joined.mjs",
+      "bytes": 3266,
+      "sha256": "1a75e660782f2aecb4e4fae081ccc2f6b534dce5337efb9db32b5039175775fd"
+    },
+    {
+      "path": "adventure-pet-loadout-combined-20261220/launch.mjs",
+      "bytes": 11529,
+      "sha256": "106f41450095992bece77715cda82ff119533cefd6e32f9697ccfaab5535a8f3"
+    },
+    {
+      "path": "adventure-pet-loadout-combined-20261220/candidate-pins.json",
+      "bytes": 1715,
+      "sha256": "beda6977344521386997aeee86b745fbb38cef7d53930b4b8d886e63d33cf58e"
+    }
+  ],
+  "preserveIndependentImpact": [
+    {
+      "path": "windbell-pet-impact-shared-review-20261220/launch-impact.mjs",
+      "bytes": 5255,
+      "sha256": "e643fb2fea89f4ff3bcc20c0d1eb5e2c37ec9b31c5705ca89b2e3a73cbb54bd2"
+    },
+    {
+      "path": "windbell-pet-impact-shared-review-20261220/draft.mjs",
+      "bytes": 5058,
+      "sha256": "e0df6ffa1cb809a632393650491d6de86838080a625264135a0c4d74af7fac0e"
+    }
+  ],
+  "rawBytes": {
+    "combined": 45411,
+    "optionalImpactRestore": 10313,
+    "total": 55724
+  },
+  "notIncluded": [
+    "original model/renderer/atlas or full derived renderer response",
+    "browser photos, receipts, logs, credentials, saves",
+    "tests and work-in-progress packages",
+    "new workshop XP wrapper; previous backup's separate XP patch is unchanged",
+    "production configuration or deployment output"
+  ]
+}

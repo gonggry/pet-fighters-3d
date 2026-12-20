@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>风铃渡口 · 冒险关卡试件</title><link rel="stylesheet" href="./workbench.css">
+<link rel="stylesheet" href="../ui/charm-button.css">
+</head><body><main>
+<header>
+<div><p class="eyebrow">萌宠格斗场 / 冒险首关试件</p><h1>风铃渡口</h1><p class="quiet">守卫、断桥与两段铃声。读准动作，再出拳。</p></div>
+<div class="tools"><label for="hero">角色</label><select id="hero">
+<option value="0">噜噜</option><option value="1">绒月</option><option value="2">团团</option><option value="3">绯绯</option><option value="4">年糕</option><option value="5">冰宝</option><option value="6">小满</option><option value="7">凛风</option>
+</select><button id="pause" disabled>暂停</button><span id="adventure-charm" hidden></span></div></header>
+<section class="board" aria-label="风铃渡口对战区">
+<div class="status">
+<div><label for="life">生命</label><progress id="life" max="72" value="72"></progress><span id="hp">72 / 72</span></div><strong id="step">01 / 渡口守卫</strong><span id="art-mode" aria-label="画面模式">几何代理</span>
+<div id="boss" hidden><label for="boss-life">巡铃卫</label><progress id="boss-life" max="98" value="98"></progress><span id="phase">第一阶段</span></div>
+</div>
+<div class="field">
+<canvas id="screen" width="940" height="414" tabindex="0" aria-label="关卡画面：地面短横线需防御，尖峰线需跳跃"></canvas>
+<canvas id="actor-layer" width="940" height="414" data-module="" data-status="proxy" aria-hidden="true" hidden></canvas>
+<div id="overlay"><div class="sheet">
+<p class="eyebrow" id="tag">挑战 / 01</p><h2 id="title">渡过风铃桥</h2>
+<p id="note">向右接近守卫。挡住横扫，等它收招再反打。</p>
+<button id="start">进入关卡</button>
+</div></div>
+</div>
+<p id="signal" role="status">短横线：防御 L；尖峰线：跳跃 W。</p>
+</section>
+<nav class="controls" aria-label="关卡按键">
+<button data-action="left" aria-label="向左">← 左 <kbd>A</kbd></button>
+<button data-action="right" aria-label="向右">→ 右 <kbd>D</kbd></button>
+<button data-action="jump" aria-label="跳跃">↑ 跳 <kbd>W</kbd></button>
+<button data-action="dash" aria-label="冲刺">» 冲 <kbd>K</kbd></button>
+<button data-action="guard" aria-label="防御">◇ 防 <kbd>L</kbd></button>
+<button data-action="hit" aria-label="普攻">✦ 攻 <kbd>J</kbd></button>
+</nav>
+<p class="quiet" id="art-note">独立试件 · 未配置原角色时显示占位图形 · 不接竞技、存档或联机。</p>
+</main><script type="module" src="./workbench.mjs"></script></body></html>

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "mode": "read-only isolated chapter overview UI draft; no route or publication",
+  "base": {
+    "launch.mjs": {
+      "bytes": 12457,
+      "sha256": "034c59ca3c74103d59dd5c707c8beef5749f6c83c5a956513daf887659282d30"
+    },
+    "candidate-pins.json": {
+      "bytes": 7678,
+      "sha256": "99a787cb7b1b170d9246cdc85a38b7213847c908a689a12694ce78ef4e5f8d6f"
+    }
+  },
+  "sources": {
+    "chapter-overview.mjs": {
+      "bytes": 9779,
+      "sha256": "3e6993d4ed77fe613b88293f1111191f767f7f96be014aa68e7c35193cccdf15"
+    },
+    "chapter-view.mjs": {
+      "bytes": 8385,
+      "sha256": "14d554bd6a7f6f7112e8c2091a746b7a8578a51e47de98d9626ba439c91c609b"
+    },
+    "chapter.css": {
+      "bytes": 2623,
+      "sha256": "7dde619af6efdcaf62cbe369bbc65d25364525ce98666d323ffa41824c5d1580"
+    }
+  },
+  "verification": {
+    "verify.test.mjs": {
+      "bytes": 15392,
+      "sha256": "6939b4d99fe31a59fa0332cd12afe64ce2567c42a35a97c54cb17932975f1c97"
+    }
+  },
+  "notes": {
+    "bytes": 5785,
+    "sha256": "3075b8bbb748353abb9517837443dade86779d86af42670d19a85aaacf40a862"
+  }
+}

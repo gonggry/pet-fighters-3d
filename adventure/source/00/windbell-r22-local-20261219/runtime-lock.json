@@ -1,0 +1,168 @@
+{
+  "applicationRoutes": 18,
+  "baselineSHA256": "293462ea52e6ae056f6c7147e44d31802425dc91a25ad2d9c16817482ef2f3e3",
+  "changed": 1,
+  "checked": 30,
+  "classicByteSHA256": "abf8f22ba1223a10351f3f5500739acf9355756261adb3433193b70fbfd34757",
+  "classicHTMLParsed": false,
+  "classicLink": "/classic/",
+  "classicRequestCount": 0,
+  "combinedFileReceiptSHA256": "189418836d6e3ed469ccab1f3163094a7b2ea9d0e014a53b22cc6f80a704e45c",
+  "effectiveFiles": {
+    "adventure-level-alone/src/adventure/level/.rig-cache/player.mjs": {
+      "bytes": 548962,
+      "origin": "unchanged frozen R2",
+      "sha256": "fac5f3e81f3c43d1ef8c5c18945e6a0b3fd2896bddff8d00c7e712b9e65048db"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-0.json": {
+      "bytes": 72638,
+      "origin": "unchanged frozen R2",
+      "sha256": "21ad6ac16a737ff482650a59bd384ae1451f3118d1a4880be43ce6b25ba486be"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-1.json": {
+      "bytes": 78596,
+      "origin": "unchanged frozen R2",
+      "sha256": "36ac55cf06c0925c6308625ea0530d371936fb42d65f92c10c3696b1470774c9"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-2.json": {
+      "bytes": 92825,
+      "origin": "unchanged frozen R2",
+      "sha256": "bab5ac033d3f9e3a3bcaf1edc6dfa56da57af894117716489e2d1660aa8446e0"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-3.json": {
+      "bytes": 83810,
+      "origin": "unchanged frozen R2",
+      "sha256": "8c8f7063918978d37b2324c1ae0414ad20c4dbfd42142c1530ad78272735f3b0"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-4.json": {
+      "bytes": 101660,
+      "origin": "unchanged frozen R2",
+      "sha256": "55bcba36fc786e90d52448a98719ac0578efccd63984629e7dc94a5718f4c0bf"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-5.json": {
+      "bytes": 105012,
+      "origin": "unchanged frozen R2",
+      "sha256": "94b12df5873de65dbae7d29406cc53ffcb05b1ca8bf5df1a10759d3faed1d135"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-6.json": {
+      "bytes": 105673,
+      "origin": "unchanged frozen R2",
+      "sha256": "d3fdc3ecba48572ab146c364bb973bcde15bc09b58942df00f22acc5dbad34b0"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/role-7.json": {
+      "bytes": 142514,
+      "origin": "unchanged frozen R2",
+      "sha256": "4c3b4ee81b0dd2f696d2874cf8b9edc853716b7be970b13e91a5a9333d16d30a"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/roster-a.webp": {
+      "bytes": 446388,
+      "origin": "unchanged frozen R2",
+      "sha256": "9422c8da87bca76a5c4e0e2b3871450c57a17093a8e0752fa45226d4c719f1a4"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/roster-b.webp": {
+      "bytes": 445042,
+      "origin": "unchanged frozen R2",
+      "sha256": "95138d4a0c818347c3f4b81e50eddafce969bc647992af58a50169f963825f22"
+    },
+    "adventure-level-alone/src/adventure/level/.rig-cache/sha-receipt.json": {
+      "bytes": 2188,
+      "origin": "unchanged frozen R2",
+      "sha256": "613efd5311d8ed04a99d18d20c7f682120e310ec4cdbe451aa7b99cd5b3f8638"
+    },
+    "adventure-level-alone/src/adventure/level/index.html": {
+      "bytes": 2778,
+      "origin": "unchanged frozen R2",
+      "sha256": "bbdab84e10915e8e48c72adfec727e4eb4285c2b2f3e0806842cd2a484a929cb"
+    },
+    "adventure-level-alone/src/adventure/level/layout.mjs": {
+      "bytes": 1157,
+      "origin": "unchanged frozen R2",
+      "sha256": "1631c5f62e2519a38cfa0c9bc3b195bf5fae1b103e233cecf2131a7fedbc780f"
+    },
+    "adventure-level-alone/src/adventure/level/local-effect.mjs": {
+      "bytes": 1526,
+      "origin": "unchanged frozen R2",
+      "sha256": "0ae6dbf568d1fd90cf5a0820c539d51f7c79011ea498a3f381ac070c3d10652e"
+    },
+    "adventure-level-alone/src/adventure/level/readable-cue.mjs": {
+      "bytes": 1917,
+      "origin": "unchanged frozen R2",
+      "sha256": "edd1e002d429225bdf993369ccc1dd895f53aac21a6623a2b2fdc4ef07b6d6d7"
+    },
+    "adventure-level-alone/src/adventure/level/role-ready-gate.mjs": {
+      "bytes": 2215,
+      "origin": "unchanged frozen R2",
+      "sha256": "833308dd37e6f6c066974a29c77c68774d4a65811dea35cc3b02975ab1195e38"
+    },
+    "adventure-level-alone/src/adventure/level/serve-local.mjs": {
+      "bytes": 4437,
+      "origin": "unchanged frozen R2",
+      "sha256": "e85dd9b749502133b800eb087d5c934abf63c10828d75821d51e4229a757d4e1"
+    },
+    "adventure-level-alone/src/adventure/level/simulation.mjs": {
+      "bytes": 8432,
+      "origin": "unchanged frozen R2",
+      "sha256": "0b652578681b2e624356cb164232d1b46d8503fafa09441ffa975906f56846d5"
+    },
+    "adventure-level-alone/src/adventure/level/workbench.css": {
+      "bytes": 3359,
+      "origin": "unchanged frozen R2",
+      "sha256": "e55fc0952701810656ffe8c506a6dee9dea7a8d2bdcd432511cbf4854aae87f0"
+    },
+    "adventure-level-alone/src/adventure/level/workbench.mjs": {
+      "bytes": 16508,
+      "origin": "unchanged frozen R2",
+      "sha256": "3ccc812347626c42d8061a66e75bdfed4c51b3c40af9086849f5189cd3fc8ecc"
+    },
+    "adventure-level-alone/src/adventure/progression/index.mjs": {
+      "bytes": 6813,
+      "origin": "unchanged frozen R2",
+      "sha256": "ca88e1a9f221ff6011e758efc4231a7cef94cbcf8505aac047e624e40b0fdac6"
+    },
+    "adventure-level-alone/src/adventure/progression/level-session.mjs": {
+      "bytes": 6038,
+      "origin": "unchanged frozen R2",
+      "sha256": "038889573961b5ec8163a17d6444d151987a761d47b3d66e95918e454eac0634"
+    },
+    "adventure-level-alone/src/adventure/progression/windbell-host.mjs": {
+      "bytes": 6020,
+      "origin": "unchanged frozen R2",
+      "sha256": "2ece0e16609fefdc3a05befdf352464151ce2811ba61bacfdcc6e5d0ed97718d"
+    },
+    "adventure-level-alone/src/adventure/ui/charm-button.css": {
+      "bytes": 1038,
+      "origin": "unchanged frozen R2",
+      "sha256": "c50fb9a6c2b557e0f68c2aabd0a2b32147c9b72d6c319cf64bf5b0641f6b3a37"
+    },
+    "adventure-level-alone/src/adventure/ui/charm-button.mjs": {
+      "bytes": 12386,
+      "origin": "exact R2.2 overlay",
+      "sha256": "de19713877cc03c3f87ceee20f2ff99ae7920a5ae67ffbbc632af5bf8935a26e"
+    },
+    "adventure-level-alone/src/adventure/ui/presentation.css": {
+      "bytes": 4265,
+      "origin": "unchanged frozen R2",
+      "sha256": "67618f46c1dcb413ca2d6521d4adb55a1873f1802054b61d30c4e958018675e2"
+    },
+    "adventure-level-alone/src/adventure/ui/preview-local.mjs": {
+      "bytes": 4504,
+      "origin": "unchanged frozen R2",
+      "sha256": "34e3f320d76759d41e3dba313c326944a1c7d593e01b8cc27bd6c41d71b95038"
+    },
+    "adventure-level-alone/src/adventure/ui/role-gate-view.mjs": {
+      "bytes": 3463,
+      "origin": "unchanged frozen R2",
+      "sha256": "7e0adc5bfa9246d277e0509867d8fc822514ad582e876a1b7b05400d50a68255"
+    },
+    "base-54d32dca/dist/index.html": {
+      "bytes": 6389410,
+      "origin": "fixed original classic; checksum only",
+      "sha256": "abf8f22ba1223a10351f3f5500739acf9355756261adb3433193b70fbfd34757"
+    }
+  },
+  "entrySHA256": "8667c484747a4ef7cb1e42c3dcfe9fd405e750cd73bb4db1134cd2b4ddd65544",
+  "r22AllowlistSHA256": "60f0762b22d55db7b02a022b5625e55c82adbb5bb64e7efa1734557558e509de",
+  "status": "FROZEN_EFFECTIVE_FINGERPRINTS_NOT_BROWSER_EVIDENCE",
+  "uiSHA256": "de19713877cc03c3f87ceee20f2ff99ae7920a5ae67ffbbc632af5bf8935a26e",
+  "unchanged": 29
+}

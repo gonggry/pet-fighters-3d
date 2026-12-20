@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "scope": "explicit loopback sixth continuation with separate tuning slot; not published",
+  "inputs": {
+    "../adventure-five-journey-focus-scope-20261220/launch.mjs": "e4641755dfeef6e4ba5a4360b677ea3ce3ff927eed8f1cd47f64fe7db91c4f12",
+    "../adventure-five-journey-focus-scope-20261220/candidate-pins.json": "76ae36edfd820326efb0d0cc95a3ea4162eb59f272c51e89f27cc5829a6901bc",
+    "../adventure-five-journey-local-20261220/candidate-pins.json": "cc96304d8bb9032d6dae6954a52a106a84ba015d69caedd7f1d7d3523d4d9f70",
+    "../suspended-lamp-tuning-practice-local-20261220/launch.mjs": "add9723b6d7d07f2692985be64c3bb455e584748a07ddff11acadd2436137403",
+    "../suspended-lamp-tuning-practice-local-20261220/candidate-pins.json": "df68041d684ab89549ce83b93f2dddab85ec2351896ee077044db2cc08211473"
+  },
+  "inheritedFourthFocusResponse": {
+    "bytes": 18513,
+    "sha256": "04e29643cbb9c9f666d01a375b754a0a8d606f4d3a693454fa20d61a232de171"
+  },
+  "deltaSource": "836560780176235c0c94b15b623f9acecf0ca3f1818f579243d897587d953a73",
+  "priorResponses": {
+    "/adventure/copper-rain-corridor/practice.mjs?fiveJourney=1": {
+      "bytes": 15130,
+      "sha256": "387b208453458f0f593fc179d427c87538ed23122808f135cebf4e753232a042"
+    },
+    "/adventure/copper-rain-corridor/practice.css?fiveJourney=1": {
+      "bytes": 5071,
+      "sha256": "3e461f1fb32fe92e666d6d7128625b9900fab624640bfca06cae9d52f8e66738"
+    },
+    "/adventure/suspended-lamp-lift/?stage6Tuning=1": {
+      "bytes": 649,
+      "sha256": "5ffb25e694621d3596ab22fdeed9cbc33443dfed6c80d233247436fd6b67974a"
+    },
+    "/adventure/suspended-lamp-lift/practice.css?stage6Tuning=1": {
+      "bytes": 6329,
+      "sha256": "8f01dd5fec473def69d5ee942d6cad472d3e958c80c423753240acc2fa1e5dea"
+    },
+    "/adventure/suspended-lamp-lift/practice.mjs?stage6Tuning=1": {
+      "bytes": 15628,
+      "sha256": "f6d0d52bdcc6bc9653d532e0f25e14de207cf8791f5811e57bea72dd1493c2a9"
+    },
+    "/adventure/suspended-lamp-lift/core.mjs?stage6Tuning=1": {
+      "bytes": 12518,
+      "sha256": "ae94a0c601da2b07e30dc8d99ed9f8490065a01e931ea3761709e13db4ef590a"
+    },
+    "/adventure/suspended-lamp-lift/lift-scene.mjs?stage6Tuning=1": {
+      "bytes": 8183,
+      "sha256": "5a211f3197822d89e2e55a69f486407b8763636839f62d677e758771f1af1070"
+    },
+    "/adventure/suspended-lamp-lift/view.mjs?stage6Tuning=1": {
+      "bytes": 10567,
+      "sha256": "9413d228dde27a794a898d348148f95aa64be1c6ef0c67021729c04e74bf455e"
+    },
+    "/adventure/suspended-lamp-lift/r5-receipt.mjs?stage6Tuning=1": {
+      "bytes": 2339,
+      "sha256": "e3e06d9339a1e0ebf9b9fac12c33863289ef948786f5c8762b595376ca6e7d14"
+    },
+    "/adventure/suspended-lamp-lift/input.mjs?stage6Tuning=1": {
+      "bytes": 3276,
+      "sha256": "0e48d125f6dbd41ffa71141f47fd4dce6f5bb6ddb6d9f111d7cc02126060f209"
+    },
+    "/adventure/suspended-lamp-lift/focus.mjs?stage6Tuning=1": {
+      "bytes": 1137,
+      "sha256": "4a745382ed127f15913fc5b194bc1691b707e58bef6cf5c15db89b3dddeab72d"
+    },
+    "/adventure/suspended-lamp-lift/r4-receipt.mjs?stage6Tuning=1": {
+      "bytes": 1635,
+      "sha256": "500a33f1b427e5abb081742b47ccd9776a22fa82ef60bdd1e6a307af35cd7345"
+    },
+    "/adventure/suspended-lamp-lift/r4-weapon.mjs?stage6Tuning=1": {
+      "bytes": 3582,
+      "sha256": "e38669ad5644b3310d2c9191a06fcf83005e5bfe7b2b044200a032e3a088a16e"
+    },
+    "/adventure/suspended-lamp-lift/tuning-kit.mjs?stage6Tuning=1": {
+      "bytes": 3643,
+      "sha256": "e3cdfba49541335ee2b767fed502748f266817fdb3485826daac43a682eeb522"
+    },
+    "/adventure/suspended-lamp-lift/authority.mjs?stage6Tuning=1": {
+      "bytes": 15570,
+      "sha256": "52d96a34e1c38f6c5f656dfbff2eefcec4544b17d71344dd67633108def2ef97"
+    },
+    "/adventure/suspended-lamp-lift/runtime-port.mjs?stage6Tuning=1": {
+      "bytes": 333,
+      "sha256": "8a4e90b2df00a86558ada66ad6dc504183988d992fa9269c11ad3c0a117e1cfe"
+    },
+    "/adventure/suspended-lamp-lift/facade.mjs?stage6Tuning=1": {
+      "bytes": 3883,
+      "sha256": "ae2ebc5e4bbf665d64352e66dc23ca3f7537f2a38fb1131e87f6d57becdbaa47"
+    },
+    "/adventure/suspended-lamp-lift/tuning-view.mjs?stage6Tuning=1": {
+      "bytes": 7941,
+      "sha256": "e6cbff6d4057d4046e8cb7388a9802a2301ece36a4fa54103abbf44243870334"
+    }
+  },
+  "responses": {
+    "/adventure/copper-rain-corridor/practice.mjs?fiveJourney=1": {
+      "bytes": 16076,
+      "sha256": "02c0720195f3fa3b5378af3204a109a93903b52b8f5007cb81eaf445f13cf4d7"
+    },
+    "/adventure/copper-rain-corridor/practice.css?fiveJourney=1": {
+      "bytes": 5515,
+      "sha256": "e0173536fe715bb9f24150d494f54b6ca69f7f92a875a5ecb204eedc94c3ccc2"
+    },
+    "/adventure/copper-rain-corridor/lift-link-internal.mjs?fiveJourney=1": {
+      "bytes": 4649,
+      "sha256": "836560780176235c0c94b15b623f9acecf0ca3f1818f579243d897587d953a73"
+    },
+    "/adventure/suspended-lamp-lift/?sixJourney=1": {
+      "bytes": 645,
+      "sha256": "25ce4a66343c43efdf6acced5e37aebfe7f8d194fef64687c5f1e7d9e08edaf5"
+    },
+    "/adventure/suspended-lamp-lift/practice.css?sixJourney=1": {
+      "bytes": 6329,
+      "sha256": "8f01dd5fec473def69d5ee942d6cad472d3e958c80c423753240acc2fa1e5dea"
+    },
+    "/adventure/suspended-lamp-lift/practice.mjs?sixJourney=1": {
+      "bytes": 15606,
+      "sha256": "29022b994c7b35f59185b2674608c8f694deff8b9ca184dfd2c987b244521c0f"
+    },
+    "/adventure/suspended-lamp-lift/core.mjs?sixJourney=1": {
+      "bytes": 12518,
+      "sha256": "ae94a0c601da2b07e30dc8d99ed9f8490065a01e931ea3761709e13db4ef590a"
+    },
+    "/adventure/suspended-lamp-lift/lift-scene.mjs?sixJourney=1": {
+      "bytes": 8183,
+      "sha256": "5a211f3197822d89e2e55a69f486407b8763636839f62d677e758771f1af1070"
+    },
+    "/adventure/suspended-lamp-lift/view.mjs?sixJourney=1": {
+      "bytes": 10567,
+      "sha256": "9413d228dde27a794a898d348148f95aa64be1c6ef0c67021729c04e74bf455e"
+    },
+    "/adventure/suspended-lamp-lift/r5-receipt.mjs?sixJourney=1": {
+      "bytes": 2339,
+      "sha256": "e3e06d9339a1e0ebf9b9fac12c33863289ef948786f5c8762b595376ca6e7d14"
+    },
+    "/adventure/suspended-lamp-lift/input.mjs?sixJourney=1": {
+      "bytes": 3276,
+      "sha256": "0e48d125f6dbd41ffa71141f47fd4dce6f5bb6ddb6d9f111d7cc02126060f209"
+    },
+    "/adventure/suspended-lamp-lift/focus.mjs?sixJourney=1": {
+      "bytes": 1137,
+      "sha256": "4a745382ed127f15913fc5b194bc1691b707e58bef6cf5c15db89b3dddeab72d"
+    },
+    "/adventure/suspended-lamp-lift/r4-receipt.mjs?sixJourney=1": {
+      "bytes": 1633,
+      "sha256": "42d40b7cca8a3da2ba8636fc21e71ae379b00e4c39157a9a4f6d42d682239017"
+    },
+    "/adventure/suspended-lamp-lift/r4-weapon.mjs?sixJourney=1": {
+      "bytes": 3582,
+      "sha256": "e38669ad5644b3310d2c9191a06fcf83005e5bfe7b2b044200a032e3a088a16e"
+    },
+    "/adventure/suspended-lamp-lift/tuning-kit.mjs?sixJourney=1": {
+      "bytes": 3641,
+      "sha256": "5443a2cb1166c5ab41337d57456ae38b900ef07c6f20921b388b94221760a337"
+    },
+    "/adventure/suspended-lamp-lift/authority.mjs?sixJourney=1": {
+      "bytes": 15562,
+      "sha256": "22afa64050582c39eb7a4ae874e701103b6f8c5c3414ec8a10dc9bddd8a0bec4"
+    },
+    "/adventure/suspended-lamp-lift/runtime-port.mjs?sixJourney=1": {
+      "bytes": 329,
+      "sha256": "486062e61adca7c3547df1b4e9b4fd0fc0b262d4517b205d36ed0012a77d542f"
+    },
+    "/adventure/suspended-lamp-lift/facade.mjs?sixJourney=1": {
+      "bytes": 3883,
+      "sha256": "ae2ebc5e4bbf665d64352e66dc23ca3f7537f2a38fb1131e87f6d57becdbaa47"
+    },
+    "/adventure/suspended-lamp-lift/tuning-view.mjs?sixJourney=1": {
+      "bytes": 7941,
+      "sha256": "e6cbff6d4057d4046e8cb7388a9802a2301ece36a4fa54103abbf44243870334"
+    }
+  }
+}

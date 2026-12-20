@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "scope": "private practice fixed two-line cue and reserved status in narrow view; CSS only",
+  "inputPins": {
+    "../double-stamp-practice-local-20261220/launch.mjs": "3ddff3217703fbf94814db466148264e49424b630f4242c6b2599f6446ef2168",
+    "../double-stamp-practice-local-20261220/candidate-pins.json": "72ca8f4ea7fe2a969378c0e994b67997d5200fb97da6db762999da0e558a208f"
+  },
+  "cssPath": "/adventure/dual-seal-yard/practice.css?stage4Practice=1",
+  "unchangedPrefix": {
+    "bytes": 4939,
+    "sha256": "e195dd246a9c4638026b32c3135d11bc1bd53204f2aad386d8405ee7d3d4f39c"
+  },
+  "delta": {
+    "bytes": 849,
+    "sha256": "b3313ee204199c88fd8dc13e422af1fade3d151ba9836733e8c23d1433e008eb"
+  },
+  "after": {
+    "bytes": 5789,
+    "sha256": "0c8864ca2935db9c06c045712920cda288f61abe93cc38bb3b47ae253ab7f9c1"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "scope": "fixed loopback single-player practice, no production or HTTPS",
+  "authoritySHA": "b7f104210358cb5435ac62100d96fd726b09cde095ea9e8384dae2cf47e6fec5",
+  "oldInputSHA": "7a9f6a98e5e716498d2718aeb796f485a192faa093309e7b61a1e088db129fee",
+  "scriptInputs": {
+    "practice.html": "cd2bb362d809a6189311a2695e841913da0c470c2b7a3b2722988421233a54f5",
+    "practice.mjs": "1d37600a238241d46e1c0ea255f25034ea170081c93740f49def1c51fa4d7624",
+    "../adventure-stage4-dual-seal-core-20261220/dual-seal-yard.mjs": "f841f9bdd0e0f2508976f54a1ea147a96ef85545458b8b3a3253431406f9f285",
+    "../adventure-stage4-weapon-kit-20261220/stage4-weapon.mjs": "e38669ad5644b3310d2c9191a06fcf83005e5bfe7b2b044200a032e3a088a16e",
+    "../adventure-stage4-input-20261220/stage4-input.mjs": "7af68e47a39231e061d26e9ae6ac466544228e0ac5cbc692b4c924d35f8fa37c",
+    "../stage4-dual-seal-view-20261220/stamp-view.mjs": "df794f8448d898ebae7eac407b56ed22ca985acfcd97ad18e16e94c393a04075",
+    "../double-stamp-stage4-view-20261220/stage4-view.mjs": "ae79ce47b119b8278a3aec377d1dd1ad5762a58ebd9ecbf9cf16332834b1099b",
+    "../double-stamp-stage4-view-20261220/stage4-view.css": "3d99a894ff12dcb853d966033007b30c74d6c3cb70b0644bbc6a2d5eac8d7291",
+    "../adventure-stage4-weapon-authority-20261220/authority.mjs": "b7f104210358cb5435ac62100d96fd726b09cde095ea9e8384dae2cf47e6fec5"
+  },
+  "responses": {
+    "/adventure/dual-seal-yard/?stage4Practice=1": {
+      "sha256": "cd2bb362d809a6189311a2695e841913da0c470c2b7a3b2722988421233a54f5",
+      "bytes": 664
+    },
+    "/adventure/dual-seal-yard/practice.css?stage4Practice=1": {
+      "sha256": "e195dd246a9c4638026b32c3135d11bc1bd53204f2aad386d8405ee7d3d4f39c",
+      "bytes": 4939
+    },
+    "/adventure/dual-seal-yard/practice.mjs?stage4Practice=1": {
+      "sha256": "1d37600a238241d46e1c0ea255f25034ea170081c93740f49def1c51fa4d7624",
+      "bytes": 12606
+    },
+    "/adventure/dual-seal-yard/authority.mjs?stage4Practice=1": {
+      "sha256": "873a0e3568bc5a2206ee5424e0801ea38090ff7e6520a884573bf124b4c6efeb",
+      "bytes": 15686
+    },
+    "/adventure/dual-seal-yard/dual-seal-yard.mjs?stage4Practice=1": {
+      "sha256": "c3fe534e38a90cdcd23ecf9852f69707ed7b3f112a4eb4b6a781dd8016fa0776",
+      "bytes": 8746
+    },
+    "/adventure/dual-seal-yard/weapon.mjs?stage4Practice=1": {
+      "sha256": "e38669ad5644b3310d2c9191a06fcf83005e5bfe7b2b044200a032e3a088a16e",
+      "bytes": 3582
+    },
+    "/adventure/dual-seal-yard/input.mjs?stage4Practice=1": {
+      "sha256": "7af68e47a39231e061d26e9ae6ac466544228e0ac5cbc692b4c924d35f8fa37c",
+      "bytes": 2953
+    },
+    "/adventure/dual-seal-yard/scene.mjs?stage4Practice=1": {
+      "sha256": "df794f8448d898ebae7eac407b56ed22ca985acfcd97ad18e16e94c393a04075",
+      "bytes": 8474
+    },
+    "/adventure/dual-seal-yard/view.mjs?stage4Practice=1": {
+      "sha256": "760ae2379dd818d1212a2d7f8b236c466cec30e02d1a19261639cabc4cdddde0",
+      "bytes": 12365
+    }
+  }
+}

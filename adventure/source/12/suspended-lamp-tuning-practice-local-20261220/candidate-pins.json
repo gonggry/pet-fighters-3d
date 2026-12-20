@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "scope": "fixed loopback isolated sixth-stage tuning; not linked or published",
+  "entry": "/adventure/suspended-lamp-lift/?stage6Tuning=1",
+  "priorPractice": "603d89a067146ef0db22518270e4b1838f75473caa51ee13448bc09bb11fb47e",
+  "corePortable": "ae94a0c601da2b07e30dc8d99ed9f8490065a01e931ea3761709e13db4ef590a",
+  "inputs": {
+    "../suspended-lamp-practice-local-20261220/launch.mjs": "771be257b67d36d6f2d64b23137d226e857873e969f9d487fdcd6f80ad85f355",
+    "../suspended-lamp-practice-local-20261220/candidate-pins.json": "603d89a067146ef0db22518270e4b1838f75473caa51ee13448bc09bb11fb47e",
+    "../adventure-stage4-weapon-authority-20261220/authority.mjs": "b7f104210358cb5435ac62100d96fd726b09cde095ea9e8384dae2cf47e6fec5",
+    "../adventure-stage5-armor-authority-20261220/authority.mjs": "f421baf4415461d8c4468a71882a633cdba10907b63bcd881fd09b81958c99d9",
+    "../adventure-stage4-weapon-kit-20261220/stage4-weapon.mjs": "e38669ad5644b3310d2c9191a06fcf83005e5bfe7b2b044200a032e3a088a16e",
+    "../adventure-stage6-lift-tuning-core-20261220/candidate.mjs": "4c40fc5256b1e8c73ea30ecc5e965f0fe9b8f52cbadd08ce4c312dd29279cf81",
+    "../adventure-stage6-lift-tuning-core-20261220/candidate-pins.json": "6a259ef36d3e15ef46cdd16d4a689c451cfa40cf45685bccc55508e927a56608",
+    "../adventure-stage6-return-joint-tuning-20261220/tuning.mjs": "7419965e70d42a2852d6b5b8e61faab235037231b227e9024198939a6296c695",
+    "../adventure-stage6-tuning-authority-20261220/authority.mjs": "6fd4af80753af69827306e335498d4433916858ff50ebd4685118c6627127d65",
+    "../adventure-stage6-tuning-ui-facade-20261220/facade.mjs": "ae2ebc5e4bbf665d64352e66dc23ca3f7537f2a38fb1131e87f6d57becdbaa47",
+    "../suspended-lamp-tuning-ui-draft-20261220/tuning-view.mjs": "e6cbff6d4057d4046e8cb7388a9802a2301ece36a4fa54103abbf44243870334",
+    "../suspended-lamp-tuning-ui-draft-20261220/tuning-view.css": "7cf364712c7621024309852b2a8f91f296887826d2a8057336b980649dd96d0f",
+    "../suspended-lamp-lift-ready-mark-20261220/lift-scene.mjs": "5a211f3197822d89e2e55a69f486407b8763636839f62d677e758771f1af1070",
+    "practice.mjs": "f6d0d52bdcc6bc9653d532e0f25e14de207cf8791f5811e57bea72dd1493c2a9"
+  },
+  "priorResponses": {
+    "/adventure/suspended-lamp-lift/?stage6Practice=1": {
+      "bytes": 653,
+      "sha256": "a81419714333983a278db3f37b36adab13ee66bb05e7d0afb3a24cf466ad043b"
+    },
+    "/adventure/suspended-lamp-lift/practice.css?stage6Practice=1": {
+      "bytes": 4370,
+      "sha256": "377ba2f32f05470133ce546851de3befd8de5bceb7438bd797c8bf7a636e3772"
+    },
+    "/adventure/suspended-lamp-lift/view.mjs?stage6Practice=1": {
+      "bytes": 10526,
+      "sha256": "9868f66f0b47a5ad7e382d86602daeed6be6a706660763da1d392dcf0b1ba4f6"
+    },
+    "/adventure/suspended-lamp-lift/r5-receipt.mjs?stage6Practice=1": {
+      "bytes": 2266,
+      "sha256": "ad75ca7b81ad10da05b926af3ec3f8f1fa3cbe7a113905c31704a4fa9a429f72"
+    },
+    "/adventure/suspended-lamp-lift/input.mjs?stage6Practice=1": {
+      "bytes": 3276,
+      "sha256": "0e48d125f6dbd41ffa71141f47fd4dce6f5bb6ddb6d9f111d7cc02126060f209"
+    },
+    "/adventure/suspended-lamp-lift/focus.mjs?stage6Practice=1": {
+      "bytes": 1137,
+      "sha256": "4a745382ed127f15913fc5b194bc1691b707e58bef6cf5c15db89b3dddeab72d"
+    }
+  },
+  "responses": {
+    "/adventure/suspended-lamp-lift/?stage6Tuning=1": {
+      "bytes": 649,
+      "sha256": "5ffb25e694621d3596ab22fdeed9cbc33443dfed6c80d233247436fd6b67974a"
+    },
+    "/adventure/suspended-lamp-lift/practice.css?stage6Tuning=1": {
+      "bytes": 6329,
+      "sha256": "8f01dd5fec473def69d5ee942d6cad472d3e958c80c423753240acc2fa1e5dea"
+    },
+    "/adventure/suspended-lamp-lift/practice.mjs?stage6Tuning=1": {
+      "bytes": 15628,
+      "sha256": "f6d0d52bdcc6bc9653d532e0f25e14de207cf8791f5811e57bea72dd1493c2a9"
+    },
+    "/adventure/suspended-lamp-lift/core.mjs?stage6Tuning=1": {
+      "bytes": 12518,
+      "sha256": "ae94a0c601da2b07e30dc8d99ed9f8490065a01e931ea3761709e13db4ef590a"
+    },
+    "/adventure/suspended-lamp-lift/lift-scene.mjs?stage6Tuning=1": {
+      "bytes": 8183,
+      "sha256": "5a211f3197822d89e2e55a69f486407b8763636839f62d677e758771f1af1070"
+    },
+    "/adventure/suspended-lamp-lift/view.mjs?stage6Tuning=1": {
+      "bytes": 10567,
+      "sha256": "9413d228dde27a794a898d348148f95aa64be1c6ef0c67021729c04e74bf455e"
+    },
+    "/adventure/suspended-lamp-lift/r5-receipt.mjs?stage6Tuning=1": {
+      "bytes": 2339,
+      "sha256": "e3e06d9339a1e0ebf9b9fac12c33863289ef948786f5c8762b595376ca6e7d14"
+    },
+    "/adventure/suspended-lamp-lift/input.mjs?stage6Tuning=1": {
+      "bytes": 3276,
+      "sha256": "0e48d125f6dbd41ffa71141f47fd4dce6f5bb6ddb6d9f111d7cc02126060f209"
+    },
+    "/adventure/suspended-lamp-lift/focus.mjs?stage6Tuning=1": {
+      "bytes": 1137,
+      "sha256": "4a745382ed127f15913fc5b194bc1691b707e58bef6cf5c15db89b3dddeab72d"
+    },
+    "/adventure/suspended-lamp-lift/r4-receipt.mjs?stage6Tuning=1": {
+      "bytes": 1635,
+      "sha256": "500a33f1b427e5abb081742b47ccd9776a22fa82ef60bdd1e6a307af35cd7345"
+    },
+    "/adventure/suspended-lamp-lift/r4-weapon.mjs?stage6Tuning=1": {
+      "bytes": 3582,
+      "sha256": "e38669ad5644b3310d2c9191a06fcf83005e5bfe7b2b044200a032e3a088a16e"
+    },
+    "/adventure/suspended-lamp-lift/tuning-kit.mjs?stage6Tuning=1": {
+      "bytes": 3643,
+      "sha256": "e3cdfba49541335ee2b767fed502748f266817fdb3485826daac43a682eeb522"
+    },
+    "/adventure/suspended-lamp-lift/authority.mjs?stage6Tuning=1": {
+      "bytes": 15570,
+      "sha256": "52d96a34e1c38f6c5f656dfbff2eefcec4544b17d71344dd67633108def2ef97"
+    },
+    "/adventure/suspended-lamp-lift/runtime-port.mjs?stage6Tuning=1": {
+      "bytes": 333,
+      "sha256": "8a4e90b2df00a86558ada66ad6dc504183988d992fa9269c11ad3c0a117e1cfe"
+    },
+    "/adventure/suspended-lamp-lift/facade.mjs?stage6Tuning=1": {
+      "bytes": 3883,
+      "sha256": "ae2ebc5e4bbf665d64352e66dc23ca3f7537f2a38fb1131e87f6d57becdbaa47"
+    },
+    "/adventure/suspended-lamp-lift/tuning-view.mjs?stage6Tuning=1": {
+      "bytes": 7941,
+      "sha256": "e6cbff6d4057d4046e8cb7388a9802a2301ece36a4fa54103abbf44243870334"
+    }
+  }
+}

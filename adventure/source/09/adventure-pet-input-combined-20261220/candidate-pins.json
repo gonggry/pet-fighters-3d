@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "entry": "/adventure/level/?petStyles=1&niangaoImpact=1&recoveryJump=1&touchCancel=1",
+  "scope": "local optional first-stage input only",
+  "inputs": {
+    "windbell-pet-recovery-jump-20261220/candidate.mjs": "b891cad416a81bf874985686df86fdf21c7aaaa2007e8471f42eadb4d9ea145d",
+    "windbell-pet-recovery-jump-20261220/pet-recovery-jump.mjs": "097f09ac10a195c7213973845b68ff288832d87e2948445cc8a98de2445eb59a",
+    "adventure-pet-touch-cancel-20261220/candidate.mjs": "d7b93f65b2b7750818c2857923cb12013a6a1f9e41bd779026026ded383ecdeb"
+  },
+  "inherited": {
+    "/adventure/level/?petStyles=1&niangaoImpact=1": {
+      "bytes": 3056,
+      "sha256": "42dd657e1e1462f48e4a9cec5c1cf151c2b33ab357fb594fdc79ee2e0eef0614"
+    },
+    "/adventure/level/workbench-pet-resilient-impact.mjs": {
+      "bytes": 20085,
+      "sha256": "b2e3cd57721a7614e9a31db50fab6193c22b4cec29a33cc5a716c14c987616ce"
+    },
+    "/adventure/level/simulation-pet-loadout.mjs": {
+      "bytes": 8904,
+      "sha256": "41e0fce8e71ff8f4e1cbb26aac3a1915c62065d98e27b2c6dfd2951f35964e5d"
+    },
+    "/adventure/level/?petStyles=1&niangaoImpact=1&recoveryJump=1": {
+      "bytes": 3053,
+      "sha256": "1007b26bb096538f3bcf71891f073da2acfaa2e60594f87fe704238a1d7c9114"
+    },
+    "/adventure/level/workbench-pet-recovery-jump.mjs": {
+      "bytes": 20980,
+      "sha256": "d7a1bbe85d6a5064ea98cdebb6343b441f0e5f9c751bd07d51b51bd24e6e4fcb"
+    },
+    "/adventure/level/simulation-pet-recovery-jump.mjs": {
+      "bytes": 9314,
+      "sha256": "fffeae9582e4bb1ce5f3b4a9885c95af10dc2dcdb44e07e1f6b2270dc05dcbca"
+    },
+    "/adventure/level/pet-recovery-jump.mjs": {
+      "bytes": 1770,
+      "sha256": "097f09ac10a195c7213973845b68ff288832d87e2948445cc8a98de2445eb59a"
+    },
+    "/adventure/level/?petStyles=1&niangaoImpact=1&touchCancel=1": {
+      "bytes": 3052,
+      "sha256": "88a5dc4028308eefebd58dbf9c047b12ec32cb6090bec954b8b718cdc0edc0a2"
+    },
+    "/adventure/level/workbench-pet-touch-cancel.mjs": {
+      "bytes": 20036,
+      "sha256": "8c78be4ab00826d009c57dd47bb5ead314335347ec44e5239cac9452901a6813"
+    }
+  },
+  "responses": {
+    "/adventure/level/?petStyles=1&niangaoImpact=1&recoveryJump=1&touchCancel=1": {
+      "bytes": 3054,
+      "sha256": "159641a340ec104205cf7f3230886f0ac739a30a1e6b1306df69828df343b1c4"
+    },
+    "/adventure/level/workbench-pet-input-combined.mjs": {
+      "bytes": 20893,
+      "sha256": "b99d00495409fb85cbb70d9a8927fe85c59c52532a36ed3ba8f72abde2222feb"
+    }
+  },
+  "changedWorkbenchLines": 3,
+  "changedRulesFromHeldJump": 0
+}

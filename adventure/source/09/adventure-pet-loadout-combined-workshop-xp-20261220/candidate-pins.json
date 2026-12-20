@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "scope": "Two existing Workshop GET/HEAD responses; all other traffic delegated",
+  "inputSHA256": {
+    "launch": "106f41450095992bece77715cda82ff119533cefd6e32f9697ccfaab5535a8f3",
+    "manifest": "beda6977344521386997aeee86b745fbb38cef7d53930b4b8d886e63d33cf58e",
+    "proposal": "e9aa8cece2016369d78eda290fb8728326143da4703c29b815cbd6c88afda5ec"
+  },
+  "responses": {
+    "/adventure/workshop/": {
+      "before": {
+        "bytes": 2514,
+        "sha256": "cc5cf2b1692cec953e0df1dca00b9df50f65c3e7c87019fd27c8d970af3948a7"
+      },
+      "after": {
+        "bytes": 2562,
+        "sha256": "c7066f71ea5bfc026c1b0c23f4dafc778ffd519f967ecd2fe8a6c872715894b2"
+      }
+    },
+    "/adventure/workshop/workshop-game.mjs": {
+      "before": {
+        "bytes": 8019,
+        "sha256": "81d532bd792f909907b4d293407c0aa48da1629080b2c024ddaa8059aa5bc9dc"
+      },
+      "after": {
+        "bytes": 11950,
+        "sha256": "0fadfa039181246b9848ef522b5c72fe11bc387b4736cb00f3696617efc1eae2"
+      }
+    }
+  }
+}

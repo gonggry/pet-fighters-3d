@@ -1,0 +1,246 @@
+--- a/adventure-xp.mjs
++++ b/adventure-xp.mjs
+@@ -1,24 +1,31 @@
+-export const STAGE_XP=Object.freeze({"windbell-crossing":100,"lantern-ridge":150});
+-const FIRST="windbell-crossing",RIDGE="lantern-ridge";
++export const STAGE_XP=Object.freeze({"windbell-crossing":100,"lantern-ridge":150,"pinebell-workshop":200});
++const FIRST="windbell-crossing",RIDGE="lantern-ridge",WORKSHOP="pinebell-workshop";
+ const fromWindbell=v=>
+   (v?.status==="unlocked"&&v.allowed===true&&Number.isSafeInteger(v.savedRevision)&&v.savedRevision>=1)?"complete":
+   (v?.allowed===false&&(v.status==="missing"||v.status==="uncleared"))?"incomplete":"unknown";
+ const fromRidge=v=>
+   (v?.status==="owned"&&v.owned===true&&v.itemId==="windbox-brace")?"complete":
+   v?.status==="not-owned"&&v.owned===false?"incomplete":"unknown";
++const fromWorkshop=v=>
++  (v?.status==="owned"&&v.owned===true&&v.materialId==="echo-cog-fragment")?"complete":
++  v?.status==="not-owned"&&v.owned===false?"incomplete":"unknown";
+ 
+-// Display only; adapters supply readRidgeGate()/readRidgeReward() outputs.
+-// Never reads or writes storage, supplies unlock authority, or uses equipment state.
+-export function projectAdventureExperience({windbell,ridge}={}){
+-  const stages=Object.freeze({[FIRST]:fromWindbell(windbell),[RIDGE]:fromRidge(ridge)});
+-  let visibleMinimum=0,fullyKnown=true;
++// Display only: takes already-read completion facts, never storage, gear, or unlocks.
++// Omitted workshop is a legacy two-stage view. Explicit undefined is an unknown new read.
++export function projectAdventureExperience(input={}){
++  const {windbell,ridge,workshop}=input;
++  const picked={[FIRST]:fromWindbell(windbell),[RIDGE]:fromRidge(ridge)};
++  if(Object.hasOwn(input,"workshop"))picked[WORKSHOP]=fromWorkshop(workshop);
++  const stages=Object.freeze(picked);
++  let confirmed=0,availableTotal=0,fullyKnown=true;
+   for(const [stage,value] of Object.entries(stages)){
++    availableTotal+=STAGE_XP[stage];
+     if(value==="unknown")fullyKnown=false;
+-    if(value==="complete")visibleMinimum+=STAGE_XP[stage];
++    if(value==="complete")confirmed+=STAGE_XP[stage];
+   }
+   return Object.freeze({
+-    status:fullyKnown?"ready":"incomplete-read",total:fullyKnown?visibleMinimum:null,
+-    confirmed:visibleMinimum,availableTotal:STAGE_XP[FIRST]+STAGE_XP[RIDGE],stages
++    status:fullyKnown?"ready":"incomplete-read",total:fullyKnown?confirmed:null,
++    confirmed,availableTotal,stages
+   });
+ }
+ 
+--- a/ridge-routes.mjs
++++ b/ridge-routes.mjs
+@@ -74,7 +74,7 @@
+  add("windbox-lantern-boss.mjs",await bytes(new URL("windbox-lantern-boss-gear.mjs",own),"394ab96db646b4437d1be42a7bfd6e7768ba056b59a44c9a2dbdb58232a0b5e0"),js);
+  add("ridge-equipment.mjs",await bytes(new URL("ridge-equipment.mjs",own),"f706059a403630a903591f5117d7d7325a93361693d05b5d79199e346882a8bf"),js);
+  add("ridge-equipment-ui.mjs",await bytes(new URL("ridge-equipment-ui.mjs",own),"70d18a6ec01e39df564f167ff250277e11d6bcd8525d84afe1e010dda2f46546"),js);
+- add("adventure-xp.mjs",await bytes(new URL("adventure-xp.mjs",own),"c8d2b533a9ddf758426d5803ba35069fe0717339dab25144c8b7fd8739947f3d"),js);
++ add("adventure-xp.mjs",await bytes(new URL("adventure-xp.mjs",own),"c6e0e5b74fb19c1995f8633925378261f5f41d162148a042b36ad510079ab5cc"),js);
+  add("ridge-player-frame.mjs",await bytes(new URL("ridge-player-frame-roles.mjs",own),"cc0374363b8893198806f6c0948b381b6d42558fd7c69a1699a2da28bc9a27a3"),js);
+  add("story-role.mjs",await bytes(new URL("story-role.mjs",own),"8b8f4fe26da7452bea1b8071b158a7b2da8ee78c5dd61c403aece28c1346e7ce"),js);
+  assert.equal(map.size,22);
+--- a/workshop-game.mjs
++++ b/workshop-game.mjs
+@@ -1,6 +1,10 @@
+ import {STORY_ROLES,storyRoleFromHash,storyRoleHref} from "/adventure/ridge/story-role.mjs";
+ import {createPinebellWorkshopStage as makeRun} from "./pinebell-workshop.mjs";
+ import {readWorkshopGate} from "./workshop-gate.mjs";
++import {mountWorkshopExperience} from "./workshop-xp.mjs";
++import {readRidgeGate} from "/adventure/ridge/ridge-gate.mjs";
++import {readRidgeReward} from "/adventure/ridge/ridge-settlement.mjs";
++import {projectAdventureExperience,firstClearDelta} from "/adventure/ridge/adventure-xp.mjs";
+ import {bindWorkshopSettlement,readWorkshopMaterial} from "./workshop-settlement.mjs";
+ import {createWorkshopView,workshopCue} from "./workshop-view.mjs";
+ import {createRidgeInput,RIDGE_KEYS} from "/adventure/ridge/ridge-input.mjs";
+@@ -17,7 +21,12 @@
+  by("role-name").textContent="当前角色："+roleName;
+  by("change-role").href=storyRoleHref("/adventure/level/",roleId);
+  back.href=storyRoleHref("/adventure/ridge/",roleId);
+- const run=makeRun({alreadyOffered:readWorkshopMaterial(source.getStorage).owned});
++ const initialMaterial=readWorkshopMaterial(source.getStorage);
++ const run=makeRun({alreadyOffered:initialMaterial.owned});
++ const readExperience=(workshop=readWorkshopMaterial(source.getStorage))=>projectAdventureExperience({
++   windbell:readRidgeGate(source),ridge:readRidgeReward(source.getStorage),workshop
++ });
++ const xp=mountWorkshopExperience({node:by("xp"),attempt:run.attempt,initial:readExperience(initialMaterial),read:readExperience,firstClearDelta});
+  const binder=bindWorkshopSettlement(run,source.getStorage),steps=createRidgeLabSteps(run,binder.step);
+  const boss=makeBossNameplate(by("boss"),view.boss);
+  let mode="loading",layer=null,ticketInUse=null,prev=null,acc=0,dirty=true,pending=false,lastLine="";
+@@ -73,9 +82,10 @@
+   else if(mode==="paused"){modeTo("running");show(workshopCue(run.snapshot()),true);stage.focus({preventScroll:true});}
+  });
+  function present(r){
++  const earned=xp.settled(run.attempt,r);
+   if(r?.status==="saved"||r?.status==="already-owned"){
+    pending=false;put(retry,"重新开始");
+-   show(r.status==="saved"?"通关，已获得回响齿片。":"通关，已持有回响齿片。",true);
++   show((r.status==="saved"?"通关，已获得回响齿片。":"通关，已持有回响齿片。")+(earned?" 首通经验 +"+earned+"。":""),true);
+   }else{
+    pending=true;put(retry,"重试保存");show("回响齿片待保存，请留在本页。",true);
+   }
+@@ -85,7 +95,7 @@
+   if(mode!=="ended"&&mode!=="paused")return;
+   if(pending){present(binder.retrySave());return;}
+   if(!savedGate())return;
+-  steps.restart();view.reset();view.accept(run.snapshot());modeTo("running");
++  steps.restart();xp.begin(run.attempt);view.reset();view.accept(run.snapshot());modeTo("running");
+   input.setEnabled(true,{newAttempt:true});put(retry,"重新开始");show(workshopCue(run.snapshot()),true);stage.focus({preventScroll:true});
+  });
+  for(const link of [back,by("change-role")])link.addEventListener("click",e=>{if(pending){e.preventDefault();show("请先重试保存回响齿片。",true);}});
+--- a/workshop-pins.json
++++ b/workshop-pins.json
+@@ -1,10 +1,11 @@
+ {
+-  "workshop.html": "cc5cf2b1692cec953e0df1dca00b9df50f65c3e7c87019fd27c8d970af3948a7",
++  "workshop.html": "c7066f71ea5bfc026c1b0c23f4dafc778ffd519f967ecd2fe8a6c872715894b2",
+   "workshop.css": "6e4cdc382172d345852a23b2cd722e583cb11fa9a18d53f2c1b43cc4bfd6414f",
+   "workshop-bootstrap.mjs": "b0ccbe41892c210b24d64478fb40384fa3ec7e1f7ab6710582462c6a5f54cb7a",
+-  "workshop-game.mjs": "81d532bd792f909907b4d293407c0aa48da1629080b2c024ddaa8059aa5bc9dc",
++  "workshop-game.mjs": "f300ac30ce286813921c119bf10e78cd7cb1b8732bb09f782471e20f7a0c1235",
+   "pinebell-workshop.mjs": "e8a271323b2ee77047194a8b24e484781b1e14fa226e2115b456e44b6b975391",
+   "workshop-settlement.mjs": "c1f3535e8e34fafaf2cd4978fb1657b9274bba1fe32b8875577dfd7f069679bb",
+   "workshop-view.mjs": "b58bde87df0dd75a6504c6975f6032d6b0cefff9fd9546f1f4e3baf17d9748a8",
+-  "workshop-entry.mjs": "3ca0bb09204f390c1f22c697e8783ce57e66969497328e2736ace6330c0a498a"
++  "workshop-entry.mjs": "3ca0bb09204f390c1f22c697e8783ce57e66969497328e2736ace6330c0a498a",
++  "workshop-xp.mjs": "e35007eba2db558b070f0387917bcda256840e4f821daa1be02788ccd33c42f6"
+ }
+--- a/workshop-routes.mjs
++++ b/workshop-routes.mjs
+@@ -13,7 +13,7 @@
+ export async function makeWorkshopHandler(){
+  const map=new Map(),js="text/javascript; charset=utf-8";
+  const manifest=JSON.parse(await readFile(new URL("./workshop-pins.json",import.meta.url),"utf8"));
+- const allowed=["workshop.html","workshop.css","workshop-bootstrap.mjs","workshop-game.mjs","pinebell-workshop.mjs","workshop-settlement.mjs","workshop-view.mjs","workshop-entry.mjs"];
++ const allowed=["workshop.html","workshop.css","workshop-bootstrap.mjs","workshop-game.mjs","pinebell-workshop.mjs","workshop-settlement.mjs","workshop-view.mjs","workshop-entry.mjs","workshop-xp.mjs"];
+  assert.deepEqual(Object.keys(manifest),allowed);
+  for(const n of allowed){
+   const body=await pinned(new URL(n,import.meta.url),manifest[n]);
+--- /dev/null
++++ b/workshop-xp-display.test.mjs
+@@ -0,0 +1,73 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import {readFile} from "node:fs/promises";
++import {createHash} from "node:crypto";
++import {makeWorkshopHandler} from "./workshop-routes.mjs";
++import {makeRidgeHandler} from "./ridge-routes.mjs";
++import {readRidgeGate} from "../windbell-ridge-gate-offline-20261219/ridge-gate.mjs";
++import {readRidgeReward,RIDGE_SAVE_KEY} from "../windbell-ridge-gate-offline-20261219/ridge-settlement.mjs";
++import {readWorkshopMaterial,bindWorkshopSettlement,WORKSHOP_SAVE_KEY,WORKSHOP_STAGE} from "./workshop-settlement.mjs";
++import {createPinebellWorkshopStage} from "./pinebell-workshop.mjs";
++import {mountWorkshopExperience} from "./workshop-xp.mjs";
++import {projectAdventureExperience,firstClearDelta} from "./adventure-xp.mjs";
++const F="pet-fighters.adventure.progression:windbell-local-v1",origin="http://127.0.0.1:41774";
++const first=JSON.stringify({version:1,revision:2,cleared:["windbell-crossing"],equipped:"sprout-charm"});
++const second=JSON.stringify({version:1,stageId:"lantern-ridge",itemId:"windbox-brace"});
++const third=JSON.stringify({version:1,stageId:WORKSHOP_STAGE,materialId:"echo-cog-fragment"});
++function fixture(){
++ const slots=new Map([[F,first],[RIDGE_SAVE_KEY,second]]),writes=[],getReads=[];
++ const f={slots,writes,getReads,deny:false,readFail:false,getStorage:()=>({
++   getItem(k){getReads.push(k);if(f.readFail&&k===WORKSHOP_SAVE_KEY)throw Error("synthetic read fail");return slots.get(k)??null;},
++   setItem(k,v){writes.push(k);if(f.deny)throw Error("synthetic quota");slots.set(k,v);}
++ })}; return f;
++}
++function experience(f){return projectAdventureExperience({windbell:readRidgeGate({origin,getStorage:f.getStorage}),ridge:readRidgeReward(f.getStorage),workshop:readWorkshopMaterial(f.getStorage)});}
++function headless(f){
++ const node={textContent:""},run=createPinebellWorkshopStage({alreadyOffered:readWorkshopMaterial(f.getStorage).owned}),binder=bindWorkshopSettlement(run,f.getStorage);
++ const view=mountWorkshopExperience({node,attempt:run.attempt,initial:experience(f),read:()=>experience(f),firstClearDelta});
++ const feed=(mask,n)=>{let result;for(let i=0;i<n;i++)result=binder.step(mask);return result;};
++ const boss=()=>{for(const [m,n] of [[2,8],[0,66],[16,1],[0,112],[16,1],[0,14]])feed(m,n);};
++ return {node,run,binder,view,feed,boss};
++}
++test("same-attempt denied save holds 250; confirmed retry paints 450 and announces +200 exactly once; reopened page never announces retroactive XP",()=>{
++ const f=fixture(),{node,run,binder,view,feed,boss}=headless(f);assert.equal(node.textContent,"冒险经验 250");
++ const atLoad=f.getReads.length;boss();assert.equal(run.snapshot().phase,"exit");feed(6,1);feed(2,24);assert.equal(run.snapshot().grounded,false);
++ assert.equal(node.textContent,"冒险经验 250");assert.equal(f.getReads.length,atLoad,"no reads on game steps before settlement");
++ f.deny=true;const stop=feed(0,6);assert.equal(stop.result.frame.tick,233);assert.equal(stop.settlement.status,"unsaved");
++ assert.equal(view.settled(run.attempt,stop.settlement),0);assert.equal(node.textContent,"冒险经验 250");
++ f.deny=false;const saved=binder.retrySave();assert.equal(saved.status,"saved");assert.equal(view.settled(run.attempt,saved),200);assert.equal(node.textContent,"冒险经验 450");
++ const readCount=f.getReads.length;assert.equal(view.settled(run.attempt,saved),0);assert.equal(f.getReads.length,readCount);
++ const reopened=headless(f);assert.equal(reopened.node.textContent,"冒险经验 450");reopened.boss();reopened.feed(6,1);reopened.feed(2,24);const re=reopened.feed(0,6);
++ assert.equal(re.result.frame.phase,"cleared");assert.equal(re.settlement,null);assert.equal(reopened.view.settled(reopened.run.attempt,re.settlement),0);
++ assert.deepEqual(f.writes,[WORKSHOP_SAVE_KEY,WORKSHOP_SAVE_KEY]);assert.equal(f.slots.get(F),first);assert.equal(f.slots.get(RIDGE_SAVE_KEY),second);
++});
++test("already acquired in a different run can refresh total but cannot show the bonus; guards against wrong attempt and wrong material",()=>{
++ const f=fixture(),{view,node,run}=headless(f),same=run.attempt,readCount=f.getReads.length;f.slots.set(WORKSHOP_SAVE_KEY,third);
++ const awarded={status:"saved",owned:true,materialId:"echo-cog-fragment"};
++ assert.equal(view.settled(same+1,awarded),0);assert.equal(view.settled(same,{...awarded,materialId:"robe"}),0);
++ assert.equal(view.settled(same,{...awarded,status:"unsaved"}),0);assert.equal(node.textContent,"冒险经验 250");assert.equal(f.getReads.length,readCount);
++ assert.equal(view.settled(same,{...awarded,status:"already-owned"}),0);assert.equal(node.textContent,"冒险经验 450");
++ view.begin(same+1);assert.equal(view.settled(same,awarded),0);assert.equal(view.settled(same+1,awarded),0);
++});
++test("unreadable result never shows 0, 450 or a fabricated bonus",()=>{
++ const f=fixture(),{view,node}=headless(f);f.readFail=true;
++ assert.equal(view.settled(1,{status:"saved",owned:true,materialId:"echo-cog-fragment"}),0);assert.equal(node.textContent,"冒险经验暂不可读");
++});
++test("static in-process GET pins and the live host bindings deliver XP only on mount, restart and settlement (no HTTP or browser)",async()=>{
++ const ridge=await makeRidgeHandler(new URL("../r1-first-player-guidance/R2/preview-source/",import.meta.url));
++ const workshop=await makeWorkshopHandler();
++ async function get(handler,url){
++  const out={};const res={writeHead(code,headers){out.code=code;out.headers=headers;return this;},end(b){out.body=b;return this;}};
++  assert(await handler({url,method:"GET"},res));assert.equal(out.code,200);return out.body.toString();
++ }
++ const html=await get(workshop,"/adventure/workshop/"),game=await get(workshop,"/adventure/workshop/workshop-game.mjs");
++ assert.equal(html.split('id="workshop-xp"').length,2);
++ for(const [handler,url,name] of [[workshop,"/adventure/workshop/workshop-xp.mjs","workshop-xp.mjs"],[ridge,"/adventure/ridge/adventure-xp.mjs","adventure-xp.mjs"]]){
++  const b=await get(handler,url);assert.equal(b,await readFile(new URL(name,import.meta.url),"utf8"));
++ }
++ assert(game.includes('node:by("xp")'));assert(game.includes('initial:readExperience(initialMaterial)'));
++ assert(game.includes('const earned=xp.settled(run.attempt,r)'));assert(game.includes('xp.begin(run.attempt)'));assert(game.includes('首通经验 +'));
++ const loop=game.slice(game.indexOf("function animate("));assert(!/readExperience\(|xp\.(?:settled|begin)\(/.test(loop));
++ const manifest=JSON.parse(await readFile(new URL("workshop-pins.json",import.meta.url)));
++ for(const [file,h] of Object.entries(manifest)){const fileBytes=await readFile(new URL(file,import.meta.url));assert.equal(createHash("sha256").update(fileBytes).digest("hex"),h);}
++});
+--- /dev/null
++++ b/workshop-xp.mjs
+@@ -0,0 +1,25 @@
++// The Workshop's display, not its reward authority. No storage, timers or DOM listeners.
++const stage = "pinebell-workshop", material = "echo-cog-fragment";
++export function mountWorkshopExperience({node,attempt,initial,read,firstClearDelta}){
++  let id=attempt, last=initial, handled=false;
++  const paint=()=>{
++    const label=last?.status==="ready"&&Number.isSafeInteger(last.total)?
++      "冒险经验 "+last.total:"冒险经验暂不可读";
++    if(node.textContent!==label)node.textContent=label;
++  };
++  function refresh(){try{last=read();}catch{last=null;}paint();}
++  paint(); // Loading a saved result never generates an award announcement.
++  return Object.freeze({
++    begin(next){
++      if(!Number.isSafeInteger(next)||next<=id)return;
++      id=next;handled=false;refresh();
++    },
++    settled(forAttempt,result){
++      if(handled||forAttempt!==id||result?.materialId!==material||result.owned!==true||
++        !["saved","already-owned"].includes(result.status))return 0;
++      handled=true;
++      const before=last;refresh();
++      return last?.status==="ready"?firstClearDelta(before,last,stage,result.status):0;
++    },
++  });
++}
+--- a/workshop.html
++++ b/workshop.html
+@@ -15,7 +15,7 @@
+ </main>
+ <main id="workshop-game" hidden inert>
+   <header>
+-    <div><p class="tag">冒险 · 第 3 关</p><h1>松钟工坊</h1><p><span id="workshop-role-name"></span> · <a id="workshop-change-role" href="/adventure/level/">返回风铃渡口换角色</a></p></div>
++    <div><p class="tag">冒险 · 第 3 关</p><h1>松钟工坊</h1><p><span id="workshop-role-name"></span> · <a id="workshop-change-role" href="/adventure/level/">返回风铃渡口换角色</a></p><p id="workshop-xp">冒险经验暂不可读</p></div>
+     <div class="actions" role="group" aria-label="关卡操作">
+       <button id="workshop-start" type="button" disabled>开始</button>
+       <button id="workshop-pause" type="button" disabled>暂停</button>

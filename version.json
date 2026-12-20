@@ -1,4 +1,12 @@
 {
-  "version": "20261216-ai21",
-  "summary": "八宠三视图重建、战斗反馈与选场体验"
+  "version": "S2-recovery-02",
+  "branch": "windbell-s2-dev",
+  "base": "54d32dcac40130ab95c339259c532c209cffd71f",
+  "backup": "c40390d567b78da6bad98a6047cd5d8f2c93e905",
+  "handoff": "docs/HANDOFF.md",
+  "launcher": "START.cmd",
+  "playableCandidate": "pinebell-workshop-local-20261219",
+  "sixStage": "HOLD",
+  "paperLantern": "practice-source-only",
+  "release_verified": false
 }

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "scope": "explicit separate loopback chapter return after same sixth saved completion only",
+  "inputs": {
+    "../adventure-chapter-overview-local-20261220/launch.mjs": "f2fd017f6543dbc3a03fb9543ddc74c99cf76e514d514fe40a867c5ddfc53b81",
+    "../adventure-chapter-overview-local-20261220/candidate-pins.json": "578dc3c84a8e7227046c4638549da88d4e4486b784f38fb96732a28fac1d85d0",
+    "../adventure-six-journey-local-20261220/candidate-pins.json": "99a787cb7b1b170d9246cdc85a38b7213847c908a689a12694ce78ef4e5f8d6f"
+  },
+  "originalController": {
+    "bytes": 15606,
+    "sha256": "29022b994c7b35f59185b2674608c8f694deff8b9ca184dfd2c987b244521c0f"
+  },
+  "originalPicker": {
+    "bytes": 960,
+    "sha256": "c26f116ccad60d63d20e1a227c14f34754df386586098da91114d1521cb00fe9"
+  },
+  "modifiedResponse": "/adventure/suspended-lamp-lift/practice.mjs?sixJourney=1",
+  "additionalResponse": "/adventure/suspended-lamp-lift/chapter-return.mjs?sixJourney=1",
+  "responses": {
+    "/adventure/suspended-lamp-lift/practice.mjs?sixJourney=1": {
+      "bytes": 16467,
+      "sha256": "200725a902b1d803cb4f0d75036202b025fe204187af2ab534d76deb001a9239"
+    },
+    "/adventure/suspended-lamp-lift/chapter-return.mjs?sixJourney=1": {
+      "bytes": 5194,
+      "sha256": "8b395b98e40e1d8dec62bae328363385b55386c770c6866f05b34d7ad25af984"
+    }
+  }
+}

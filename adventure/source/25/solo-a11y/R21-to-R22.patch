@@ -1,0 +1,89 @@
+--- a/adventure-level-alone/src/adventure/ui/charm-button.mjs
++++ b/adventure-level-alone/src/adventure/ui/charm-button.mjs
+@@ -1,10 +1,10 @@
+ // This view receives an already-authoritative local adventure snapshot.
+ // It never reads or writes storage, HP, rewards, timers or simulation.
+ const failureDetail=Object.freeze({
+-  unavailable:"冒险存档不可用，本次未保存。",
++  unavailable:"本机冒险存储不可用，原档未改。恢复存储后再试。",
+   stale:"冒险存档已变化，本次未保存。",
+-  corrupt:"冒险存档无法读取，本次未保存。",
+-  "unsupported-version":"冒险存档版本不支持，本次未保存。",
++  corrupt:"原档损坏，未覆盖。请保留原档，不要删除或覆盖；先核对可读备份。",
++  "unsupported-version":"存档版本不支持，未覆盖。请用能读取此档的版本；若由新版创建，请回到该新版。",
+   "invalid-transition":"冒险装备未能保存。",
+ });
+ const storageStates=new Set(Object.keys(failureDetail));
+@@ -20,9 +20,10 @@
+   if(v.canRetrySave===true&&v.inventory==="reward-unsaved"){
+     const bad=storageError==="corrupt"||storageError==="unsupported-version";
+     const consequence="请保留此页，刷新或关闭会丢失本次未保存的领取资格。";
+-    const description=bad?(storageError==="corrupt"?"原档损坏":"存档版本不支持")+"，未覆盖。"+consequence:
++    const description=bad?failureDetail[storageError]+consequence:
+       "护符尚未保存。"+consequence+"存储恢复后重试。";
+-    return {show:true,placement:"prepare",text:bad?"重查存档":"重试保存护符",description,intent:"retry-save",showDetail:true};
++    const actionHint=bad?"先重读原档；只在确认可用时保存本次领取。":"尝试保存本局已经确认的护符。";
++    return {show:true,placement:"prepare",text:bad?"重查存档":"重试保存护符",description,actionHint,intent:"retry-save",showDetail:true};
+   }
+   if(owned&&v.canEquip===true&&storageError==="unavailable")
+     return {show:true,placement:"prepare",text:"重试装备",description:"护符已获得，本次装备未保存。",intent:"equip",showDetail:true};
+@@ -96,7 +97,9 @@
+   // Exactly one real button. Keep gameplay focus and the existing six controls.
+   if(wrap.parentElement!==container)container.append(wrap);
+   setText(button,pending?(pending.action==="retry-save"?"正在保存…":pending.action==="equip"?"正在装备…":"正在使用…"):view.text);
+-  setText(description,view.description);
++  // Detailed error copy belongs to the live region. The separate accessible
++  // description explains the action, without duplicating that same message.
++  setText(description,view.showDetail?(view.actionHint??(view.intent==="equip"?"尝试保存当前装备选择。":"当前没有可执行的存档操作。")):view.description);
+   paintNotice(view);
+   setAttr(button,"aria-busy",pending?"true":"false");
+  }
+@@ -147,20 +150,44 @@
+   if(!intent||pending||button.disabled||(e.detail>1&&!samePress))return;
+   const ticket={generation,action:intent,attemptKey:latest?.attemptKey??null,hadFocus:doc.activeElement===button};
+   pending=ticket;notice("");present();
++  // The browser may drop focus to body when this real button becomes disabled.
++  // Only a keyboard-originated activation can restore the arena, and an explicit
++  // focus or pointer move by the player during the request always wins.
++  const keyboardHeal=intent==="use"&&e.detail===0&&!e.pointerType&&ticket.hadFocus;
++  const afterDisable=doc.activeElement;
++  let moved=keyboardHeal&&!!afterDisable&&afterDisable!==button&&afterDisable!==doc.body;
++  let healed=false;
++  const recordMove=event=>{
++   if(event.target&&event.target!==button&&!button.contains?.(event.target))moved=true;
++  };
++  if(keyboardHeal){
++   doc.addEventListener("focusin",recordMove,true);
++   doc.addEventListener("pointerdown",recordMove,true);
++  }
+   try{
+    const act=intent==="retry-save"?onRetrySave:intent==="equip"?onEquip:onUse;
+    const result=await act({trusted:true,attemptKey:ticket.attemptKey});
++   healed=intent==="use"&&result?.status==="applied";
+    if(!disposed&&pending===ticket&&generation===ticket.generation)notice(resultText(intent,result));
+   }catch{
+    if(!disposed&&pending===ticket&&generation===ticket.generation)
+     notice(intent==="equip"?failureDetail.unavailable:"未能使用回春。");
+   }finally{
++   if(keyboardHeal){
++    doc.removeEventListener("focusin",recordMove,true);
++    doc.removeEventListener("pointerdown",recordMove,true);
++   }
+    if(!disposed&&pending===ticket){
+     pending=null;present();
+-    // Native disabled can move focus to <body>. Give it back only if the user
+-    // has not already chosen another place and this attempt still owns the panel.
+-    if(ticket.hadFocus&&generation===ticket.generation&&!wrap.hidden&&(!doc.activeElement||doc.activeElement===doc.body)){
+-     const target=!button.disabled?button:latest?.equipped&&preparation.has(latest.mode)?prepareRoot.querySelector?.("#start"):null;
++    const active=doc.activeElement, lost=!active||active===doc.body;
++    const returnToFight=keyboardHeal&&!moved&&healed&&latest?.mode==="running"&&latest.spent===true&&
++     button.disabled&&(lost||active===button);
++    if(ticket.hadFocus&&generation===ticket.generation&&!wrap.hidden&&(!keyboardHeal||!moved)&&(lost||returnToFight)){
++     let target=!button.disabled?button:latest?.equipped&&preparation.has(latest.mode)?prepareRoot.querySelector?.("#start"):null;
++     if(returnToFight){
++      const arena=doc.getElementById?.("screen");
++      if(arena?.tagName==="CANVAS"&&arena.tabIndex>=0&&!arena.closest?.("[hidden],[inert]"))target=arena;
++     }
+      if(target&&!target.disabled&&!target.hidden&&target.isConnected!==false)target.focus?.({preventScroll:true});
+     }
+    }

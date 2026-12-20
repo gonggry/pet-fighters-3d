@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "overlay": "pose-and-equipment",
+  "poseWire": {
+    "bytes": 1197,
+    "sha256": "9c6b48d7003d207216b864db366c4464c6e87b680d75c7953247a36075e91dff"
+  },
+  "pose": {
+    "bytes": 719,
+    "sha256": "d6ad6d5e5fd37b32971c9dd69b0d814864b640a8ba808d88023b06a095c5a583"
+  },
+  "art": {
+    "loader": {
+      "bytes": 1516,
+      "sha256": "8ff0e2889d28b88955ec1c1afdbee495f17ba3402472ccc932adb4295d2f4127"
+    },
+    "inputs": {
+      "wire-pet-equipment-renderer.mjs": {
+        "bytes": 3526,
+        "sha256": "08cb8bb979528d6b6e62462bf7b4c5258e0b7f449082bd20b7903574d4083256"
+      },
+      "loadout-art.mjs": {
+        "bytes": 11182,
+        "sha256": "bca36a9ecaa0ee280b566ffe31426748242647074de61f5eae15ab3044d60c8c"
+      }
+    }
+  },
+  "responses": {
+    "/ai21-render/player-pet-loadout.mjs": {
+      "bytes": 550087,
+      "sha256": "70c9936e5a5e847feddb9998d542fbea18a965c68b0f9cd6cd431d6f1c519c75"
+    },
+    "/adventure/starter-gear/rig-art.mjs": {
+      "bytes": 11182,
+      "sha256": "bca36a9ecaa0ee280b566ffe31426748242647074de61f5eae15ab3044d60c8c"
+    },
+    "/adventure/level/?petStyles=1": {
+      "bytes": 3055,
+      "sha256": "1eabd57b35599e3e84e3640bec5087c5f5bc4c134067370ca680005f3f7b9831"
+    },
+    "/adventure/level/workbench-pet-loadout-runtime.mjs": {
+      "bytes": 19604,
+      "sha256": "f8db6cae8c2a472b3caedfda8a2bc3d91efcd68acf7758073b34bedbbea41f68"
+    },
+    "/adventure/level/pet-combat-pose.mjs": {
+      "bytes": 719,
+      "sha256": "d6ad6d5e5fd37b32971c9dd69b0d814864b640a8ba808d88023b06a095c5a583"
+    }
+  }
+}

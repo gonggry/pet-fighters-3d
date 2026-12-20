@@ -1,0 +1,26 @@
+*{box-sizing:border-box}html{color-scheme:dark}
+body{margin:0;background:#162131;color:#eef6fa;font:16px/1.45 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(100% - 28px,980px);margin:18px auto}
+header{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.tag{margin:0;color:#9fe5d7;font-size:.83rem}h1{margin:0;font-size:clamp(1.42rem,4vw,2.1rem);letter-spacing:.03em}
+.actions,.pads{display:flex;gap:8px;flex-wrap:wrap}button{min-height:44px;min-width:44px;padding:6px 12px;border:1px solid #7f9aaa;border-radius:7px;background:#25394b;color:inherit;font:inherit}
+button:disabled{opacity:.55}button:not(:disabled):active{background:#46666d}
+button:focus-visible,canvas:focus-visible{outline:2px solid #ffcc72;outline-offset:3px}
+.scene{position:relative;background:#243346;border:1px solid #70889c;border-radius:8px}
+.scene canvas{width:100%;height:auto;display:block;block-size:auto}
+.scene #hero{position:absolute;inset:0;pointer-events:none}
+.scene #hero[hidden]{display:none}
+#splash{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;margin:0;padding:12px;text-align:center}#splash[hidden]{display:none}
+#cue{margin:0;overflow-wrap:anywhere;min-height:1.45em;color:#daf7ef;font-weight:600}
+.round-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:6px 0}
+.pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.pads button{touch-action:none}
+.help{font-size:.85rem;color:#c9dce6}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-height:410px){main{margin:6px auto}.help{margin:8px 0}.scene{width:min(100%,55vh * 940 / 414);margin:auto}header{margin-bottom:6px}}
+@media (max-height:410px) and (min-width:535px) and (orientation:landscape){
+  main{margin-top:3px}
+  header{margin-bottom:2px;align-items:center;gap:8px}
+  header>div:first-child{display:flex;align-items:baseline;gap:8px}
+  .round-actions{margin-block:2px}
+}

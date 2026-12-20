@@ -1,0 +1,54 @@
+/* Standalone paper-lantern fork UI. No external assets, stage display overlay, or fixed page controls. */
+.plf, .plf * { box-sizing:border-box }
+.plf[hidden], .plf [hidden] { display:none!important }
+.plf {
+  width:min(calc(100% - 20px),980px);
+  margin:12px auto;
+  padding:10px;
+  border:1px solid #56657a;
+  border-radius:10px;
+  color:#f1f4fa;
+  background:#202d40;
+  font:1rem/1.4 system-ui,"Microsoft YaHei",sans-serif;
+}
+.plf-header { display:grid; gap:2px; min-inline-size:0; margin-block-end:8px }
+.plf-eyebrow { color:#becce1; font-size:.875rem; font-weight:650 }
+.plf h1 { margin:0; font:800 clamp(1.4rem,4.5vw,2.1rem)/1.14 system-ui,"Microsoft YaHei",sans-serif }
+.plf-role,.plf-eyebrow,.plf-intro,.plf-help,.plf-finish p { margin:0 }
+.plf-role,.plf-help { color:#d9e4f2; overflow-wrap:anywhere }
+.plf-prep,.plf-arena,.plf-finish { display:grid; gap:8px; min-inline-size:0 }
+.plf-hud {
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline;
+  gap:4px 10px; min-inline-size:0;
+  color:#e4edf7; font-weight:650;
+}
+.plf-hud p { margin:0; overflow-wrap:anywhere }
+.plf-cue {
+  margin:0; display:flex; align-items:center; min-inline-size:0;
+  min-block-size:calc(2.7em + .8rem); padding:.4rem .55rem;
+  border:1px solid #6d7c90; border-inline-start:4px solid #abc4db; border-radius:5px;
+  background:#1b2a3d; color:#f2f6fa; font-weight:700; line-height:1.35; overflow-wrap:anywhere;
+}
+.plf-cue[data-tone="warn"] { border-inline-start-color:#ffd18a; color:#ffe6b7 }
+.plf-cue[data-tone="strike"] { border-inline-start-color:#b8e7d1; color:#effff6 }
+.plf-scene { position:relative; min-inline-size:0; border:1px solid #677990; background:#1b2738; border-radius:6px }
+.plf-scene canvas { display:block; inline-size:100%; block-size:auto }
+.plf-actor { position:absolute; inset:0; pointer-events:none }
+.plf-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+.plf-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+.plf button {
+  min-inline-size:44px; min-block-size:44px; padding:.28rem .62rem;
+  color:#fff; border:1px solid #92a7be; border-radius:5px;
+  background:#344b63; font:700 1rem/1.15 system-ui,"Microsoft YaHei",sans-serif;
+}
+.plf button:disabled { color:#cad4e2; border-color:#657389; background:#28384d }
+.plf button:focus-visible, .plf canvas:focus-visible { outline:2px solid #ffd18a; outline-offset:2px }
+.plf-controls button { touch-action:none; padding-inline:4px }
+.plf-help { font-size:.875rem }
+.plf-finish h2 { margin:0; font-size:1.2rem; line-height:1.25 }
+@media (max-width:380px) {
+  .plf { margin-block:8px; padding:8px }
+  .plf-header { margin-block-end:6px }
+  .plf-prep,.plf-arena,.plf-finish { gap:6px }
+  .plf-controls { gap:5px }
+}

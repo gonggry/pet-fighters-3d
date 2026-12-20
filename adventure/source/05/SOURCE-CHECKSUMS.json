@@ -1,0 +1,36 @@
+{
+  "sources": {
+    "adventure-chapter-ridge-prestart-local-20261220/candidate-pins.json": {
+      "sha256": "f1723fd74521f215c86b7fe0a7e076fdeb2c532aa71ad2a18ae3d555311a9bc5",
+      "bytes": 4135
+    },
+    "adventure-chapter-ridge-prestart-local-20261220/launch.mjs": {
+      "sha256": "a0e060bd749bf8af9e88bca69ac1f2db9b23b0f339da7382406bfb218209bd09",
+      "bytes": 11030
+    },
+    "adventure-ridge-first-start-seam-20261220/first-start.mjs": {
+      "sha256": "898d360848115346b1c18754a1f5ba810f65e25c3c7d035164a5bc4e5c08da58",
+      "bytes": 3464
+    },
+    "adventure-ridge-prestart-equipment-authority-20261220/prep-brace-authority.mjs": {
+      "sha256": "0cc76c12bac81ef8bb45a2245403205db8443bffaed88b227bd5b4d85d2f6bb6",
+      "bytes": 7633
+    },
+    "adventure-ridge-prestart-gear-local-20261220/candidate-pins.json": {
+      "sha256": "f478705471b1aa81d3cbef2e88d31022a8b47655779a0777d0558a21b78afcb5",
+      "bytes": 4368
+    },
+    "adventure-ridge-prestart-gear-local-20261220/launch.mjs": {
+      "sha256": "b6c524c16e1f093d2bd390e4124587ec09bcf4f386cf97fab1739064d85fdbe9",
+      "bytes": 15060
+    },
+    "adventure-ridge-prestart-gear-local-20261220/mounted-gear.mjs": {
+      "sha256": "0c6404997dd59815b39dfa7d00e5c562aa2a7aebfa9408b321e5c6bd6fee190a",
+      "bytes": 3546
+    },
+    "adventure-ridge-prestart-gear-view-20261220/view.mjs": {
+      "sha256": "a246f0273ca185230c321d0426b3e2772ab24449d93930d254283d391c32efa4",
+      "bytes": 2631
+    }
+  }
+}

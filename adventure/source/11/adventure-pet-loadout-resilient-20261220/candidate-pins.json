@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "wire": {
+    "bytes": 2411,
+    "sha256": "1050977b5c4f4d70d0f7dd13f5fb9adc04b7748813a14d788d13ad35b5d0a625"
+  },
+  "responses": {
+    "/adventure/level/?petStyles=1": {
+      "bytes": 3057,
+      "sha256": "18b039648524d0d13ab9b3f114e464bc1d1e9e6d392429bdb85ae68bc9c8ec72"
+    },
+    "/adventure/level/workbench-pet-loadout-resilient.mjs": {
+      "bytes": 19621,
+      "sha256": "5dce299d22ac87b0bc294eda90127decbfbbe64c4b50f9370d3fac1f3eb40c50"
+    },
+    "/ai21-render/player-pet-resilient.mjs": {
+      "bytes": 550623,
+      "sha256": "de8ad65f6aa87da94e3227fc42118edf5fd4d8658f69c4429ccc9108663678f9"
+    },
+    "/adventure/starter-gear/rig-art-resilient.mjs": {
+      "bytes": 11289,
+      "sha256": "b9d233d8d739d27a6d0e4f6dc0030e6e8415f255175f7658fc02ece0102ba491"
+    }
+  }
+}

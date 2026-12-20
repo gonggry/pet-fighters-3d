@@ -8,3 +8,7 @@ cloud/node_modules/
 release/
 
 .qa/
+
+/local-assets/
+/adventure/runtime/
+__pycache__/

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scope": "independent, no route, Stage 5 sole real wet-floor contact HP decrement",
+  "defaultArmor": false,
+  "sourceInputs": {
+    "../adventure-stage5-copper-rain-core-20261220/copper-rain-corridor.mjs": "8d3751768e4a40eaf28175be6b9c16d8af5f577f10f44b3c34011cafef1378db",
+    "../adventure-stage5-folded-armor-20261220/stage5-armor.mjs": "c1e3cf54a9daeb9434953dcdabeb58f2cd9559ee90a9cb553cedb28df013b7e8"
+  },
+  "portableModule": {
+    "bytes": 10893,
+    "sha256": "604c624407cca4827199790d39b7ff0c06ddbe451f44c361a2caf4c225f32178"
+  }
+}

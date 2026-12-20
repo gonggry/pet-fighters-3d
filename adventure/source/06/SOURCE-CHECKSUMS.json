@@ -1,0 +1,90 @@
+{
+  "files": {
+    "adventure-chapter-overview-draft-20261220/candidate-pins.json": {
+      "bytes": 1098,
+      "sha256": "7364e62f30e6c27e047bead242b4557848df1599a9b9f063258d6ad380166467"
+    },
+    "adventure-chapter-overview-draft-20261220/chapter-overview.mjs": {
+      "bytes": 9779,
+      "sha256": "3e6993d4ed77fe613b88293f1111191f767f7f96be014aa68e7c35193cccdf15"
+    },
+    "adventure-chapter-overview-draft-20261220/chapter-view.mjs": {
+      "bytes": 8385,
+      "sha256": "14d554bd6a7f6f7112e8c2091a746b7a8578a51e47de98d9626ba439c91c609b"
+    },
+    "adventure-chapter-overview-draft-20261220/chapter.css": {
+      "bytes": 2623,
+      "sha256": "7dde619af6efdcaf62cbe369bbc65d25364525ce98666d323ffa41824c5d1580"
+    },
+    "adventure-chapter-overview-local-20261220/candidate-pins.json": {
+      "bytes": 3804,
+      "sha256": "578dc3c84a8e7227046c4638549da88d4e4486b784f38fb96732a28fac1d85d0"
+    },
+    "adventure-chapter-overview-local-20261220/chapter-host.mjs": {
+      "bytes": 5251,
+      "sha256": "6c43ade077cda2cb67e9855daf40246b82aebf1b39bcc5b856e7028c65754db3"
+    },
+    "adventure-chapter-overview-local-20261220/launch.mjs": {
+      "bytes": 10427,
+      "sha256": "f2fd017f6543dbc3a03fb9543ddc74c99cf76e514d514fe40a867c5ddfc53b81"
+    },
+    "adventure-chapter-overview-local-20261220/overview.html": {
+      "bytes": 960,
+      "sha256": "c26f116ccad60d63d20e1a227c14f34754df386586098da91114d1521cb00fe9"
+    },
+    "adventure-chapter-overview-local-20261220/portal.css": {
+      "bytes": 687,
+      "sha256": "8652c89f5dbb9ecdabb3a3ad57112e189011828ad915afa90af0c31188b64fd6"
+    },
+    "adventure-chapter-return-activation-20261220/return-activation.mjs": {
+      "bytes": 3222,
+      "sha256": "3805f370241abf3c64c90044bc5d519df74ff90dd897ba43b62b87e68d06ab50"
+    },
+    "adventure-chapter-return-gesture-local-20261220/candidate-pins.json": {
+      "bytes": 2716,
+      "sha256": "7c5c622ff8ad4c56f069f50ed06471bbff4006ea7aa0195977ef240a3ceaeb7c"
+    },
+    "adventure-chapter-return-gesture-local-20261220/launch.mjs": {
+      "bytes": 10358,
+      "sha256": "12035c7ee18c6331c9f63bd23faccbc3373542cad86b5790b2874dfa6638e8fc"
+    },
+    "adventure-chapter-return-local-20261220/candidate-pins.json": {
+      "bytes": 1350,
+      "sha256": "7f1bdcb377b6e47c7ac134a5683308fffc79e70efcc0e6484f4e75a7d4de0c26"
+    },
+    "adventure-chapter-return-local-20261220/chapter-return.mjs": {
+      "bytes": 5194,
+      "sha256": "8b395b98e40e1d8dec62bae328363385b55386c770c6866f05b34d7ad25af984"
+    },
+    "adventure-chapter-return-local-20261220/launch.mjs": {
+      "bytes": 9922,
+      "sha256": "801501ce2c6ed99c411ce45d3a0a583f3e9ab01905a78e674582b1021199c13c"
+    },
+    "adventure-chapter-safe-return-local-20261220/candidate-pins.json": {
+      "bytes": 2584,
+      "sha256": "384f0108f5664cf23cdb985d790546b34b9299c50943b14d3ff601016ae494a0"
+    },
+    "adventure-chapter-safe-return-local-20261220/launch.mjs": {
+      "bytes": 10348,
+      "sha256": "e25f3021e83374fc658859409fc06ffccd385475a4962d5907cf9db02199c57b"
+    },
+    "adventure-chapter-selection-fence-local-20261220/candidate-pins.json": {
+      "bytes": 1277,
+      "sha256": "079327ec4012677f82025e0da3365eda919e4dcd61eaa3ea69642ed8276715a5"
+    },
+    "adventure-chapter-selection-fence-local-20261220/launch.mjs": {
+      "bytes": 7391,
+      "sha256": "0ab0e8f2b7eaa8e0aa46218cc058d47a3bc6f4850ae83c5e2c4bde3c4e92db82"
+    },
+    "adventure-chapter-selection-fence-local-20261220/wire-selection.mjs": {
+      "bytes": 4604,
+      "sha256": "68f5ea1cbe98d60f05f138dcb37b25363c1a72ec4e278b50e95badf2ae5f2f52"
+    }
+  },
+  "final": {
+    "launcher": "adventure-chapter-safe-return-local-20261220/launch.mjs",
+    "launcherSHA256": "e25f3021e83374fc658859409fc06ffccd385475a4962d5907cf9db02199c57b",
+    "sealFile": "adventure-chapter-safe-return-local-20261220/candidate-pins.json",
+    "sealSHA256": "384f0108f5664cf23cdb985d790546b34b9299c50943b14d3ff601016ae494a0"
+  }
+}

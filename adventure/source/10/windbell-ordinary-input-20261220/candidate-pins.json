@@ -1,0 +1,21 @@
+{
+  "scope": "ordinary first-stage input only; not routed",
+  "enabled": true,
+  "source": {
+    "bytes": 17874,
+    "sha256": "e96c949f3bf292dbea72b2ce61e3f18723fdd2ae34e22bb25959579eac64b4f7"
+  },
+  "candidate": {
+    "bytes": 18180,
+    "sha256": "30a954d952f1aeffb3cc6df5fdf1629cd9398fd6e2e2ccde9aaa1d826ef8da42"
+  },
+  "owner": {
+    "bytes": 1083,
+    "sha256": "16195ded6f93721a761399f13a9762abd5253c02d1b1358fd6e926ad43a74103"
+  },
+  "sealedRulesChanged": false,
+  "originChanged": false,
+  "rewardWriterChanged": false,
+  "browserOpened": false,
+  "portOpened": false
+}
