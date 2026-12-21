@@ -13,4 +13,11 @@ Windows 本机使用 Node 24.20.0、Python 3.13.14 和 Playwright 驱动 Chrome�
 
 复验命令为 `python -B tests/s2-current.py`，需 Chrome 和 Python Playwright，预先关闭本机 41774 服务。独立上下文及本机截图不入库。自动化启动器的 --test 只检查服务响应，不操作个人浏览器。
 
-本轮没有重新完整打通六关、八角色全部场景或纸灯全路线。Dot 先前的验收与本机实测分开。Esc 草案未完成本机实战验收；未验 Android、iPhone Safari、联机、正式站或部署。
+本轮没有重新完整打通六关、八角色全部场景或纸灯全路线。Dot 先前的验收与本机实测分开。03 版未做 Esc 本机实战验收；未验 Android、iPhone Safari、联机、正式站或部署。
+
+## S2-Dot-04
+
+根据 12 月 21 日交付包复核。没有访问到 Dot 云端对话或未导出的编辑，ZIP 时间不能作为精确开发时刻。03 已包括角色刷新、折棱甲、第五关暂停、后三关加载帮助、独立纸灯 v2。04 将此前独立的 Esc 146 恢复到默认开发入口。四修原件未改，START.cmd four 可对照。
+
+- node tests/esc146.mjs 对第 1、4、6 关各跑 baseline 和 corrected。旧模式继续后因同次重复键重新暂停，新模式保持 playing，松开再按均可暂停。首关加载取消不受影响。第四、六关为真实控制器配合模拟输入、界面和时钟。
+- python -B tests/s2-current.py esc146 在桌面 Chrome 中复验首关长按、继续、松开重按，并在桌面和 320×568 模拟触控下检查首关及其余关卡入口和章节。START.cmd --test 返回 HTTP 200。未重新完整通关。

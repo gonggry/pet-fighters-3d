@@ -3,7 +3,7 @@ import subprocess,os,sys
 from playwright.sync_api import sync_playwright
 os.chdir(Path(__file__).resolve().parents[1])
 Path('local-assets/Dot-S2/logs').mkdir(exist_ok=True,parents=True)
-for mode in sys.argv[1:] or ['four','paper']:
+for mode in sys.argv[1:] or ['esc146','four','paper']:
  proc=subprocess.Popen(['node','--no-warnings','--experimental-vm-modules','scripts/s2/server.mjs',mode],stdout=subprocess.PIPE)
  try:
   line=next((line.decode().strip() for line in proc.stdout if line.startswith(b'READY ')), '')
@@ -21,7 +21,7 @@ for mode in sys.argv[1:] or ['four','paper']:
     page.wait_for_timeout(1600)
     print(mode,width,page.locator('body').inner_text()[:140],errors,flush=True)
     page.screenshot(path=f'local-assets/Dot-S2/logs/unified-{mode}-{width}.png')
-    if mode=='four':
+    if mode in ('four','esc146'):
      assert page.locator('select option').count()==8
      page.locator('select').select_option(label='绯绯')
      act='tap' if touch else 'click'
@@ -34,7 +34,19 @@ for mode in sys.argv[1:] or ['four','paper']:
      page.get_by_text('继续挑战',exact=True).wait_for()
      getattr(page.locator('#start'),act)()
      page.wait_for_timeout(300)
-     page.screenshot(path=f'local-assets/Dot-S2/logs/unified-play-{width}.png')
+     if mode=='esc146' and not touch:
+      page.keyboard.down('Escape')
+      page.get_by_text('继续挑战',exact=True).wait_for()
+      page.locator('#start').click()
+      page.keyboard.down('Escape')
+      page.wait_for_timeout(160)
+      assert not page.get_by_text('继续挑战',exact=True).is_visible()
+      page.keyboard.up('Escape')
+      page.keyboard.press('Escape')
+      page.get_by_text('继续挑战',exact=True).wait_for()
+      page.locator('#start').click()
+      print('PASS Escape repeat / release / fresh',flush=True)
+     page.screenshot(path=f'local-assets/Dot-S2/logs/unified-{mode}-play-{width}.png')
      for end in ['ridge/','workshop/','dual-seal-yard/?fourJourney=1','copper-rain-corridor/?fiveJourney=1','suspended-lamp-lift/?sixJourney=1','chapters/?chapterOverview=1']:
       response=page.goto('http://127.0.0.1:41774/adventure/'+end)
       page.wait_for_timeout(850)

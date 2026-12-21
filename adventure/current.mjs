@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-export async function assemble(mode){
+export async function assemble(mode="esc146"){
 const host='127.0.0.1:41774',root=fileURLToPath(new URL('../local-assets/Dot-S2/game/',import.meta.url));
 let route,entry='/adventure/level/';
 if(mode==='esc146'){
