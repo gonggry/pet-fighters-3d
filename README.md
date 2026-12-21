@@ -1,17 +1,18 @@
-# 风铃渡口 S2 · 本地恢复工作区
+# 风铃渡口 S2 · 统一开发入口
 
-当前版本 **S2-recovery-02**。可启动风铃渡口、灯笼山脊、松钟工坊的普通三关候选。六关主线和独立练习「纸灯岔桥」的源码已展开，角色接力基底尚缺 7 份已知文件。
+**唯一接力分支为 windbell-s2-dev**。Windows 本机工作目录为「风铃渡口S2」根目录。Dot 云端和其他设备请使用本分支自己的独立检出，不能假定 Windows 路径存在。先看 [AGENTS.md](AGENTS.md)、[当前交接](docs/HANDOFF.md) 和 [version.json](version.json)。
 
-## 在这台电脑上玩
+| Windows 命令 | 运行内容 |
+|---|---|
+| `START.cmd` | 当前开发版，六关主线及四项修复 |
+| `START.cmd original` | 原六关封版对照 |
+| `START.cmd paper` | 第七场景纸灯岔桥 v2，独立练习，不记主线奖励 |
+| `START.cmd esc146` | 四修基础上试验第 1、4、6 关长按 Esc 修复 |
+| `CHECK.cmd --quick` | 只读核对 3293 项原件和 54 项候选文件 |
+| `CHECK.cmd` | 完整核对并装配候选，可能需要数分钟 |
 
-1. 双击 START.cmd，等待显示本机地址，保持窗口打开。
-2. 用 Chrome 打开 [风铃渡口](http://127.0.0.1:41774/adventure/level/)。建议用独立浏览器资料，普通窗口可能直接使用同源旧存档。不要清除旧档。
-3. A、D 移动，W 跳跃，K 冲刺，J 攻击，L 防御。通关并保存后再走下一关。按 Ctrl+C 结束本机服务。
+首次换机先看 [恢复指南](docs/RECOVERY.md)。Git 只同步允许入库的源码、装配代码、指纹和交接。**单独克隆不含私有运行材料**。常规开发用 Node 24，导入需 Python 3。跨平台可执行 `node scripts/s2/launch.mjs four` 和 `node --experimental-vm-modules scripts/s2/check.mjs`。
 
-## 接手开发
+游戏只监听 127.0.0.1:41774。一次启动一个版本。按 Ctrl+C 结束服务，切换前请先关游戏标签。Windows 会尝试启动独立的 Chrome 或 Edge 资料，其他环境使用独立资料手动打开终端打印的地址。
 
-先读 [交接文档](docs/HANDOFF.md) 和 [恢复说明](docs/RECOVERY.md)。在 PowerShell 运行 `./CHECK.cmd --base`，用 `./CHECK.cmd --later` 查看缺口。交接给豆包时可直接复制 [DOUBAO.md](DOUBAO.md)。
-
-- [架构](docs/ARCHITECTURE.md) · [计划](docs/ROADMAP.md) · [验收](docs/VERIFICATION.md)
-- [原 ai21 说明](docs/ai21-README.md) 和 [变更历史](docs/ai21-CHANGELOG.md) 供追溯。此处使用 Git 稀疏检出，未展开整个竞技项目。
-- 在 windbell-s2-dev 的 adventure/source/ 查看按原包编号展开的单人源码。运行时仍需获授权的本机输入，详见恢复说明。
+[原理](docs/ARCHITECTURE.md) · [验收](docs/VERIFICATION.md) · [后续任务](docs/ROADMAP.md) · [给 Dot 的接手指令](docs/DOT.md) · [历史](CHANGELOG.md)

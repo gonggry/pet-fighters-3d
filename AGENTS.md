@@ -1,9 +1,10 @@
-# 风铃渡口 S2 接手约定
+# 风铃渡口 S2 多 AI 协作约定
 
-用户当轮授权优先。遵循用户答前逐次提问、开工先获批准的约定。范围内不重复请示。保护旧工程、玩家档、本地未提交编辑和原始备份。
+适用于 Dot、Codex、豆包及其他接手者。用户当轮授权优先，按用户约定答前逐次提问，开工先获批准，范围内不重复请示。
 
-1. 读 README.md、version.json、docs/HANDOFF.md、CHANGELOG.md、最近两次提交。先运行 git status -sb 和 git log -2 --oneline。当前开发分支 windbell-s2-dev，勿把 main、ai23-preview 或竞技版本合入。远端可能落后本机，不能重置本地提交。
-2. 运行 CHECK.cmd --base 和 CHECK.cmd --later，分别记录可运行版本与待恢复部分。恢复脚本只补缺并校验，若用户只授权只读，则改用已有树执行 python -B tests/check-s2.py。不得改原始摘要冒充通过。
-3. backup、backups、local-assets/decoded、adventure/runtime 均作基线。新增实现放 adventure 下单独版本目录，单独装配和测试。保留原始运行图，禁止整树覆盖、清档或偷换动作素材。原竞技代码在 src，冒险代码位置见架构说明。
-4. 每轮递增 S2 版本，更新版本文件、变更、交接、测试记录，说明未完成项和下一步。默认本地开发，用户明确授权后才推送指定分支，上线须另有授权。禁止提交原包、用户档、凭据、私钥、聊天记录、原始或受限素材、生成运行树。
-5. 合并或发布前核对 git diff --cached --name-status，分别验证桌面、触控、跨关与存档。仅实测过的场景可以标为通过。
+1. 所有新工作以 gonggry/pet-fighters-3d 的 windbell-s2-dev 为共同基线。本机只用「风铃渡口S2」根目录；云环境使用该分支的独立检出。旧 Dot 工作区、备份分支、main、ai23-preview 和旧三关树只供查证。禁止把这些目录直接覆盖到开发根。
+2. 接手先看 version.json、docs/HANDOFF.md、CHANGELOG.md、最近两次提交。用 git status -sb 核查本地编辑。在允许联网和更新时 fetch 指定分支，干净且可快进才用 git merge --ff-only origin/windbell-s2-dev。分歧时先保留双方工作，核对差异。禁止强推和硬重置。
+3. 每轮确定一个集成人。并行任务使用相互隔离的工作树或短期任务分支，约定各自文件范围和基线提交；完成后由集成人复验并汇入 windbell-s2-dev。不要同时写同一目录。远端更新后需重验。
+4. 当前入口 adventure/current.mjs，新代码放 adventure 下独立模块并接入入口，测试放 tests。local-assets/Dot-S2/game、extras、input、历史 backup 和 backups 是不可变输入。不要改原始校验、清档或在旧恢复树继续开发。私有输入缺失时读 docs/RECOVERY.md。
+5. 每次交接同步版本、变更、验证、未完成项及下一步，更新 docs/HANDOFF.md。只凭实测报告通过。推送前逐项审阅 git diff --cached --name-status；如获推送授权，指定分支推送并回读远端。授权只按用户本次范围，不含上线。
+6. 不得提交受限材料、完整工作区、账号、日志、聊天记录、玩家档、浏览器资料、原模型和发行产物。不要用 git clean -x。未确认权属的源码和素材保留本机。

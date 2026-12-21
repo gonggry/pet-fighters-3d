@@ -1,12 +1,22 @@
 {
-  "version": "S2-recovery-02",
+  "version": "S2-Dot-03",
   "branch": "windbell-s2-dev",
   "base": "54d32dcac40130ab95c339259c532c209cffd71f",
   "backup": "c40390d567b78da6bad98a6047cd5d8f2c93e905",
   "handoff": "docs/HANDOFF.md",
   "launcher": "START.cmd",
-  "playableCandidate": "pinebell-workshop-local-20261219",
-  "sixStage": "HOLD",
-  "paperLantern": "practice-source-only",
-  "release_verified": false
+  "release_verified": false,
+  "previous": "598031c",
+  "entry": "adventure/current.mjs",
+  "defaultMode": "four",
+  "modes": [
+    "four",
+    "original",
+    "paper",
+    "esc146"
+  ],
+  "privateInputs": "docs/DOT-LOCK.json",
+  "sixStage": "preflight passed",
+  "paperLantern": "independent v2 practice",
+  "roleRelay": "15/15 known inputs matched"
 }

@@ -1,26 +1,7 @@
-# 从空目录重建
+# 换机与私有基底
 
-## 输入与路径
-
-Windows 机器已实测 Node.js 24.20.0，Python 3.13，恢复和基础验证只需标准库。CHECK.cmd 优先使用当前用户 WorkBuddy 的 Python 3.13.12，否则使用 PATH 的 python。其他系统在项目根目录运行 python3 -B scripts/recover.py，再运行 python3 -B tests/check-s2.py。
-
-1. 检出 windbell-s2-dev 的 S2-recovery-02 或更新版本。确认 scripts/recover.py 和 docs/HANDOFF.md 存在。仅有 c40390d 时请核对分支和本地提交。
-2. 原样保留 backup/、backups/ 和 src/art/roster-a.webp、roster-b.webp。27 条原始 Git 对象编号见 git-blobs.txt。文件不能自动转码或重排 Base64。
-3. 准备以下两项本地输入。当前机器已复制到位。新机器只用有权取得的原件，完整指纹见 ASSET-MANIFEST.json。
-
-| 放置路径 | 来源与 SHA-256 前缀 |
-|---|---|
-| local-assets/PAW-FIGHTERS-S2-Windbell-Crossing-Internal.zip | 原始单关试玩包，6080494 字节，0ca3f8581a87 |
-| local-assets/ai21/dist/index.html | 原 ai21 固定 54d32dca 的经典页，abf8f22ba122 |
-
-4. 在根目录执行 CHECK.cmd --base，成功后执行 START.cmd。浏览器访问 http://127.0.0.1:41774/adventure/level/ 。若端口已用，请先确认占用服务的归属，不要强行结束其他进程。无需安装 npm 依赖或联网。
-5. 如需复查干净恢复，运行 python -B tests/rebuild-clean.py。它只使用上述输入、两套备份、两张图、恢复脚本和清单，在 local-assets 下新建临时目录再组装，退出后只清理本次临时目录。不会触碰旧工程。
-6. 后续角色候选放 local-assets/role-input/。运行 CHECK.cmd --later，按 HANDOFF.md 逐项处理。补齐后务必在隔离浏览器资料中重新实玩。
-
-## 失败处理
-
-- Git blob 不符时，在备份提交中核对对应路径、Git 哈希与换行。本机 local-assets/backup 也保留了一套核验过的原始文本。不要改 git-blobs.txt 来跳过校验。
-- 恢复器只新增缺件，遇到已有不同字节文件会终止。先保存开发改动，另起空目录复原，逐项比较。恢复器不覆盖既有文件。
-- ROLE GAP 是后续依赖报告。基础验收通过只证明普通工坊链可装配。--later 会在缺件时非零退出。
-- local-assets/decoded/16/restore 的 references 与 sealed 是本次使用的原始校验模式。source 模式另需完整 notices 等白名单资料，不代表本项目已满足分发条件。
-- 受限本机输入另行私有保管，不能通过打包整个工作目录对外交付。新分支继承了 ai21 历史内容，提交前只选择新的允许入库文件，勿强制加入忽略目录。
+1. 获取 windbell-s2-dev 的干净检出。确认 version.json 至少 S2-Dot-03。安装 Node.js 24、Python 3.10+，无需 npm install。
+2. 在获授权的本地环境准备 Windbell-S2-MANIFEST.json 和 docs/DOT-LOCK.json 中 archives 列出的四个原始 ZIP。完整工作区 SHA-256 为 1f1746c787d4dae9d9ed7c697dee4d831658c41434ccc17fa5f99889191a976a。若只持有分卷，按原清单顺序二进制拼接并核全包。当前 Windows 机器 local-assets/Dot-S2/input 已保留所有 14 卷和合并 ZIP。
+3. 在仓库根运行 `python -B scripts/s2/import.py "原包目录"`。脚本先检查五项输入，按原结构装配到被忽略的 local-assets/Dot-S2。已有同名异内容即停止。若已有完整基底，先直接运行 CHECK.cmd --quick。
+4. 完整验收运行 CHECK.cmd，再用 START.cmd。Linux 使用 python3 和 README 中的 Node 命令。Dot 云环境若无法访问本机目录，需在其获授权的环境内用自己的相同原件执行导入。只有 Git 时可做源码审阅和语法检查，不能据此声称实玩。
+5. 请单独私有备份原包，勿把私有目录上传至 GitHub 或不具备授权的外部服务。旧版 docs/02-* 与 scripts/recover.py 仅用于历史比对。
